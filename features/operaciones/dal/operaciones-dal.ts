@@ -27,11 +27,12 @@ export async function dalRequisitosDocumentos(tipo: TipoOperacion) {
 }
 
 const incluirResumen = {
-  cliente: { select: { folio: true, razonSocial: true, tipo: true } },
+  cliente: { select: { folio: true, razonSocial: true, tipo: true, rfc: true } },
   importador: { select: { razonSocial: true } },
-  pasos: { select: { estado: true, paso: { select: { clave: true, nombre: true, faseImpo: true, faseExpo: true, orden: true, ordenExpo: true } } } },
+  pasos: { select: { estado: true, costo: true, proveedorId: true, paso: { select: { clave: true, nombre: true, faseImpo: true, faseExpo: true, orden: true, ordenExpo: true } } } },
   documentos: { select: { tipo: true, estado: true } },
   contenedores: { select: { numeroContenedor: true } },
+  cargos: { select: { tipo: true, monto: true } },
 } satisfies Prisma.TraficoInclude;
 
 type TraficoResumen = Prisma.TraficoGetPayload<{ include: typeof incluirResumen }>;
@@ -54,7 +55,7 @@ function docsObligatoriosOk(
     .every(([tipo]) => docs.some((d) => d.tipo === tipo && d.estado === 'APROBADO'));
 }
 
-function aResumen(t: TraficoResumen, requisitos: Map<string, { requisito: RequisitoDocumento }>): OperacionResumen {
+function aResumen(t: TraficoResumen, requisitos: Map<string, { requisito: RequisitoDocumento }>, ivaHonorarios = 0.16): OperacionResumen {
   const pasos = pasosResumen(t);
   const ctx = {
     tipo: t.tipoOperacion,
@@ -66,6 +67,11 @@ function aResumen(t: TraficoResumen, requisitos: Map<string, { requisito: Requis
   const fase = faseActual(pasos, ctx);
   const estados = Object.fromEntries(pasos.map((p) => [p.clave, p.estado])) as Partial<Record<HitoOperativo, EstadoPaso>>;
   const nombres = new Map(t.pasos.map((p) => [p.paso.clave, p.paso.nombre]));
+  const servicios = t.pasos.filter((p) => p.proveedorId != null && p.costo != null).map((p) => Number(p.costo));
+  const sumaServicios = servicios.reduce((a, x) => a + x, 0);
+  const honorarios = t.cargos.filter((c) => c.tipo === 'HONORARIO').reduce((a, c) => a + Number(c.monto), 0);
+  const otrosCargos = t.cargos.filter((c) => c.tipo !== 'HONORARIO').reduce((a, c) => a + Number(c.monto), 0);
+  const cuentaTotal = Math.round((sumaServicios + otrosCargos + honorarios * (1 + ivaHonorarios)) * 100) / 100;
   return {
     id: t.id,
     folio: t.referenciaAutomatica,
@@ -76,6 +82,7 @@ function aResumen(t: TraficoResumen, requisitos: Map<string, { requisito: Requis
     eta: iso(t.eta),
     clienteNombre: t.cliente?.razonSocial ?? null,
     clienteFolio: t.cliente?.folio ?? null,
+    clienteRfc: t.cliente?.rfc ?? null,
     clienteTipo: t.cliente?.tipo ?? null,
     importadorNombre: t.importador?.razonSocial ?? null,
     numeroPedimento: t.numeroPedimento,
@@ -91,17 +98,31 @@ function aResumen(t: TraficoResumen, requisitos: Map<string, { requisito: Requis
     contenedores: t.contenedores.map((c) => c.numeroContenedor),
     creadaEn: t.createdAt.toISOString(),
     cerradaEn: iso(t.cerradaEn),
+    pagosTerceros: { total: sumaServicios, cuantos: servicios.length },
+    cuentaTotal,
   };
+}
+
+/** Conteos para los estados vacíos («Cómo empezar»): clientes, proveedores y operaciones abiertas. */
+export async function dalConteosInicio() {
+  const [clientes, proveedores, abiertas] = await Promise.all([
+    prisma.cliente.count({ where: { estado: 'ACTIVO' } }),
+    prisma.proveedores.count({ where: { estado: 'ACTIVO' } }),
+    prisma.trafico.count({ where: { cerradaEn: null } }),
+  ]);
+  return { clientes, proveedores, abiertas };
 }
 
 /** Todas las operaciones, más recientes primero, listas para la bandeja y el Home. */
 export async function dalListarOperaciones(): Promise<OperacionResumen[]> {
-  const [traficos, reqImpo, reqExpo] = await Promise.all([
+  const [traficos, reqImpo, reqExpo, agencia] = await Promise.all([
     prisma.trafico.findMany({ include: incluirResumen, orderBy: { createdAt: 'desc' } }),
     dalRequisitosDocumentos('IMPO'),
     dalRequisitosDocumentos('EXPO'),
+    prisma.configuracionAgencia.findUnique({ where: { id: 1 }, select: { ivaHonorarios: true } }),
   ]);
-  return traficos.map((t) => aResumen(t, t.tipoOperacion === 'IMPO' ? reqImpo : reqExpo));
+  const iva = agencia?.ivaHonorarios == null ? 0.16 : Number(agencia.ivaHonorarios);
+  return traficos.map((t) => aResumen(t, t.tipoOperacion === 'IMPO' ? reqImpo : reqExpo, iva));
 }
 
 const incluirDetalle = {

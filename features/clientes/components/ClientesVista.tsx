@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Download, LayoutGrid, Pencil, Plus, Power, Trash2 } from "lucide-react";
+import { Briefcase, Building2, Check, Download, FileText, LayoutGrid, Pencil, Plus, Power, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
+import { VacioInicio } from "@/shared/components/ui/EstadoVacio";
 import type { TipoCliente } from "@prisma/client";
 import { useSession } from "@/features/session";
 import { PillSituacion } from "@/features/operaciones/components/etiquetas";
@@ -15,7 +16,8 @@ import { Kebab, type AccionKebab } from "@/shared/components/ui/Kebab";
 import { MorphModal, type DatosMorph } from "@/shared/components/ui/MorphModal";
 import { Pill } from "@/shared/components/ui/Pill";
 import { useAccion } from "@/shared/hooks/useAccion";
-import { formatoFecha } from "@/shared/utils/formato";
+import { formatoFecha, formatoMoneda } from "@/shared/utils/formato";
+import { CeldaDetalle, CeldaIdentidad, FranjaDetalle } from "@/shared/components/ui/FranjaDetalle";
 import { validarRfc } from "@/shared/utils/validaciones";
 import { cambiarEstadoClientes } from "../actions/clientes-actions";
 import type { ClienteVista } from "../dal/clientes-dal";
@@ -28,6 +30,7 @@ interface Props {
   forwarders: ForwarderOpcion[];
   siguientesFolios: Record<TipoCliente, string>;
   hoy: string;
+  operacionesAbiertas?: number;
 }
 
 type EstadoEncargo = "vigente" | "por-vencer" | "vencido" | "sin";
@@ -53,16 +56,10 @@ const activo = (c: ClienteVista) => c.estado === "ACTIVO";
 const PillEstado = ({ c }: { c: ClienteVista }) => <Pill tono={activo(c) ? "ok" : "neutro"}>{activo(c) ? "Activo" : "Inactivo"}</Pill>;
 const PillPadron = ({ v }: { v: boolean | null }) => v === true ? <Pill tono="ok">Activo</Pill> : v === false ? <Pill tono="riesgo">Inactivo</Pill> : <Pill tono="neutro">Sin verificar</Pill>;
 
-const Dato = ({ etiqueta, children, mono }: { etiqueta: string; children: ReactNode; mono?: boolean }) => (
-  <div className="clp-dt-d"><small>{etiqueta}</small><span className={mono ? "clp-mono" : ""}>{children}</span></div>
-);
-const Bloque = ({ titulo, children }: { titulo: string; children: ReactNode }) => (
-  <div className="clp-dt-b"><div className="clp-dt-t">{titulo}</div>{children}</div>
-);
 
 type Modo = { tipo: "lista" } | { tipo: "saliendo"; editando: ClienteVista | null } | { tipo: "registro"; editando: ClienteVista | null };
 
-export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, hoy }: Props) {
+export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, hoy, operacionesAbiertas = 0 }: Props) {
   const router = useRouter();
   const { puede } = useSession();
   const confirmar = useConfirmar();
@@ -232,31 +229,56 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
     { id: "inactivos", etiqueta: "Inactivos", cumple: (c) => !activo(c) },
   ], []);
 
-  const expandir = (c: ClienteVista) => (
-    <>
-      <Bloque titulo="Datos Fiscales">
-        <Dato etiqueta="RFC" mono>{c.rfc} · {persona(c.rfc)}</Dato>
-        <Dato etiqueta="Domicilio Fiscal">{c.domicilio}</Dato>
-      </Bloque>
-      {directo ? (
-        <Bloque titulo="Cumplimiento">
-          <Dato etiqueta="Padrón de Importadores"><PillPadron v={c.padronImportadores} /></Dato>
-          <Dato etiqueta="Encargo Conferido">{textoEncargo(c, hoyMs)}</Dato>
-          {c.clientePadreNombre ? <Dato etiqueta="Forwarder">{c.clientePadreNombre}</Dato> : null}
-        </Bloque>
-      ) : (
-        <Bloque titulo="Forwarder">
-          <Dato etiqueta="Estado"><PillEstado c={c} /></Dato>
-          <Dato etiqueta="Importadores">Elige al importador final en cada operación</Dato>
-        </Bloque>
-      )}
-      <Bloque titulo="Actividad">
-        <Dato etiqueta="Operaciones">{c.operaciones}</Dato>
-        <Dato etiqueta="Última Operación">{c.ultimaOperacion ? formatoFecha(c.ultimaOperacion) : "—"}</Dato>
-        <div className="clp-dt-acc">{botonesDetalle(c)}</div>
-      </Bloque>
-    </>
-  );
+  const expandir = (c: ClienteVista) => {
+    const dom = c.domicilio ?? "";
+    const coma = dom.indexOf(",");
+    const calle = coma > 0 ? dom.slice(0, coma) : dom || "—";
+    const resto = coma > 0 ? dom.slice(coma + 1).trim() : "";
+    const e = estadoEncargo(c, hoyMs);
+    const padronOk = c.padronImportadores === true;
+    const encargoOk = e === "vigente" || e === "por-vencer";
+    const Chk = ({ ok, texto }: { ok: boolean; texto: string }) => (
+      <span className={`clp-dfr-chk ${ok ? "" : "pen"}`}>{ok ? <Check aria-hidden /> : <TriangleAlert aria-hidden />}<span>{texto}</span></span>
+    );
+    return (
+      <FranjaDetalle>
+        <CeldaIdentidad
+          titulo="Cliente"
+          avatar={<Avatar texto={c.razonSocial} />}
+          nombre={c.razonSocial}
+          sub={<><span className="clp-mono">RFC {c.rfc}</span> · {persona(c.rfc)}</>}
+          extra={<span className="clp-mono">{c.folio}</span>}
+        />
+        <CeldaDetalle titulo="Domicilio Fiscal" secundario={resto || null}>
+          <b>{calle}</b>
+        </CeldaDetalle>
+        <CeldaDetalle titulo="Cumplimiento">
+          {directo ? (
+            <>
+              <Chk ok={padronOk} texto={padronOk ? "Padrón activo" : c.padronImportadores === false ? "Padrón inactivo" : "Padrón sin verificar"} />
+              <Chk ok={encargoOk} texto={e === "sin" ? "Sin encargo" : `Encargo ${textoEncargo(c, hoyMs).toLowerCase()}`} />
+            </>
+          ) : (
+            <>
+              <Chk ok={activo(c)} texto={activo(c) ? "Estado activo" : "Estado inactivo"} />
+              <span className="clp-dfr-et">Importadores: se eligen en cada operación</span>
+            </>
+          )}
+        </CeldaDetalle>
+        <CeldaDetalle
+          titulo="Actividad"
+          secundario={c.ultima ? <><span className="clp-mono">{c.ultima.folio}</span> <PillSituacion situacion={c.ultima.situacion} /></> : puedeOperar && activo(c) ? <button type="button" className="clp-link" onClick={() => nuevaOperacion(c)}><Plus aria-hidden className="h-3.5 w-3.5" />Registrar su primera operación</button> : null}
+        >
+          {c.operaciones ? (
+            <div className="clp-dfr-fila"><b>{c.operaciones} {c.operaciones === 1 ? "operación" : "operaciones"}</b><span className="clp-dfr-et">· {c.operacionesAbiertas} {c.operacionesAbiertas === 1 ? "activa" : "activas"}</span></div>
+          ) : <b>Sin operaciones</b>}
+        </CeldaDetalle>
+        <CeldaDetalle titulo="Facturado" secundario={c.operaciones ? `en ${c.operaciones} ${c.operaciones === 1 ? "operación" : "operaciones"}` : "Sin operaciones todavía"}>
+          <b className="clp-dfr-num clp-mono">{formatoMoneda(c.facturado)}</b>
+        </CeldaDetalle>
+      </FranjaDetalle>
+    );
+  };
 
   const marcarInactivos = async (seleccion: ClienteVista[], limpiar: () => void) => {
     const ids = seleccion.filter(activo).map((c) => c.id);
@@ -319,7 +341,18 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
         vistaAlterna={{ etiqueta: "Tarjetas", icono: <LayoutGrid aria-hidden />, porPagina: 8, render: tarjetas }}
         flotante
         expandir={expandir}
-        vacio={clientes.length === 0 ? "Aún no hay clientes registrados." : undefined}
+        vacio={
+          <VacioInicio
+            icono={<Building2 aria-hidden />}
+            titulo="Aún no hay clientes"
+            texto="Registra el primero con «Registrar Cliente», arriba a la derecha."
+            pasos={[
+              { icono: <FileText aria-hidden />, titulo: "Carga la constancia fiscal", texto: "Razón social, RFC y domicilio se llenan solos desde el PDF." },
+              { icono: <ShieldCheck aria-hidden />, titulo: "Verifica padrón y encargo", texto: "Confirma el padrón de importadores y el encargo conferido." },
+              { icono: <Briefcase aria-hidden />, titulo: "Asígnalo a una operación", texto: "Ya registrado, aparece al abrir una nueva operación.", hecho: { n: operacionesAbiertas, uno: "operación abierta", varios: "operaciones abiertas" }, href: "/operaciones" },
+            ]}
+          />
+        }
       />
 
       {morph ? <MorphModal key={morph.cliente.id} origen={morph.origen} datos={detalleMorph(morph.cliente)} alCerrar={() => setMorph(null)} /> : null}

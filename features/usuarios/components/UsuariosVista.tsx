@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Check, Download, LayoutGrid, Lock, Pencil, Plus, Power, UserX } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Download, LayoutGrid, Lock, Pencil, Plus, Power, ShieldCheck, UserRound, UserX } from "lucide-react";
+import { VacioInicio } from "@/shared/components/ui/EstadoVacio";
 import { useSession } from "@/features/session";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { useConfirmar } from "@/shared/components/ui/Confirmar";
@@ -11,29 +12,32 @@ import { MorphModal, type DatosMorph } from "@/shared/components/ui/MorphModal";
 import { Pill } from "@/shared/components/ui/Pill";
 import { useAccion } from "@/shared/hooks/useAccion";
 import { esHoy, formatoAcceso, formatoFecha } from "@/shared/utils/formato";
+import { CeldaDetalle, CeldaIdentidad, FranjaDetalle } from "@/shared/components/ui/FranjaDetalle";
 import { cambiarEstadoUsuario } from "../actions/usuarios";
 import { permisosDeRol, ROLES, type MatrizPermisos, type UsuarioFila } from "../roles";
 import { RegistroUsuario } from "./RegistroUsuario";
 
 export type { UsuarioFila };
+import type { MovimientoUsuario } from "../dal/usuarios-dal";
+
+/** Qué puede hacer cada rol, en una frase. */
+const FRASE_ROL: Record<UsuarioFila["tipoUsuario"], string> = {
+  ADMIN: "Acceso total: operaciones, pagos, cuenta de gastos y usuarios.",
+  EDITOR: "Crea operaciones, sube documentos y registra clientes y proveedores.",
+  VIEWER: "Solo consulta: ve todo, no modifica.",
+};
 
 const activo = (u: UsuarioFila) => u.estado === "ACTIVO";
 const PillEstado = ({ u }: { u: UsuarioFila }) => <Pill tono={activo(u) ? "ok" : "neutro"}>{activo(u) ? "Activo" : "Inactivo"}</Pill>;
 const PillRol = ({ u }: { u: UsuarioFila }) => <Pill tono={ROLES[u.tipoUsuario].tono}>{ROLES[u.tipoUsuario].nombre}</Pill>;
 
-const Dato = ({ etiqueta, children }: { etiqueta: string; children: ReactNode }) => (
-  <div className="clp-dt-d"><small>{etiqueta}</small><span>{children}</span></div>
-);
-const Bloque = ({ titulo, children }: { titulo: string; children: ReactNode }) => (
-  <div className="clp-dt-b"><div className="clp-dt-t">{titulo}</div>{children}</div>
-);
 
 type Modo =
   | { tipo: "lista" }
   | { tipo: "saliendo"; editando: UsuarioFila | null; password: boolean }
   | { tipo: "registro"; editando: UsuarioFila | null; password: boolean; n: number };
 
-export function UsuariosVista({ usuarios, ahora, matriz }: { usuarios: UsuarioFila[]; ahora: string; matriz: MatrizPermisos }) {
+export function UsuariosVista({ usuarios, ahora, matriz, actividad = {} }: { usuarios: UsuarioFila[]; ahora: string; matriz: MatrizPermisos; actividad?: Record<number, MovimientoUsuario[]> }) {
   const { user } = useSession();
   const yo = user?.id ?? null;
   const confirmar = useConfirmar();
@@ -172,23 +176,34 @@ export function UsuariosVista({ usuarios, ahora, matriz }: { usuarios: UsuarioFi
     { id: "inactivos", etiqueta: "Inactivos", cumple: (u) => !activo(u) },
   ], []);
 
-  const expandir = (u: UsuarioFila) => (
-    <>
-      <Bloque titulo="Cuenta">
-        <Dato etiqueta="Correo">{u.correo}</Dato>
-        <Dato etiqueta="Último Acceso">{acceso(u)}</Dato>
-        <Dato etiqueta="Alta">{formatoFecha(u.fechaRegistro)}</Dato>
-      </Bloque>
-      <Bloque titulo="Rol y Permisos">
-        <div className="clp-dt-fase"><PillRol u={u} /></div>
-        <ul className="clp-dt-lista check">{permisosDeRol(u.tipoUsuario, matriz).map((t) => <li key={t}><Check aria-hidden /><span>{t}</span></li>)}</ul>
-      </Bloque>
-      <Bloque titulo="Acciones">
-        <Dato etiqueta="Estado"><PillEstado u={u} /></Dato>
-        <div className="clp-dt-acc">{botonesDetalle(u, undefined, true)}</div>
-      </Bloque>
-    </>
-  );
+  const totalPermisos = useMemo(() => new Set((Object.keys(ROLES) as UsuarioFila["tipoUsuario"][]).flatMap((r) => permisosDeRol(r, matriz))).size, [matriz]);
+  const expandir = (u: UsuarioFila) => {
+    const n = permisosDeRol(u.tipoUsuario, matriz).length;
+    const total = Math.max(totalPermisos, n, 1);
+    const movs = actividad[u.id] ?? [];
+    return (
+      <FranjaDetalle>
+        <CeldaIdentidad titulo="Usuario" avatar={<Avatar texto={u.nombre} />} nombre={u.nombre} sub={u.correo} extra={<PillRol u={u} />} />
+        <CeldaDetalle
+          titulo="Rol y Acceso"
+          secundario={<span className="clp-dfr-barra"><span><i style={{ width: `${(n / total) * 100}%` }} /></span><small><b>{n} de {total}</b> permisos</small></span>}
+        >
+          <span className="clp-dfr-et">{FRASE_ROL[u.tipoUsuario]}</span>
+        </CeldaDetalle>
+        <CeldaDetalle titulo="Acceso" secundario={<PillEstado u={u} />}>
+          <div className="clp-dfr-fila"><b>{acceso(u)}</b><span className="clp-dfr-et">último acceso</span></div>
+        </CeldaDetalle>
+        <CeldaDetalle titulo="Actividad Reciente">
+          {movs.length ? movs.map((m, i) => (
+            <div key={i} className="clp-dfr-mov"><small className="clp-mono">{formatoFecha(m.fecha)}</small><span><b>{m.accion}</b> · <span className="clp-mono">{m.folio}</span></span></div>
+          )) : <span className="clp-dfr-et">Sin movimientos</span>}
+        </CeldaDetalle>
+        <CeldaDetalle titulo="Acciones">
+          <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => abrirRegistro(u, true)}><Lock className="h-4 w-4" />Restablecer Contraseña</button>
+        </CeldaDetalle>
+      </FranjaDetalle>
+    );
+  };
 
   if (modo.tipo === "registro") {
     return <RegistroUsuario key={`${modo.editando?.id ?? "nuevo"}-${modo.n}`} matriz={matriz} editando={modo.editando} yo={yo} enfocarPassword={modo.password} onVolver={volver} />;
@@ -212,6 +227,18 @@ export function UsuariosVista({ usuarios, ahora, matriz }: { usuarios: UsuarioFi
         className="clp-cli-tabla"
         filas={usuarios}
         columnas={columnas}
+        vacio={
+          <VacioInicio
+            icono={<UserRound aria-hidden />}
+            titulo="Aún no hay usuarios"
+            texto="Crea el primero con «Nuevo Usuario», arriba a la derecha."
+            pasos={[
+              { icono: <UserRound aria-hidden />, titulo: "Registra nombre y correo", texto: "El correo es con el que la persona iniciará sesión." },
+              { icono: <ShieldCheck aria-hidden />, titulo: "Elige el rol", texto: "Admin, Editor o Consulta, cada uno con lo que puede hacer." },
+              { icono: <Lock aria-hidden />, titulo: "Comparte el acceso", texto: "Envía la contraseña temporal; podrá cambiarla al entrar." },
+            ]}
+          />
+        }
         idFila={(u) => u.id}
         textoBusqueda={(u) => `${u.nombre} ${u.correo}`}
         placeholderBusqueda="Nombre o correo"

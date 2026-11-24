@@ -45,3 +45,22 @@ export async function dalActualizarUsuario(id: number, data: Prisma.UsuarioUpdat
 export async function dalEliminarUsuario(id: number): Promise<void> {
   await prisma.usuario.delete({ where: { id } });
 }
+
+export interface MovimientoUsuario { accion: string; folio: string; fecha: string }
+
+/** Últimos movimientos que registró cada usuario en las operaciones (solo lectura, para la tabla de usuarios). */
+export async function dalActividadUsuarios(porUsuario = 2): Promise<Record<number, MovimientoUsuario[]>> {
+  const eventos = await prisma.eventoOperacion.findMany({
+    where: { usuarioId: { not: null } },
+    orderBy: { createdAt: 'desc' },
+    take: 500,
+    select: { usuarioId: true, descripcion: true, createdAt: true, trafico: { select: { referenciaAutomatica: true } } },
+  });
+  const res: Record<number, MovimientoUsuario[]> = {};
+  for (const e of eventos) {
+    const lista = (res[e.usuarioId!] ??= []);
+    if (lista.length < porUsuario) lista.push({ accion: e.descripcion, folio: e.trafico.referenciaAutomatica, fecha: e.createdAt.toISOString() });
+  }
+  return res;
+}
+

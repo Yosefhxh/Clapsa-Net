@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Clock, Columns3, Download, Plus, TriangleAlert } from "lucide-react";
+import { Briefcase, Building2, ChevronDown, Clock, Columns3, Download, Plus, TriangleAlert, Truck } from "lucide-react";
+import { VacioInicio } from "@/shared/components/ui/EstadoVacio";
 import type { ClavePedimento } from "@prisma/client";
 import { useSession } from "@/features/session";
 import { DataTable, descargarCsv, type Columna, type FiltroRapido } from "@/shared/components/ui/DataTable";
-import { formatoFecha, tituloPalabras } from "@/shared/utils/formato";
+import { formatoFecha, formatoMoneda, tituloPalabras } from "@/shared/utils/formato";
+import { Avatar } from "@/shared/components/ui/Avatar";
+import { CeldaDetalle, CeldaIdentidad, FranjaDetalle } from "@/shared/components/ui/FranjaDetalle";
 import { COLUMNAS_TABLERO, columnaTablero } from "../domain/proceso";
 import { ETIQUETA_MEDIO, type OpcionCliente, type OperacionResumen } from "../types/vistas";
 import { PillSituacion, Semaforo, TipoOperacionTag } from "./etiquetas";
@@ -23,6 +26,7 @@ interface Props {
   siguienteFolio: string;
   /** Desde Clientes se llega con ?nueva=1&cliente=ID para abrir el registro con el cliente elegido. */
   nueva: { cliente: number | null } | null;
+  conteos?: { clientes: number; proveedores: number; abiertas: number };
 }
 
 const etaCorta = (iso: string | null) => (iso ? formatoFecha(iso).slice(0, 5) : "—");
@@ -45,16 +49,10 @@ function MiniFases({ o }: { o: OperacionResumen }) {
   );
 }
 
-const Dato = ({ etiqueta, children, mono }: { etiqueta: string; children: ReactNode; mono?: boolean }) => (
-  <div className="clp-dt-d"><small>{etiqueta}</small><span className={mono ? "clp-mono" : ""}>{children}</span></div>
-);
-const Bloque = ({ titulo, children }: { titulo: string; children: ReactNode }) => (
-  <div className="clp-dt-b"><div className="clp-dt-t">{titulo}</div>{children}</div>
-);
 
 type Modo = { tipo: "lista" } | { tipo: "saliendo"; cliente: number | null } | { tipo: "registro"; cliente: number | null };
 
-export function OperacionesVista({ operaciones, opciones, aduanas, claves, documentos, patente, siguienteFolio, nueva }: Props) {
+export function OperacionesVista({ operaciones, opciones, aduanas, claves, documentos, patente, siguienteFolio, nueva, conteos }: Props) {
   const router = useRouter();
   const { puede } = useSession();
   const puedeOperar = puede("operaciones.operar");
@@ -195,25 +193,44 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
 
   const expandir = (o: OperacionResumen) => {
     const alerta = alertaDe(o);
+    const dias = Math.max(0, Math.floor((Date.now() - new Date(o.creadaEn).getTime()) / 864e5));
+    const pagado = o.estadosPasos.PAGO_CONTRIBUCIONES === "COMPLETADO";
     return (
-      <>
-        <Bloque titulo="Embarque">
-          <Dato etiqueta="Pedimento" mono={o.numeroPedimento != null}>{o.numeroPedimento ?? "Se captura al validar"}</Dato>
-          <Dato etiqueta="Contenedor" mono>{o.contenedores.length ? o.contenedores.join(", ") : "—"}</Dato>
-          <Dato etiqueta="Aduana · tipo">{o.aduana} · {o.tipo} · {ETIQUETA_MEDIO[o.medio]}</Dato>
-          <Dato etiqueta="ETA">{formatoFecha(o.eta)}</Dato>
-        </Bloque>
-        <Bloque titulo="Avance">
-          <div className="clp-dt-fase"><span>Fase <b>{o.fase} de 8 · {o.faseNombre}</b></span><Semaforo valor={o.semaforo} /></div>
-          <MiniFases o={o} />
-          {alerta ? <div className="clp-dt-alerta"><TriangleAlert aria-hidden />{alerta}</div> : null}
-        </Bloque>
-        <Bloque titulo="Próximo Paso">
-          <div className="clp-dt-sig">{o.proximoPaso}</div>
-          {o.clienteNombre && o.importadorNombre && o.clienteTipo === "FORWARDER" ? <Dato etiqueta="Importador">{o.importadorNombre}</Dato> : null}
-          <div className="clp-dt-acc"><Link href={`/operaciones/${o.id}`} className="clp-btn clp-btn-primary clp-btn-sm">Abrir operación completa</Link></div>
-        </Bloque>
-      </>
+      <FranjaDetalle>
+        <CeldaIdentidad
+          titulo="Operación"
+          avatar={<Avatar texto={o.clienteNombre ?? o.folio} />}
+          nombre={<><span className="clp-mono">{o.folio}</span><TipoOperacionTag tipo={o.tipo} /></>}
+          sub={o.clienteNombre ?? "Sin cliente asignado"}
+          extra={o.clienteRfc ? <span className="clp-mono">RFC {o.clienteRfc}</span> : null}
+        />
+        <CeldaDetalle titulo="Avance" secundario={`${dias} ${dias === 1 ? "día" : "días"} en proceso`}>
+          <div className="clp-dfr-barra-fases"><MiniFases o={o} /></div>
+          <span className="clp-dfr-et"><b>{o.faseNombre}</b> · {o.fase} de 8</span>
+        </CeldaDetalle>
+        <CeldaDetalle titulo="Embarque" secundario={<>{o.aduana}{o.eta ? ` · ETA ${formatoFecha(o.eta)}` : ""}</>}>
+          <div className="clp-dfr-kv">
+            <span>Pedimento</span>{o.numeroPedimento ? <span className="clp-mono">{o.numeroPedimento}</span> : <em className="clp-dfr-et">Por asignar</em>}
+            <span>Contenedor</span>{o.contenedores.length ? <span className="clp-mono">{o.contenedores[0]}{o.contenedores.length > 1 ? ` +${o.contenedores.length - 1}` : ""}</span> : <em className="clp-dfr-et">Sin contenedor</em>}
+          </div>
+        </CeldaDetalle>
+        <CeldaDetalle titulo="Pendientes" secundario={alerta ? <span className="clp-dfr-aviso"><TriangleAlert aria-hidden />{alerta}</span> : <span className="clp-dfr-ok">✓ Sin pendientes</span>}>
+          <b>{o.proximoPaso}</b>
+        </CeldaDetalle>
+        <CeldaDetalle titulo="Pagos" secundario={pagado ? <span className="clp-dfr-ok">✓ Pedimento pagado</span> : <span>Pedimento sin pagar</span>}>
+          {o.pagosTerceros.cuantos ? (
+            <>
+              <b className="clp-dfr-num clp-mono">{formatoMoneda(o.pagosTerceros.total)}</b>
+              <span className="clp-dfr-et">{o.pagosTerceros.cuantos} {o.pagosTerceros.cuantos === 1 ? "gasto a terceros" : "gastos a terceros"}</span>
+            </>
+          ) : (
+            <>
+              <b>Sin gastos</b>
+              <span className="clp-dfr-et">a terceros todavía</span>
+            </>
+          )}
+        </CeldaDetalle>
+      </FranjaDetalle>
     );
   };
 
@@ -262,7 +279,18 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
         vistaAlterna={{ etiqueta: "Tablero", icono: <Columns3 aria-hidden />, porPagina: 1000, paginar: false, render: tablero }}
         flotante
         expandir={expandir}
-        vacio={operaciones.length === 0 ? "Aún no hay operaciones. Crea la primera con “Nueva operación”." : undefined}
+        vacio={
+          <VacioInicio
+            icono={<Briefcase aria-hidden />}
+            titulo="Aún no hay operaciones"
+            texto="Abre la primera con «Nueva Operación», arriba a la derecha."
+            pasos={[
+              { icono: <Building2 aria-hidden />, titulo: "Registra al cliente", texto: "Con su constancia fiscal, los datos se llenan solos.", hecho: { n: conteos?.clientes ?? opciones.length, uno: "cliente listo", varios: "clientes listos" }, href: "/clientes/directo" },
+              { icono: <Truck aria-hidden />, titulo: "Registra proveedores", texto: "Con sus servicios y tarifas, para asignarlos en Pagos a terceros.", hecho: { n: conteos?.proveedores ?? 0, uno: "proveedor", varios: "proveedores" }, href: "/proveedores" },
+              { icono: <Briefcase aria-hidden />, titulo: "Abre la operación", texto: "Elige cliente, tipo y aduana; el pedimento se reserva solo." },
+            ]}
+          />
+        }
       />
     </div>
   );

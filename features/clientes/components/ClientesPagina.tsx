@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { dalConteosInicio } from "@/features/operaciones/dal/operaciones-dal";
 import type { TipoCliente } from "@prisma/client";
 import { usuarioConPermiso } from "@/shared/auth/paginas";
 import { MarcaEsqueleto, TrasEsqueleto } from "@/shared/components/ui/Esqueleto";
@@ -10,10 +11,10 @@ const TITULO: Record<TipoCliente, string> = { DIRECTO: "Clientes Directos", FORW
 
 async function Datos({ tipo }: { tipo: TipoCliente }) {
   await usuarioConPermiso();
-  const [clientes, forwarders, siguientesFolios] = await Promise.all([dalListarClientes(tipo), dalListarForwarders(), dalSiguientesFolios()]);
+  const [clientes, forwarders, siguientesFolios, conteos] = await Promise.all([dalListarClientes(tipo), dalListarForwarders(), dalSiguientesFolios(), dalConteosInicio()]);
   return (
     <TrasEsqueleto esqueleto={<ClientesEsqueleto titulo={TITULO[tipo]} />}>
-      <ClientesVista tipo={tipo} clientes={clientes} forwarders={forwarders} siguientesFolios={siguientesFolios} hoy={new Date().toISOString()} />
+      <ClientesVista tipo={tipo} clientes={clientes} forwarders={forwarders} siguientesFolios={siguientesFolios} hoy={new Date().toISOString()} operacionesAbiertas={conteos.abiertas} />
     </TrasEsqueleto>
   );
 }

@@ -20,6 +20,10 @@ export interface ProveedorVista {
   servicios: { pasoId: string; clave: HitoOperativo; nombre: string; tarifa: number | null }[];
   operacionesActivas: number;
   serviciosEsteAnio: number;
+  /** Total que se le ha asignado en operaciones y en cuántas operaciones distintas. */
+  uso: { pagado: number; operaciones: number };
+  /** Su asignación más reciente con costo. */
+  ultimaAsignacion: { folio: string; servicio: string; monto: number; fecha: string } | null;
 }
 
 /** Proveedores con sus servicios y uso en operaciones. */
@@ -29,7 +33,9 @@ export async function dalObtenerProveedores(): Promise<ProveedorVista[]> {
     orderBy: { id: 'desc' },
     include: {
       servicios: { include: { paso: { select: { clave: true, nombre: true, orden: true } } } },
-      traficoPasos: { select: { createdAt: true, trafico: { select: { cerradaEn: true } } } },
+      traficoPasos: {
+        select: { createdAt: true, updatedAt: true, costo: true, traficoId: true, paso: { select: { nombre: true } }, trafico: { select: { cerradaEn: true, referenciaAutomatica: true } } },
+      },
     },
   });
   return proveedores.map((p) => ({
@@ -50,6 +56,14 @@ export async function dalObtenerProveedores(): Promise<ProveedorVista[]> {
       .map((s) => ({ pasoId: s.pasoId, clave: s.paso.clave, nombre: s.paso.nombre, tarifa: s.tarifaBase == null ? null : Number(s.tarifaBase) })),
     operacionesActivas: p.traficoPasos.filter((tp) => !tp.trafico.cerradaEn).length,
     serviciosEsteAnio: p.traficoPasos.filter((tp) => tp.createdAt >= inicioAnio).length,
+    uso: {
+      pagado: Math.round(p.traficoPasos.reduce((a, tp) => a + (tp.costo == null ? 0 : Number(tp.costo)), 0) * 100) / 100,
+      operaciones: new Set(p.traficoPasos.map((tp) => tp.traficoId)).size,
+    },
+    ultimaAsignacion: (() => {
+      const u = p.traficoPasos.filter((tp) => tp.costo != null).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0];
+      return u ? { folio: u.trafico.referenciaAutomatica, servicio: u.paso.nombre, monto: Number(u.costo), fecha: u.updatedAt.toISOString() } : null;
+    })(),
   }));
 }
 

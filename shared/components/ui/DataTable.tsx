@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, ChevronUp, Download, List, Search } from "lucide-react";
+import { VacioFiltro } from "./EstadoVacio";
 
 export interface Columna<T> {
   id: string;
@@ -53,6 +54,9 @@ interface DataTableProps<T> {
   alPicarFila?: (fila: T) => void;
   /** Filtro aplicado desde fuera (por ejemplo, un widget del Home). */
   filtroExterno?: ((fila: T) => boolean) | null;
+  /** Nombre del filtro externo activo y cómo quitarlo (para «Limpiar Filtros»). */
+  filtroExternoEtiqueta?: string | null;
+  alLimpiarExterno?: () => void;
   /** Orden por omisión mientras no se ordena por una columna. */
   prioridad?: (a: T, b: T) => number;
   /** Vista de tarjetas (u otra) que se alterna con la tabla. Arranca en esta vista. */
@@ -88,7 +92,7 @@ const ESPERA_CIERRE = 260;
 /** Tabla con búsqueda, filtros con conteo, orden, selección, paginación, exportar a CSV, filas desplegables y vista de tarjetas. */
 export function DataTable<T>({
   filas, columnas, idFila, textoBusqueda, placeholderBusqueda, nombreRegistros, filtros = [], etiquetaTodos = "Todos", ordenInicial,
-  porPagina = 25, seleccionable, accionesLote, exportarComo, titulo, extraToolbar, vacio, alPicarFila, filtroExterno, prioridad,
+  porPagina = 25, seleccionable, accionesLote, exportarComo, titulo, extraToolbar, vacio, alPicarFila, filtroExterno, filtroExternoEtiqueta, alLimpiarExterno, prioridad,
   vistaAlterna, expandir, flotante, className,
 }: DataTableProps<T>) {
   const [busqueda, setBusqueda] = useState("");
@@ -101,6 +105,10 @@ export function DataTable<T>({
   const [abierta, setAbierta] = useState<string | number | null>(null);
   const [detOn, setDetOn] = useState(false);
   const cuerpo = useRef<HTMLTableSectionElement>(null);
+  /** Contenedor de la vista actual (tarjetas o tabla) para la transición entre ambas. */
+  const vistaRef = useRef<HTMLDivElement>(null);
+  const entrando = useRef(false);
+  const cambiando = useRef(false);
   /** Cambio de detalle pendiente: primero se cierra el abierto y luego se abre el nuevo. */
   const [cambio, setCambio] = useState<{ siguiente: string | number | null } | null>(null);
 
@@ -158,6 +166,28 @@ export function DataTable<T>({
   }, [abierta]);
 
   const reiniciar = () => { setPagina(0); setPaginaAlt(0); cerrarDetalle(); };
+
+  /** Cambio entre tarjetas y tabla: lo actual se desvanece y lo nuevo entra escalonado. */
+  const cambiarModo = (nuevo: "alt" | "tabla") => {
+    if (nuevo === modo || cambiando.current) return;
+    const el = vistaRef.current;
+    const quieto = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!el || quieto || !el.animate) { setModo(nuevo); cerrarDetalle(); return; }
+    cambiando.current = true;
+    const salida = el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(6px)" }], { duration: 180, easing: "ease-in", fill: "forwards" });
+    const seguir = () => { salida.cancel(); entrando.current = true; setModo(nuevo); cerrarDetalle(); cambiando.current = false; };
+    salida.finished.then(seguir, seguir);
+  };
+  useEffect(() => {
+    if (!entrando.current) return;
+    entrando.current = false;
+    const el = vistaRef.current; if (!el?.animate) return;
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
+    const piezas = modo === "alt"
+      ? [...el.querySelectorAll<HTMLElement>(":scope > * > *")].filter((x) => !x.matches("nav")).slice(0, 18)
+      : [...el.querySelectorAll<HTMLElement>("thead tr, tbody > tr")].slice(0, 14);
+    piezas.forEach((x, i) => x.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 320, delay: 40 + i * 35, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" }));
+  }, [modo]);
   const alternarOrden = (id: string) => {
     cerrarDetalle();
     setOrden((o) => (o?.columna === id ? { columna: id, dir: o.dir === "asc" ? "desc" : "asc" } : { columna: id, dir: "asc" }));
@@ -176,6 +206,11 @@ export function DataTable<T>({
       return n;
     });
   const nCols = columnas.length + (seleccionable ? 1 : 0) + (expandir ? 1 : 0);
+  /** Sin registros: la guía de la sección. Con registros pero sin coincidencias: «Sin resultados» y limpiar filtros. */
+  const etiquetaFiltro = filtros.find((x) => x.id === filtro)?.etiqueta;
+  const sinResultados = filas.length === 0
+    ? (vacio ?? "No hay registros.")
+    : <VacioFiltro busqueda={busqueda.trim()} etiquetas={[etiquetaFiltro, filtroExternoEtiqueta].filter((x): x is string => !!x)} alLimpiar={() => { setBusqueda(""); setFiltro(null); alLimpiarExterno?.(); reiniciar(); }} />;
 
   return (
     <div className={`clp-card clp-dt ${enAlt ? "clp-dt-alt" : ""} ${enAlt && flotante ? "clp-dt-flotante" : ""} ${className ?? ""}`}>
@@ -212,8 +247,8 @@ export function DataTable<T>({
         ) : null}
         {vistaAlterna ? (
           <div className="clp-vista-sw" role="group" aria-label="Tipo de Vista">
-            <button type="button" title={vistaAlterna.etiqueta} aria-label={vistaAlterna.etiqueta} aria-pressed={modo === "alt"} onClick={() => { setModo("alt"); cerrarDetalle(); }}>{vistaAlterna.icono}</button>
-            <button type="button" title="Tabla" aria-label="Tabla" aria-pressed={modo === "tabla"} onClick={() => { setModo("tabla"); cerrarDetalle(); }}><List aria-hidden /></button>
+            <button type="button" title={vistaAlterna.etiqueta} aria-label={vistaAlterna.etiqueta} aria-pressed={modo === "alt"} onClick={() => cambiarModo("alt")}>{vistaAlterna.icono}</button>
+            <button type="button" title="Tabla" aria-label="Tabla" aria-pressed={modo === "tabla"} onClick={() => cambiarModo("tabla")}><List aria-hidden /></button>
           </div>
         ) : null}
       </div>
@@ -232,8 +267,8 @@ export function DataTable<T>({
       ) : null}
 
       {enAlt ? (
-        <div className="clp-dt-altcont">
-          {vistaAlterna!.paginar === false ? vistaAlterna!.render(visibles) : visibles.length ? vistaAlterna!.render(enPaginaAlt) : <div className="clp-dt-alt-vacia">{vacio ?? "No hay resultados con esos filtros."}</div>}
+        <div className="clp-dt-altcont" ref={vistaRef}>
+          {vistaAlterna!.paginar === false ? vistaAlterna!.render(visibles) : visibles.length ? vistaAlterna!.render(enPaginaAlt) : <div className="clp-dt-alt-vacia">{sinResultados}</div>}
           {vistaAlterna!.paginar !== false && visibles.length && (flotante || totalAlt > 1) ? (
             <nav className="clp-alt-pag" aria-label="Paginación">
               <button type="button" className="clp-ap-btn" disabled={paginaAltActual === 0} onClick={() => setPaginaAlt(paginaAltActual - 1)} aria-label="Página Anterior"><ChevronLeft aria-hidden /></button>
@@ -243,7 +278,7 @@ export function DataTable<T>({
           ) : null}
         </div>
       ) : (
-        <div className="clp-dt-scroll">
+        <div className="clp-dt-scroll" ref={vistaRef}>
           <table className="clp-dt-tabla">
             <thead>
               <tr>
@@ -267,7 +302,7 @@ export function DataTable<T>({
             </thead>
             <tbody ref={cuerpo}>
               {enPagina.length === 0 ? (
-                <tr><td colSpan={nCols} className="clp-dt-vacia">{vacio ?? "No hay registros con esos filtros."}</td></tr>
+                <tr className="clp-dt-tr-vacio"><td colSpan={nCols} className="clp-dt-vacia">{sinResultados}</td></tr>
               ) : (
                 enPagina.map((fila) => {
                   const id = idFila(fila);

@@ -31,6 +31,7 @@ export interface OperacionResumen {
   eta: string | null;
   clienteNombre: string | null;
   clienteFolio: string | null;
+  clienteRfc: string | null;
   clienteTipo: TipoCliente | null;
   importadorNombre: string | null;
   numeroPedimento: string | null;
@@ -47,6 +48,10 @@ export interface OperacionResumen {
   contenedores: string[];
   creadaEn: string;
   cerradaEn: string | null;
+  /** Suma de los servicios de proveedores asignados (pagos a terceros) y cuántos son. */
+  pagosTerceros: { total: number; cuantos: number };
+  /** Total de la cuenta de gastos: servicios, contribuciones, otros, honorarios e IVA de honorarios. */
+  cuentaTotal: number;
 }
 
 export interface ClienteOperacion {

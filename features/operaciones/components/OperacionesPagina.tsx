@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { SinPermiso, usuarioConPermiso } from "@/shared/auth/paginas";
 import { MarcaEsqueleto, TrasEsqueleto } from "@/shared/components/ui/Esqueleto";
-import { dalCatalogosOperacion, dalListarOperaciones, dalOpcionesClientes } from "../dal/operaciones-dal";
+import { dalCatalogosOperacion, dalConteosInicio, dalListarOperaciones, dalOpcionesClientes } from "../dal/operaciones-dal";
 import { OperacionesEsqueleto } from "./OperacionesEsqueleto";
 import { OperacionesVista } from "./OperacionesVista";
 
@@ -9,7 +9,7 @@ type Params = Promise<{ nueva?: string; cliente?: string }>;
 
 async function Datos({ params }: { params: Params }) {
   if (!(await usuarioConPermiso("operaciones.ver"))) return <SinPermiso />;
-  const [operaciones, opciones, catalogos, p] = await Promise.all([dalListarOperaciones(), dalOpcionesClientes(), dalCatalogosOperacion(), params]);
+  const [operaciones, opciones, catalogos, p, conteos] = await Promise.all([dalListarOperaciones(), dalOpcionesClientes(), dalCatalogosOperacion(), params, dalConteosInicio()]);
   return (
     <TrasEsqueleto esqueleto={<OperacionesEsqueleto />}>
       <OperacionesVista
@@ -20,6 +20,7 @@ async function Datos({ params }: { params: Params }) {
         documentos={catalogos.documentos}
         patente={catalogos.patente}
         siguienteFolio={catalogos.siguienteFolio}
+        conteos={conteos}
         nueva={p.nueva === "1" ? { cliente: Number(p.cliente) || null } : null}
       />
     </TrasEsqueleto>

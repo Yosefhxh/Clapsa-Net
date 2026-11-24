@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { dalConteosInicio } from "@/features/operaciones/dal/operaciones-dal";
 import prisma from "@/shared/lib/prisma";
 import { usuarioConPermiso } from "@/shared/auth/paginas";
 import { MarcaEsqueleto, TrasEsqueleto } from "@/shared/components/ui/Esqueleto";
@@ -8,14 +9,15 @@ import { ProveedoresVista } from "./ProveedoresVista";
 
 async function Datos() {
   await usuarioConPermiso();
-  const [proveedores, pasos, aduanas] = await Promise.all([
+  const [proveedores, pasos, aduanas, conteos] = await Promise.all([
     dalObtenerProveedores(),
     dalPasosDeServicio(),
     prisma.aduana.findMany({ where: { activa: true }, orderBy: { nombre: "asc" }, select: { nombre: true } }),
+    dalConteosInicio(),
   ]);
   return (
     <TrasEsqueleto esqueleto={<ProveedoresEsqueleto />}>
-      <ProveedoresVista proveedores={proveedores} pasos={pasos} aduanas={aduanas.map((a) => a.nombre)} />
+      <ProveedoresVista proveedores={proveedores} pasos={pasos} aduanas={aduanas.map((a) => a.nombre)} operacionesAbiertas={conteos.abiertas} />
     </TrasEsqueleto>
   );
 }
