@@ -1,7 +1,8 @@
 "use client";
 
 import { useId } from "react";
-import { Check, AlertTriangle } from "lucide-react";
+import { Check } from "lucide-react";
+import { AlertTriangle } from "@/shared/components/ui/iconos";
 import type { OpcionCliente } from "../types/vistas";
 import { TipoClienteBadge } from "./etiquetas";
 

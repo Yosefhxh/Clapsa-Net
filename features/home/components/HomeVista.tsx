@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, Clock, FileText, GripVertical, Plus, Ship, TriangleAlert, UserRound, type LucideIcon } from "lucide-react";
+import { Plus, UserRound, type LucideIcon } from "lucide-react";
+import { CalendarClock, Clock, FileText, GripVertical, Ship, TriangleAlert } from "@/shared/components/ui/iconos";
 import { useSession } from "@/features/session";
 import { DataTable, type Columna } from "@/shared/components/ui/DataTable";
 import { useAhora } from "@/shared/hooks/useAhora";

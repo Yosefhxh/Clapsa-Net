@@ -1,13 +1,6 @@
 import { usePathname } from "next/navigation";
-import {
-  Home,
-  Building2,
-  Truck,
-  BriefcaseBusiness,
-  UserRound,
-  Settings,
-  type LucideIcon,
-} from "lucide-react";
+import { Truck, BriefcaseBusiness, UserRound, type LucideIcon } from "lucide-react";
+import { Home, Building2, Settings } from "@/shared/components/ui/iconos";
 import { MenuItem } from "./MenuItem";
 
 interface MenuLink {

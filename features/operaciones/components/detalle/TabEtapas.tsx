@@ -2,7 +2,8 @@
 
 import { Fragment, useState } from "react";
 import Link from "next/link";
-import { Check, Loader2, Lock, MessageSquare, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import { Check, Loader2, MessageSquare, Plus, Send } from "lucide-react";
+import { Lock, Pencil, Trash2 } from "@/shared/components/ui/iconos";
 import { Pill } from "@/shared/components/ui/Pill";
 import type { HitoOperativo } from "@prisma/client";
 import { useSession } from "@/features/session";

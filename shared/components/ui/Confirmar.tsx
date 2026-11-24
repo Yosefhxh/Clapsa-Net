@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, TriangleAlert } from "lucide-react";
+import { Check } from "lucide-react";
+import { TriangleAlert } from "@/shared/components/ui/iconos";
 
 export interface OpcionesConfirmar {
   titulo: string;

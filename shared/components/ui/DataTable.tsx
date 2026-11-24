@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, ChevronUp, Download, List, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronUp, Download, List, Search } from "@/shared/components/ui/iconos";
 import { VacioFiltro } from "./EstadoVacio";
 
 export interface Columna<T> {
@@ -271,9 +272,9 @@ export function DataTable<T>({
           {vistaAlterna!.paginar === false ? vistaAlterna!.render(visibles) : visibles.length ? vistaAlterna!.render(enPaginaAlt) : <div className="clp-dt-alt-vacia">{sinResultados}</div>}
           {vistaAlterna!.paginar !== false && visibles.length && (flotante || totalAlt > 1) ? (
             <nav className="clp-alt-pag" aria-label="Paginación">
-              <button type="button" className="clp-ap-btn" disabled={paginaAltActual === 0} onClick={() => setPaginaAlt(paginaAltActual - 1)} aria-label="Página Anterior"><ChevronLeft aria-hidden /></button>
+              <button type="button" className="clp-ap-btn" disabled={paginaAltActual === 0} onClick={() => setPaginaAlt(paginaAltActual - 1)} aria-label="Página Anterior"><span aria-hidden>‹</span></button>
               <span>Página <b>{paginaAltActual + 1}</b> de <b>{totalAlt}</b></span>
-              <button type="button" className="clp-ap-btn" disabled={paginaAltActual >= totalAlt - 1} onClick={() => setPaginaAlt(paginaAltActual + 1)} aria-label="Página Siguiente"><ChevronRight aria-hidden /></button>
+              <button type="button" className="clp-ap-btn" disabled={paginaAltActual >= totalAlt - 1} onClick={() => setPaginaAlt(paginaAltActual + 1)} aria-label="Página Siguiente"><span aria-hidden>›</span></button>
             </nav>
           ) : null}
         </div>

@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, type KeyboardEvent, type MouseEvent } from "react";
-import { Check, ExternalLink, FileText, Search, TriangleAlert, Upload } from "lucide-react";
+import { Check } from "lucide-react";
+import { ExternalLink, FileText, Search, TriangleAlert, Upload } from "@/shared/components/ui/iconos";
 
 export type EstadoConstancia = "vacio" | "leyendo" | "listo" | "error" | "guardada";
 

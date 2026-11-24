@@ -2,7 +2,8 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, FileText, IdCard, Loader2, Pencil, Upload } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
+import { FileText, IdCard, Pencil, Upload } from "@/shared/components/ui/iconos";
 import type { TipoCliente } from "@prisma/client";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { MorphModal } from "@/shared/components/ui/MorphModal";

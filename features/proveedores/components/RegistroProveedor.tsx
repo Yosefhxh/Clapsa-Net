@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, FileText, Pencil, Truck } from "lucide-react";
+import { Check, Truck } from "lucide-react";
+import { FileText, Pencil } from "@/shared/components/ui/iconos";
 import type { TipoProveedor } from "@prisma/client";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { MorphModal } from "@/shared/components/ui/MorphModal";

@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition, type DragEvent } from "react";
-import { AlertCircle, Briefcase, Check, Clock, Plus, RefreshCw, Search, Trash2, Upload, X } from "lucide-react";
+import { AlertCircle, BriefcaseBusiness, Check, Plus, RefreshCw, X } from "lucide-react";
+import { Clock, Search, Trash2, Upload } from "@/shared/components/ui/iconos";
 import type { ClavePedimento, MedioTransporte, TipoDocumento, TipoOperacion } from "@prisma/client";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { useToast } from "@/shared/components/ui/Toast";
@@ -200,7 +201,7 @@ export function RegistroOperacion({ opciones, aduanas, claves, documentos, paten
 
   return (
     <RegistroDividido
-      avatar={cliente ? <Avatar key={cliente.id} texto={cliente.razonSocial} className="clp-rcf-entra" /> : <span className="clp-av clp-rcf-vacio"><Briefcase aria-hidden /></span>}
+      avatar={cliente ? <Avatar key={cliente.id} texto={cliente.razonSocial} className="clp-rcf-entra" /> : <span className="clp-av clp-rcf-vacio"><BriefcaseBusiness aria-hidden /></span>}
       datos={[
         { etiqueta: "Folio", valor: siguienteFolio, mono: true },
         { etiqueta: "Pedimento", valor: aduana ? `${anio()} ${aduana.clave.slice(0, 2)} ${patente ?? "····"}` : "", vacio: "Elige la aduana", mono: true },

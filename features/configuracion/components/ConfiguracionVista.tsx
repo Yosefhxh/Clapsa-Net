@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Check, Eye, Pencil, Plus, Shield } from "lucide-react";
+import { Check, Plus } from "lucide-react";
+import { Eye, Pencil, Shield } from "@/shared/components/ui/iconos";
 import type { HitoOperativo, MedioTransporte, RequisitoDocumento, TipoDocumento, TipoUsuario } from "@prisma/client";
 import { useSession } from "@/features/session";
 import { LISTA_PERMISOS, PERMISOS, PERMISOS_BASE, type Permiso } from "@/shared/auth/permisos";

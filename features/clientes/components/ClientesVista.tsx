@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Briefcase, Building2, Check, Download, FileText, LayoutGrid, Pencil, Plus, Power, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
+import { BriefcaseBusiness, Check, Plus, Power } from "lucide-react";
+import { Building2, Download, FileText, LayoutGrid, Pencil, ShieldCheck, Trash2, TriangleAlert } from "@/shared/components/ui/iconos";
 import { VacioInicio } from "@/shared/components/ui/EstadoVacio";
 import type { TipoCliente } from "@prisma/client";
 import { useSession } from "@/features/session";
@@ -349,7 +350,7 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
             pasos={[
               { icono: <FileText aria-hidden />, titulo: "Carga la constancia fiscal", texto: "Razón social, RFC y domicilio se llenan solos desde el PDF." },
               { icono: <ShieldCheck aria-hidden />, titulo: "Verifica padrón y encargo", texto: "Confirma el padrón de importadores y el encargo conferido." },
-              { icono: <Briefcase aria-hidden />, titulo: "Asígnalo a una operación", texto: "Ya registrado, aparece al abrir una nueva operación.", hecho: { n: operacionesAbiertas, uno: "operación abierta", varios: "operaciones abiertas" }, href: "/operaciones" },
+              { icono: <BriefcaseBusiness aria-hidden />, titulo: "Asígnalo a una operación", texto: "Ya registrado, aparece al abrir una nueva operación.", hecho: { n: operacionesAbiertas, uno: "operación abierta", varios: "operaciones abiertas" }, href: "/operaciones" },
             ]}
           />
         }

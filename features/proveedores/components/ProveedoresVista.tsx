@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Briefcase, Download, ExternalLink, FileText, LayoutGrid, Mail, Pencil, Phone, Plus, Power, Trash2, Truck } from "lucide-react";
+import { BriefcaseBusiness, Plus, Power, Truck } from "lucide-react";
+import { Download, ExternalLink, FileText, LayoutGrid, Mail, Pencil, Phone, Trash2 } from "@/shared/components/ui/iconos";
 import { VacioInicio } from "@/shared/components/ui/EstadoVacio";
 import type { TipoProveedor } from "@prisma/client";
 import { useSession } from "@/features/session";
@@ -324,7 +325,7 @@ export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbier
             pasos={[
               { icono: <FileText aria-hidden />, titulo: "Carga su constancia fiscal", texto: "Razón social, RFC y domicilio se llenan solos desde el PDF." },
               { icono: <LayoutGrid aria-hidden />, titulo: "Marca servicios y tarifas", texto: "Elige los servicios que presta y su tarifa por servicio." },
-              { icono: <Briefcase aria-hidden />, titulo: "Asígnalo en Pagos a terceros", texto: "Dentro de cada operación, al registrar un gasto.", hecho: { n: operacionesAbiertas, uno: "operación abierta", varios: "operaciones abiertas" }, href: "/operaciones" },
+              { icono: <BriefcaseBusiness aria-hidden />, titulo: "Asígnalo en Pagos a terceros", texto: "Dentro de cada operación, al registrar un gasto.", hecho: { n: operacionesAbiertas, uno: "operación abierta", varios: "operaciones abiertas" }, href: "/operaciones" },
             ]}
           />
         }

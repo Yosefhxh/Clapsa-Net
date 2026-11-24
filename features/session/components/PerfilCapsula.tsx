@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useFormStatus } from "react-dom";
-import { CalendarClock, LogOut, X } from "lucide-react";
+import { LogOut, X } from "lucide-react";
+import { CalendarClock } from "@/shared/components/ui/iconos";
 import { cerrarSesionAction } from "@/features/usuarios";
 import { useSession } from "./SessionProvider";
 import { useAhora } from "@/shared/hooks/useAhora";

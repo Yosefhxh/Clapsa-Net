@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Briefcase, Building2, Check, ChevronLeft, ChevronRight, Clock, Download, ExternalLink, LayoutGrid, Plus, TriangleAlert, Truck } from "lucide-react";
+import { BriefcaseBusiness, Check, Plus, Truck } from "lucide-react";
+import { Building2, Clock, Download, ExternalLink, LayoutGrid, TriangleAlert } from "@/shared/components/ui/iconos";
 import { VacioInicio } from "@/shared/components/ui/EstadoVacio";
 import type { ClavePedimento } from "@prisma/client";
 import { useSession } from "@/features/session";
@@ -168,7 +169,7 @@ function FichaOperacion({ o, n, i, ahora, abrir }: { o: OperacionResumen; n: 1 |
       onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) abrir(); }}
     >
       <div className="clp-opf-head">
-        <span className="clp-opf-ico"><Briefcase aria-hidden /></span>
+        <span className="clp-opf-ico"><BriefcaseBusiness aria-hidden /></span>
         <div className="clp-opf-id">
           <div className="clp-opf-ceja">{o.tipo === "EXPO" ? "Exportación" : "Importación"} · {o.aduana}{n === 1 ? ` · ${ETIQUETA_MEDIO[o.medio]}` : ""}</div>
           <h3 className="clp-mono">{o.folio}</h3>
@@ -304,14 +305,14 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
           {n ? visibles.map((o, i) => n <= 3
             ? <FichaOperacion key={o.id} o={o} n={n as 1 | 2 | 3} i={i} ahora={ahora} abrir={() => router.push(`/operaciones/${o.id}`)} />
             : <TarjetaOperacion key={o.id} o={o} n={n} i={i} nueva={resaltar === o.id} abrir={() => router.push(`/operaciones/${o.id}`)} />) : (
-            <div className="clp-opg-vacio"><Briefcase aria-hidden /><b>Sin operaciones</b><small>No hay operaciones en este estado.</small></div>
+            <div className="clp-opg-vacio"><BriefcaseBusiness aria-hidden /><b>Sin operaciones</b><small>No hay operaciones en este estado.</small></div>
           )}
         </div>
         {paginas > 1 || filas.length > 0 ? (
           <nav className="clp-alt-pag" aria-label="Paginación">
-            <button type="button" className="clp-ap-btn" disabled={pag === 0} onClick={() => setPagina(pag - 1)} aria-label="Página Anterior"><ChevronLeft aria-hidden /></button>
+            <button type="button" className="clp-ap-btn" disabled={pag === 0} onClick={() => setPagina(pag - 1)} aria-label="Página Anterior"><span aria-hidden>‹</span></button>
             <span>Página <b>{pag + 1}</b> de <b>{paginas}</b></span>
-            <button type="button" className="clp-ap-btn" disabled={pag >= paginas - 1} onClick={() => setPagina(pag + 1)} aria-label="Página Siguiente"><ChevronRight aria-hidden /></button>
+            <button type="button" className="clp-ap-btn" disabled={pag >= paginas - 1} onClick={() => setPagina(pag + 1)} aria-label="Página Siguiente"><span aria-hidden>›</span></button>
           </nav>
         ) : null}
       </div>
@@ -447,13 +448,13 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
         expandir={expandir}
         vacio={
           <VacioInicio
-            icono={<Briefcase aria-hidden />}
+            icono={<BriefcaseBusiness aria-hidden />}
             titulo="Aún no hay operaciones"
             texto="Abre la primera con «Nueva Operación», arriba a la derecha."
             pasos={[
               { icono: <Building2 aria-hidden />, titulo: "Registra al cliente", texto: "Con su constancia fiscal, los datos se llenan solos.", hecho: { n: conteos?.clientes ?? opciones.length, uno: "cliente listo", varios: "clientes listos" }, href: "/clientes/directo" },
               { icono: <Truck aria-hidden />, titulo: "Registra proveedores", texto: "Con sus servicios y tarifas, para asignarlos en Pagos a terceros.", hecho: { n: conteos?.proveedores ?? 0, uno: "proveedor", varios: "proveedores" }, href: "/proveedores" },
-              { icono: <Briefcase aria-hidden />, titulo: "Abre la operación", texto: "Elige cliente, tipo y aduana; el pedimento se reserva solo." },
+              { icono: <BriefcaseBusiness aria-hidden />, titulo: "Abre la operación", texto: "Elige cliente, tipo y aduana; el pedimento se reserva solo." },
             ]}
           />
         }

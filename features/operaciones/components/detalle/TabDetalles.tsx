@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Clock, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
+import { Clock, Pencil, Trash2 } from "@/shared/components/ui/iconos";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { Pill } from "@/shared/components/ui/Pill";
 import { validarRfc } from "@/shared/utils/validaciones";

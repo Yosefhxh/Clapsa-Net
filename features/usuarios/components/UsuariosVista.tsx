@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, LayoutGrid, Lock, Pencil, Plus, Power, ShieldCheck, UserRound, UserX } from "lucide-react";
+import { Plus, Power, UserRound, UserX } from "lucide-react";
+import { Download, LayoutGrid, Lock, Pencil, ShieldCheck } from "@/shared/components/ui/iconos";
 import { VacioInicio } from "@/shared/components/ui/EstadoVacio";
 import { useSession } from "@/features/session";
 import { Avatar } from "@/shared/components/ui/Avatar";

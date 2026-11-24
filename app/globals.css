@@ -1206,7 +1206,7 @@
   /* Paginación de tarjetas */
   .clp-alt-pag { display: flex; align-items: center; justify-content: center; gap: 14px; margin: auto 0 0; padding: 18px 0 4px; font-size: 13.5px; color: var(--color-texto-suave); }
   .clp-alt-pag b { color: var(--color-titulo); }
-  .clp-ap-btn { display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid var(--color-linea); border-radius: 10px; background: #fff; box-shadow: var(--clp-sombra); color: var(--color-texto); }
+  .clp-ap-btn { display: grid; width: 34px; height: 34px; place-items: center; font-size: 20px; line-height: 1; border: 1px solid var(--color-linea); border-radius: 10px; background: #fff; box-shadow: var(--clp-sombra); color: var(--color-texto); }
   .clp-ap-btn svg { width: 16px; height: 16px; }
   .clp-ap-btn:hover:not(:disabled) { border-color: var(--color-aduanaBlue); color: var(--color-aduanaBlue); }
   .clp-ap-btn:disabled { opacity: 0.4; box-shadow: none; }

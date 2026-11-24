@@ -1,4 +1,5 @@
-import { Clock, Eye, FileText, Package, TriangleAlert, Truck, type LucideIcon } from "lucide-react";
+import { Truck, type LucideIcon } from "lucide-react";
+import { Clock, Eye, FileText, Package, TriangleAlert } from "@/shared/components/ui/iconos";
 import { TONOS, type DefinicionWidget } from "../widgets";
 
 /** Ícono de cada widget del Home, como en el diseño aprobado. */

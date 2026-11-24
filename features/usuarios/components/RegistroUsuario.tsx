@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Check, Eye, EyeOff, Lock, Pencil, Shield, UserRound } from "lucide-react";
+import { Check, EyeOff, UserRound } from "lucide-react";
+import { Eye, Lock, Pencil, Shield } from "@/shared/components/ui/iconos";
 import type { TipoUsuario } from "@prisma/client";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { useToast } from "@/shared/components/ui/Toast";

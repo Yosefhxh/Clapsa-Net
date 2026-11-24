@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
-import { CheckCircle2, AlertTriangle } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
+import { AlertTriangle } from "@/shared/components/ui/iconos";
 
 type TipoAviso = "ok" | "error";
 interface Aviso { id: number; texto: string; tipo: TipoAviso }

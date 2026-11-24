@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Check, Search } from "lucide-react";
+import { Check } from "lucide-react";
+import { Search } from "@/shared/components/ui/iconos";
 
 export interface PasoInicio {
   icono: ReactNode;

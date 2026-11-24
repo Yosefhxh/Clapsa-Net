@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Download, Eye, FileText, Loader2, RefreshCw, Upload } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
+import { Download, Eye, FileText, Upload } from "@/shared/components/ui/iconos";
 import { useSession } from "@/features/session";
 import { Drawer } from "@/shared/components/ui/Drawer";
 import { useAccion } from "@/shared/hooks/useAccion";
