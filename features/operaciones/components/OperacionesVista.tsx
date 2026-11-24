@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Briefcase, Building2, ChevronDown, Clock, Columns3, Download, Plus, TriangleAlert, Truck } from "lucide-react";
+import { Briefcase, Building2, Check, ChevronLeft, ChevronRight, Clock, Download, ExternalLink, LayoutGrid, Plus, TriangleAlert, Truck } from "lucide-react";
 import { VacioInicio } from "@/shared/components/ui/EstadoVacio";
 import type { ClavePedimento } from "@prisma/client";
 import { useSession } from "@/features/session";
@@ -11,7 +11,7 @@ import { DataTable, descargarCsv, type Columna, type FiltroRapido } from "@/shar
 import { formatoFecha, formatoMoneda, tituloPalabras } from "@/shared/utils/formato";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { CeldaDetalle, CeldaIdentidad, FranjaDetalle } from "@/shared/components/ui/FranjaDetalle";
-import { COLUMNAS_TABLERO, columnaTablero } from "../domain/proceso";
+import { COLUMNAS_TABLERO, columnaTablero, FASES, type ColumnaTablero } from "../domain/proceso";
 import { ETIQUETA_MEDIO, type OpcionCliente, type OperacionResumen } from "../types/vistas";
 import { PillSituacion, Semaforo, TipoOperacionTag } from "./etiquetas";
 import { RegistroOperacion, type DocumentoCatalogo } from "./RegistroOperacion";
@@ -50,6 +50,79 @@ function MiniFases({ o }: { o: OperacionResumen }) {
 }
 
 
+const POR_PAGINA = 6;
+const COLOR_ESTADO = Object.fromEntries(COLUMNAS_TABLERO.map((c) => [c.id, c.color])) as Record<ColumnaTablero, string>;
+const NOMBRE_ESTADO = Object.fromEntries(COLUMNAS_TABLERO.map((c) => [c.id, c.nombre])) as Record<ColumnaTablero, string>;
+
+/** Más urgente primero: semáforo rojo o reconocimiento, en espera de cliente, con documentos rechazados, por pagar pedimento. */
+function urgencia(o: OperacionResumen): number {
+  const col = columnaTablero(o);
+  if (o.semaforo === "ROJO" || col === "reconocimiento") return 0;
+  if (col === "espera") return 1;
+  if (o.documentosRechazados) return 2;
+  if (col === "pedimento") return 3;
+  if (col === "desaduanado" || o.estado === "CERRADA") return 5;
+  return 4;
+}
+
+/** Estado de cada una de las 8 fases para la barra y la lista de etapas. */
+function segmentos(o: OperacionResumen): ("ok" | "act" | "rec" | "")[] {
+  const cerrada = o.estado === "CERRADA";
+  const rec = columnaTablero(o) === "reconocimiento";
+  return Array.from({ length: 8 }, (_, i) => (cerrada || i < o.fase - 1 ? "ok" : i === o.fase - 1 ? (rec ? "rec" : "act") : ""));
+}
+
+function TarjetaOperacion({ o, n, i, nueva, abrir }: { o: OperacionResumen; n: number; i: number; nueva: boolean; abrir: () => void }) {
+  const col = columnaTablero(o);
+  const segs = segmentos(o);
+  const nombres = FASES[o.tipo];
+  return (
+    <article
+      className={`clp-opc ${nueva ? "nueva" : ""}`}
+      tabIndex={0}
+      role="link"
+      aria-label={`${o.folio}, ${o.clienteNombre ?? "sin cliente"}, ${col ? NOMBRE_ESTADO[col] : "Cerrada"}`}
+      style={{ "--c": col ? COLOR_ESTADO[col] : "#A3ADBF", "--d": `${i * 70}ms` } as React.CSSProperties}
+      onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button")) abrir(); }}
+      onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) abrir(); }}
+    >
+      <div className="clp-opc-id">
+        <div className="clp-opc-h">
+          <b className="clp-mono">{o.folio}</b>
+          <TipoOperacionTag tipo={o.tipo} />
+          <span className="clp-opc-est"><i />{tituloPalabras(col ? NOMBRE_ESTADO[col] : "Cerrada")}</span>
+          {n === 1 ? <Link href={`/operaciones/${o.id}`} className="clp-opc-ir" title="Abrir Expediente" aria-label="Abrir Expediente"><ExternalLink aria-hidden /></Link> : null}
+        </div>
+        <div className="clp-opc-cli">
+          <Avatar texto={o.clienteNombre ?? o.folio} />
+          <div><b title={o.clienteNombre ?? ""}>{o.clienteNombre ?? "Sin cliente asignado"}</b><small>{o.aduana}{o.contenedores[0] ? <> · <span className="clp-mono">{o.contenedores[0]}</span></> : null}</small></div>
+        </div>
+      </div>
+      {n <= 3 ? (
+        <div className="clp-opc-datos">
+          <span><small>Pedimento</small><b className="clp-mono">{o.numeroPedimento ?? "Por asignar"}</b></span>
+          <span><small>Avance</small><b>{o.estado === "CERRADA" ? 8 : o.fase} de 8 etapas</b></span>
+        </div>
+      ) : null}
+      <div className="clp-opc-av">
+        <div className="clp-opc-segs">{segs.map((st, k) => <i key={k} className={st} style={{ "--k": k } as React.CSSProperties} />)}</div>
+        <small><b>{o.faseNombre}</b> · {o.fase} de 8</small>
+        {n <= 3 ? (
+          <ol className="clp-opc-lista">
+            {nombres.map((nm, k) => <li key={k} className={segs[k]} style={{ "--k": k } as React.CSSProperties}><i>{segs[k] === "ok" ? <Check aria-hidden /> : null}</i><span>{nm}</span></li>)}
+          </ol>
+        ) : null}
+      </div>
+      <div className="clp-opc-pie">
+        <Semaforo valor={o.semaforo} />
+        {o.documentosRechazados ? <span className="clp-opc-falta"><TriangleAlert aria-hidden />{o.documentosRechazados} documento{o.documentosRechazados === 1 ? "" : "s"} rechazado{o.documentosRechazados === 1 ? "" : "s"}</span> : null}
+        <span className="flex-1" />
+        <span className="clp-opc-fecha"><Clock aria-hidden />{o.eta ? `ETA ${etaCorta(o.eta)}` : "Sin fecha"}</span>
+      </div>
+    </article>
+  );
+}
+
 type Modo = { tipo: "lista" } | { tipo: "saliendo"; cliente: number | null } | { tipo: "registro"; cliente: number | null };
 
 export function OperacionesVista({ operaciones, opciones, aduanas, claves, documentos, patente, siguienteFolio, nueva, conteos }: Props) {
@@ -59,33 +132,19 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
   const [modo, setModo] = useState<Modo>(() => (nueva && puedeOperar ? { tipo: "registro", cliente: nueva.cliente } : { tipo: "lista" }));
   const [volviendo, setVolviendo] = useState(false);
   const [resaltar, setResaltar] = useState<string | null>(null);
-  const [abierta, setAbierta] = useState<string | null>(null);
-  const [cerrando, setCerrando] = useState(false);
-  const cambio = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Estado elegido en la franja de la cuadrícula y página de tarjetas. */
+  const [estadoSel, setEstadoSel] = useState<ColumnaTablero | null>(null);
+  const [pagina, setPagina] = useState(0);
+  /** Momento de la carga, para calcular días en proceso sin leer el reloj en cada render. */
+  const [ahora] = useState(() => Date.now());
 
   useEffect(() => {
     if (!resaltar) return;
     const t = setTimeout(() => setResaltar(null), 2200);
     return () => clearTimeout(t);
   }, [resaltar]);
-  useEffect(() => () => { if (cambio.current) clearTimeout(cambio.current); }, []);
-
-  // Una tarjeta abierta a la vez: la anterior se cierra antes de abrir la nueva.
-  const alternar = (id: string | null) => {
-    if (cerrando) return;
-    if (!abierta) { setAbierta(id); return; }
-    setCerrando(true);
-    cambio.current = setTimeout(() => { setAbierta(id === abierta ? null : id); setCerrando(false); }, 260);
-  };
-  useEffect(() => {
-    if (!abierta) return;
-    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".clp-rc")) alternar(null); };
-    document.addEventListener("keydown", tecla);
-    return () => document.removeEventListener("keydown", tecla);
-  });
 
   const abrirRegistro = (cliente: number | null = null) => {
-    setAbierta(null);
     setModo({ tipo: "saliendo", cliente });
     setTimeout(() => setModo({ tipo: "registro", cliente }), 300);
   };
@@ -98,60 +157,46 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
     if (guardado) setResaltar(guardado.id);
   };
 
-  const tablero = (filas: OperacionResumen[]) => {
-    let i = 0;
-    return (
-      <div className="clp-kb">
+  /** Cuadrícula de operaciones: franja de estados, orden por urgencia y fichas que cambian según cuántas hay. */
+  const cuadricula = (filas: OperacionResumen[]) => {
+    const total = filas.length || 1;
+    const lista = filas
+      .filter((o) => !estadoSel || columnaTablero(o) === estadoSel)
+      .sort((a, b) => urgencia(a) - urgencia(b) || (a.eta ?? "9999").localeCompare(b.eta ?? "9999"));
+    const paginas = Math.max(1, Math.ceil(lista.length / POR_PAGINA));
+    const pag = Math.min(pagina, paginas - 1);
+    const visibles = lista.slice(pag * POR_PAGINA, (pag + 1) * POR_PAGINA);
+    const n = visibles.length;
+    const clase = n === 1 ? "g1" : n === 2 ? "g2" : n === 3 ? "g3" : n <= 4 ? "g4" : n <= 6 ? "g6" : "gmas";
+    const franja = (
+      <div className="clp-opf" role="group" aria-label="Filtrar por estado">
         {COLUMNAS_TABLERO.map((col) => {
-          const ops = filas.filter((o) => columnaTablero(o) === col.id);
-          const cuello = col.id === "reconocimiento" && ops.length >= 2;
+          const k = filas.filter((o) => columnaTablero(o) === col.id).length;
           return (
-            <section key={col.id} className={`clp-kb-col ${cuello ? "cuello" : ""}`} style={{ "--c": col.color } as React.CSSProperties} aria-label={`${col.nombre}: ${ops.length}`}>
-              <header><i /><b>{tituloPalabras(col.nombre)}</b><span className="clp-kb-n">{ops.length}</span></header>
-              {cuello ? <div className="clp-kb-alerta"><TriangleAlert aria-hidden />Cuello de botella</div> : null}
-              <div className="clp-kb-lista">
-                {ops.length ? ops.map((o) => {
-                  const abiertaEsta = abierta === o.id;
-                  const alerta = alertaDe(o);
-                  return (
-                    <article
-                      key={o.id}
-                      className={`clp-kb-card ${abiertaEsta ? "abierta" : ""} ${abiertaEsta && cerrando ? "cerrando" : ""} ${resaltar === o.id ? "nueva" : ""}`}
-                      style={{ "--i": i++ } as React.CSSProperties}
-                    >
-                      <div
-                        className="clp-kb-sum"
-                        role="button"
-                        tabIndex={0}
-                        aria-expanded={abiertaEsta}
-                        aria-label={`${o.folio}, ${o.clienteNombre ?? "sin cliente"}, ${o.situacion}`}
-                        onClick={() => alternar(o.id)}
-                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); alternar(o.id); } }}
-                      >
-                        <div className="clp-kb-1"><span className="clp-mono">{o.folio}</span><span className="clp-kb-1d"><TipoOperacionTag tipo={o.tipo} /><span className="clp-kb-exp"><ChevronDown aria-hidden /></span></span></div>
-                        <div className="clp-kb-cli">{o.clienteNombre ?? "Sin cliente asignado"}</div>
-                        <div className="clp-kb-meta">{o.aduana}{o.contenedores[0] ? <> · <span className="clp-mono">{o.contenedores[0]}</span></> : ` · ${ETIQUETA_MEDIO[o.medio]}`}</div>
-                        <div className="clp-kb-bar"><i style={{ width: `${o.avance.porcentaje}%` }} /></div>
-                        <div className="clp-kb-pie"><Semaforo valor={o.semaforo} /><span className="flex-1" /><span className="clp-kb-eta" title="ETA"><Clock aria-hidden />{etaCorta(o.eta)}</span></div>
-                      </div>
-                      {abiertaEsta ? (
-                        <div className="clp-kb-env">
-                          <div className="clp-kb-det">
-                            <div className="clp-kd-l">Pedimento</div><div className={`clp-kd-v ${o.numeroPedimento ? "clp-mono" : ""}`}>{o.numeroPedimento ?? "Se captura al validar"}</div>
-                            <div className="clp-kd-l">Fase {o.fase} de 8 · {o.faseNombre}</div><MiniFases o={o} />
-                            <div className="clp-kd-l">Próximo paso</div><div className="clp-kd-v">{o.proximoPaso}</div>
-                            {alerta ? <div className="clp-dt-alerta"><TriangleAlert aria-hidden />{alerta}</div> : null}
-                            <Link href={`/operaciones/${o.id}`} className="clp-btn clp-btn-primary clp-btn-sm clp-kd-btn">Abrir Operación Completa</Link>
-                          </div>
-                        </div>
-                      ) : null}
-                    </article>
-                  );
-                }) : <div className="clp-kb-vacia">Sin operaciones</div>}
-              </div>
-            </section>
+            <button key={col.id} type="button" className={`clp-opf-e ${k ? "" : "cero"}`} aria-pressed={estadoSel === col.id} style={{ "--c": col.color } as React.CSSProperties}
+              onClick={() => { setEstadoSel(estadoSel === col.id ? null : col.id); setPagina(0); }}>
+              <span className="clp-opf-t"><i />{tituloPalabras(col.nombre)}<b>{k}</b></span>
+              <span className="clp-opf-b"><i style={{ width: `${(k / total) * 100}%` }} /></span>
+            </button>
           );
         })}
+      </div>
+    );
+    return (
+      <div className="clp-opg-cont">
+        {filas.length === 1 && !estadoSel ? null : franja}
+        <div key={visibles.map((o) => o.id).join(",") + (estadoSel ?? "")} className={`clp-opg ${clase} animar`}>
+          {n ? visibles.map((o, i) => <TarjetaOperacion key={o.id} o={o} n={n} i={i} nueva={resaltar === o.id} abrir={() => router.push(`/operaciones/${o.id}`)} />) : (
+            <div className="clp-opg-vacio"><Briefcase aria-hidden /><b>Sin operaciones</b><small>No hay operaciones en este estado.</small></div>
+          )}
+        </div>
+        {paginas > 1 || filas.length > 0 ? (
+          <nav className="clp-alt-pag" aria-label="Paginación">
+            <button type="button" className="clp-ap-btn" disabled={pag === 0} onClick={() => setPagina(pag - 1)} aria-label="Página Anterior"><ChevronLeft aria-hidden /></button>
+            <span>Página <b>{pag + 1}</b> de <b>{paginas}</b></span>
+            <button type="button" className="clp-ap-btn" disabled={pag >= paginas - 1} onClick={() => setPagina(pag + 1)} aria-label="Página Siguiente"><ChevronRight aria-hidden /></button>
+          </nav>
+        ) : null}
       </div>
     );
   };
@@ -167,10 +212,14 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
       celda: (o) => <span className="clp-etapa"><span className="clp-etapa-bar"><i style={{ width: `${o.avance.porcentaje}%` }} /></span><span className="clp-etapa-pct">{o.avance.porcentaje}%</span></span>,
       orden: (o) => o.avance.porcentaje, csv: (o) => `${o.avance.porcentaje}%`,
     },
+    {
+      id: "expediente", encabezado: "Expediente", alinear: "der",
+      celda: (o) => <Link href={`/operaciones/${o.id}`} className="clp-opc-ir clp-tabla-ir" title="Abrir Expediente" aria-label={`Abrir expediente ${o.folio}`}><ExternalLink aria-hidden /></Link>,
+    },
   ], []);
 
   const columnasCsv: Columna<OperacionResumen>[] = [
-    ...columnas,
+    ...columnas.filter((c) => c.id !== "expediente"),
     { id: "tipo", encabezado: "Tipo", celda: () => null, csv: (o) => o.tipo },
     { id: "medio", encabezado: "Medio", celda: () => null, csv: (o) => ETIQUETA_MEDIO[o.medio] },
     { id: "aduana", encabezado: "Aduana", celda: () => null, csv: (o) => o.aduana },
@@ -193,7 +242,7 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
 
   const expandir = (o: OperacionResumen) => {
     const alerta = alertaDe(o);
-    const dias = Math.max(0, Math.floor((Date.now() - new Date(o.creadaEn).getTime()) / 864e5));
+    const dias = Math.max(0, Math.floor((ahora - new Date(o.creadaEn).getTime()) / 864e5));
     const pagado = o.estadosPasos.PAGO_CONTRIBUCIONES === "COMPLETADO";
     return (
       <FranjaDetalle>
@@ -276,7 +325,7 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
         filtros={filtros}
         etiquetaTodos="Todas"
         ordenInicial={{ columna: "folio", dir: "desc" }}
-        vistaAlterna={{ etiqueta: "Tablero", icono: <Columns3 aria-hidden />, porPagina: 1000, paginar: false, render: tablero }}
+        vistaAlterna={{ etiqueta: "Tarjetas", icono: <LayoutGrid aria-hidden />, porPagina: 1000, paginar: false, render: cuadricula }}
         flotante
         expandir={expandir}
         vacio={
