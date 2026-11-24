@@ -1,11 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Clock, Loader2, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Clock, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Avatar } from "@/shared/components/ui/Avatar";
+import { Pill } from "@/shared/components/ui/Pill";
+import { validarRfc } from "@/shared/utils/validaciones";
 import type { ClavePedimento } from "@prisma/client";
 import { useSession } from "@/features/session";
 import { useAccion } from "@/shared/hooks/useAccion";
-import { aInputFechaHora, formatoFechaHora } from "@/shared/utils/formato";
+import { aInputFechaHora, formatoFecha, formatoFechaHora, formatoMoneda } from "@/shared/utils/formato";
 import {
   actualizarDatosAction,
   agregarContenedorAction,
@@ -13,18 +17,10 @@ import {
   quitarContenedorAction,
 } from "../../actions/operaciones-actions";
 import { ETIQUETA_MEDIO, type OpcionCliente, type OperacionDetalle } from "../../types/vistas";
-import { SelectorClienteImportador, ValidacionesImportador, encargoVigente } from "../SelectorClienteImportador";
+import { SelectorClienteImportador, ValidacionesImportador } from "../SelectorClienteImportador";
+import { TipoClienteBadge } from "../etiquetas";
 
-function Campo({ etiqueta, children }: { etiqueta: string; children: React.ReactNode }) {
-  return (
-    <div className="clp-cfg-campo min-w-0">
-      <small>{etiqueta}</small>
-      <span className="truncate">{children}</span>
-    </div>
-  );
-}
-
-function AsignacionCliente({ op, opciones }: { op: OperacionDetalle; opciones: OpcionCliente[] }) {
+function AsignacionCliente({ op, opciones, alCancelar }: { op: OperacionDetalle; opciones: OpcionCliente[]; alCancelar?: () => void }) {
   const { puede } = useSession();
   const { pendiente, ejecutar } = useAccion();
   const [valor, setValor] = useState({ clienteId: op.cliente?.id ?? null, importadorId: op.importador?.id ?? null });
@@ -33,17 +29,17 @@ function AsignacionCliente({ op, opciones }: { op: OperacionDetalle; opciones: O
   const sinCambios = valor.clienteId === (op.cliente?.id ?? null) && valor.importadorId === (op.importador?.id ?? null);
 
   return (
-    <section className="mt-5">
-      <h3 className="clp-section-title mb-3">Cliente e Importador</h3>
+    <section className="clp-ox-asigna">
       <SelectorClienteImportador opciones={opciones} clienteId={valor.clienteId} importadorId={valor.importadorId} onChange={setValor} deshabilitado={!editable} />
       <div className="mt-3 flex flex-col gap-3 border-t border-linea pt-3 md:flex-row md:items-center md:justify-between">
         {importador ? <ValidacionesImportador importador={importador} /> : <span className="text-sm text-slate-500">Al asignar se revisan el padrón de importadores y el encargo conferido.</span>}
+        {alCancelar ? <button type="button" className="clp-btn clp-btn-secondary shrink-0" onClick={alCancelar}>Cancelar</button> : null}
         {editable ? (
           <button
             type="button"
             className="clp-btn clp-btn-primary shrink-0"
             disabled={pendiente || !valor.clienteId || !valor.importadorId || sinCambios}
-            onClick={() => ejecutar(() => asignarClienteAction(op.id, valor.clienteId!, valor.importadorId))}
+            onClick={() => ejecutar(() => asignarClienteAction(op.id, valor.clienteId!, valor.importadorId), (ok) => ok && alCancelar?.())}
           >
             {pendiente ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {op.cliente ? "Cambiar asignación" : "Guardar asignación"}
@@ -54,7 +50,7 @@ function AsignacionCliente({ op, opciones }: { op: OperacionDetalle; opciones: O
   );
 }
 
-function DatosDespacho({ op, claves }: { op: OperacionDetalle; claves: ClavePedimento[] }) {
+function DatosDespacho({ op, claves, alTerminar }: { op: OperacionDetalle; claves: ClavePedimento[]; alTerminar: () => void }) {
   const { puede } = useSession();
   const { pendiente, ejecutar } = useAccion();
   const editable = puede("operaciones.operar") && op.estado !== "CERRADA";
@@ -90,8 +86,7 @@ function DatosDespacho({ op, claves }: { op: OperacionDetalle; claves: ClavePedi
   ];
 
   return (
-    <section className="mt-6">
-      <h3 className="clp-section-title mb-3">Datos de Despacho</h3>
+    <section className="clp-ox-editar">
       <fieldset disabled={!editable} className="grid gap-3 md:grid-cols-3">
         <div>
           <label className="clp-label" htmlFor="dd-clave">Clave de Pedimento</label>
@@ -122,8 +117,8 @@ function DatosDespacho({ op, claves }: { op: OperacionDetalle; claves: ClavePedi
       </fieldset>
       {editable ? (
         <div className="mt-3 flex justify-end gap-2">
-          {cambio ? <button type="button" className="clp-btn clp-btn-secondary" onClick={() => setForm(inicial)}>Descartar</button> : null}
-          <button type="button" className="clp-btn clp-btn-primary" disabled={!cambio || pendiente} onClick={() => ejecutar(() => actualizarDatosAction(op.id, { ...form, eta: form.eta || null, etd: form.etd || null }))}>
+          <button type="button" className="clp-btn clp-btn-secondary" onClick={() => { setForm(inicial); alTerminar(); }}>Cancelar</button>
+          <button type="button" className="clp-btn clp-btn-primary" disabled={!cambio || pendiente} onClick={() => ejecutar(() => actualizarDatosAction(op.id, { ...form, eta: form.eta || null, etd: form.etd || null }), (ok) => ok && alTerminar())}>
             {pendiente ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Guardar Datos
           </button>
         </div>
@@ -137,34 +132,25 @@ function Contenedores({ op }: { op: OperacionDetalle }) {
   const { pendiente, ejecutar } = useAccion();
   const [numero, setNumero] = useState("");
   const [tipo, setTipo] = useState("40' HC");
+  const [agregando, setAgregando] = useState(false);
   const editable = puede("operaciones.operar") && op.estado !== "CERRADA";
+  const n = op.contenedores.length;
+  const clase = n === 1 ? "n1" : n === 2 ? "n2" : n === 3 ? "n3" : n <= 4 ? "n4" : n <= 6 ? "n6" : n <= 8 ? "n8" : "nmas";
 
   return (
-    <section className="mt-6">
-      <h3 className="clp-section-title mb-3">Contenedores</h3>
-      {op.contenedores.length ? (
-        <ul className="mb-3 flex flex-wrap gap-2">
-          {op.contenedores.map((c) => (
-            <li key={c.id} className="clp-fila flex items-center gap-2 py-1 pl-3 pr-1 text-sm">
-              <span className="clp-mono font-semibold">{c.numero}</span>
-              {c.tipo ? <span className="text-xs text-slate-500">{c.tipo}</span> : null}
-              {editable ? (
-                <button type="button" className="clp-icon-btn clp-icon-btn-danger !h-7 !w-7" aria-label={`Quitar ${c.numero}`} onClick={() => ejecutar(() => quitarContenedorAction(op.id, c.id))}>
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : <p className="mb-3 text-sm text-slate-500">Sin contenedores registrados.</p>}
-      {editable ? (
+    <div className="clp-ox-grupo clp-ox-grupo-cont">
+      <div className="clp-ox-grupo-h">
+        <h4 className="clp-ox-sub">Contenedores{n ? <span className="clp-ox-sub-n">{n}</span> : null}</h4>
+        {editable && n && !agregando ? <button type="button" className="clp-ox-link" onClick={() => setAgregando(true)}><Plus aria-hidden />Agregar Contenedor</button> : null}
+      </div>
+      {agregando ? (
         <form
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(e) => { e.preventDefault(); ejecutar(() => agregarContenedorAction(op.id, numero, tipo), (ok) => ok && setNumero("")); }}
+          className="clp-ox-cont-form"
+          onSubmit={(e) => { e.preventDefault(); ejecutar(() => agregarContenedorAction(op.id, numero, tipo), (ok) => { if (ok) { setNumero(""); setAgregando(false); } }); }}
         >
           <div>
             <label className="clp-label" htmlFor="cont-num">Número</label>
-            <input id="cont-num" className="clp-input clp-mono w-44 uppercase" placeholder="MSKU1234565" value={numero} onChange={(e) => setNumero(e.target.value)} />
+            <input id="cont-num" className="clp-input clp-mono w-44 uppercase" placeholder="MSKU1234565" value={numero} onChange={(e) => setNumero(e.target.value)} autoFocus />
           </div>
           <div>
             <label className="clp-label" htmlFor="cont-tipo">Tipo</label>
@@ -172,77 +158,177 @@ function Contenedores({ op }: { op: OperacionDetalle }) {
               <option>20&apos; DC</option><option>40&apos; DC</option><option>40&apos; HC</option><option>40&apos; RF</option>
             </select>
           </div>
-          <button type="submit" className="clp-btn clp-btn-secondary" disabled={!numero.trim() || pendiente}><Plus className="h-4 w-4" /> Agregar</button>
+          <button type="button" className="clp-btn clp-btn-secondary" onClick={() => setAgregando(false)}>Cancelar</button>
+          <button type="submit" className="clp-btn clp-btn-primary" disabled={!numero.trim() || pendiente}><Plus className="h-4 w-4" /> Agregar</button>
+          <p className="clp-ayuda w-full">Se valida el dígito verificador (ISO 6346).</p>
         </form>
-      ) : null}
-      <p className="clp-ayuda">Se valida el dígito verificador (ISO 6346).</p>
-    </section>
+      ) : n ? (
+        <div className="clp-ox-cont-zona">
+          <div className={`clp-ox-cont-grid ${clase}`}>
+            {op.contenedores.map((c) => (
+              <div key={c.id} className="clp-ox-cont-t">
+                <Contenedor aria-hidden className="clp-ox-cont-ico" />
+                <b className="clp-mono">{c.numero}</b>
+                {c.tipo ? <small>{c.tipo}</small> : null}
+                {editable ? (
+                  <button type="button" className="clp-ox-cont-x" aria-label={`Quitar ${c.numero}`} title="Quitar" onClick={() => ejecutar(() => quitarContenedorAction(op.id, c.id))}><Trash2 aria-hidden /></button>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : editable ? (
+        <button type="button" className="clp-ox-cont-zona vacia" onClick={() => setAgregando(true)}>
+          <Contenedor aria-hidden className="clp-ox-cont-ico" />
+          <b>Agregar Contenedor</b>
+          <small>Toca aquí para registrar el primero</small>
+        </button>
+      ) : (
+        <div className="clp-ox-cont-zona vacia"><small>Sin contenedores registrados.</small></div>
+      )}
+    </div>
   );
 }
 
-function PanelProximoPaso({ op }: { op: OperacionDetalle }) {
-  const alertas = [
-    !op.cliente ? "Sin cliente asignado." : null,
-    !op.documentosObligatoriosAprobados ? "Hay documentos obligatorios sin aprobar." : null,
-    op.importador && !encargoVigente(op.importador) ? "El encargo conferido del importador no está vigente." : null,
-    op.importador?.padronImportadores === false ? "El importador no está activo en el padrón." : null,
-    op.documentos.some((d) => d.estado === "RECHAZADO") ? "Hay documentos rechazados esperando nueva versión." : null,
-  ].filter(Boolean) as string[];
-  const checks = [
-    { ok: !!op.cliente && !!op.importador, texto: "Cliente e importador asignados" },
-    { ok: op.importador?.padronImportadores === true, texto: "Importador activo en el padrón" },
-    { ok: !!op.importador && encargoVigente(op.importador), texto: "Encargo conferido vigente" },
-    { ok: op.documentosObligatoriosAprobados, texto: "Documentos obligatorios aprobados" },
-    { ok: op.pasos.find((p) => p.clave === "CLASIFICACION")?.estado === "COMPLETADO", texto: "Mercancía clasificada" },
-  ];
-
+/** Ícono de contenedor (no existe en lucide). */
+function Contenedor(props: React.SVGProps<SVGSVGElement>) {
   return (
-    <aside className="clp-paso2">
-      <small>Próximo paso a dar</small>
-      <b>{op.proximoPaso}</b>
-      {alertas.length ? (
-        <>
-          <small>Alertas pendientes</small>
-          {alertas.map((a) => <span key={a} className="clp-paso2-alerta">{a}</span>)}
-        </>
-      ) : null}
-      <div className="clp-paso2-check">
-        <small>Para poder hacer el pedimento (fase 5)</small>
-        {checks.map((c) => <div key={c.texto} className="clp-check2"><i data-ok={c.ok}>{c.ok ? "✓" : ""}</i>{c.texto}</div>)}
+    <svg viewBox="0 0 48 32" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <rect x="2" y="4" width="44" height="24" rx="2" /><path d="M10 9v14M16 9v14M22 9v14M28 9v14M34 9v14M40 9v14" />
+    </svg>
+  );
+}
+
+const Dato = ({ etiqueta, children, mono, vacio }: { etiqueta: string; children?: React.ReactNode; mono?: boolean; vacio?: boolean }) => (
+  <div className="clp-ox-dato"><small>{etiqueta}</small><div className={`${mono && !vacio ? "clp-mono" : ""} ${vacio ? "clp-ox-tenue" : ""}`}>{vacio ? "—" : children}</div></div>
+);
+
+function TarjetaCliente({ op, opciones }: { op: OperacionDetalle; opciones: OpcionCliente[] }) {
+  const { puede } = useSession();
+  const [asignando, setAsignando] = useState(false);
+  const editable = puede("operaciones.operar") && op.estado !== "CERRADA";
+  const c = op.cliente;
+  const ruta = c?.tipo === "FORWARDER" ? "/clientes/forwarder" : "/clientes/directo";
+  return (
+    <aside className="clp-card clp-ox-card clp-ox-cli">
+      <div className="clp-ox-card-h">
+        <h3>Cliente</h3>
+        {c ? <Pill tono="ok">Confirmado</Pill> : <Pill tono="alerta">Sin asignar</Pill>}
       </div>
+      {!c || asignando ? (
+        <div className="clp-ox-card-cuerpo">
+          {!c ? <p className="clp-ox-nota">Asigna el cliente y el importador. El pedimento se bloquea hasta hacerlo.</p> : null}
+          <AsignacionCliente key={`${c?.id}-${op.importador?.id}`} op={op} opciones={opciones} alCancelar={c ? () => setAsignando(false) : undefined} />
+        </div>
+      ) : (
+        <>
+          <div className="clp-ox-card-cuerpo">
+            <div className="clp-ox-cli-top">
+              <Avatar texto={c.razonSocial} />
+              <b>{c.razonSocial}</b>
+              <small className="clp-mono">{c.folio}</small>
+              <div className="clp-ox-cli-tags">
+                <TipoClienteBadge tipo={c.tipo} />
+                <span className="clp-ox-tag">Persona {validarRfc(c.rfc).persona === "FISICA" ? "física" : "moral"}</span>
+              </div>
+            </div>
+            <div className="clp-ox-cli-datos">
+              <Dato etiqueta="RFC" mono>{c.rfc}</Dato>
+              <Dato etiqueta="Domicilio Fiscal" vacio={!c.domicilio}>{c.domicilio}</Dato>
+              <Dato etiqueta="Importador en el Pedimento">{!op.importador || op.importador.id === c.id ? "El mismo cliente" : op.importador.razonSocial}</Dato>
+            </div>
+            {op.clienteResumen ? (
+              <div className="clp-ox-cli-stats">
+                <div><b>{op.clienteResumen.operaciones}</b><small>{op.clienteResumen.operaciones === 1 ? "operación" : "operaciones"}</small></div>
+                <div><b>{op.clienteResumen.ultima ? formatoFecha(op.clienteResumen.ultima) : "—"}</b><small>última operación</small></div>
+              </div>
+            ) : null}
+          </div>
+          <div className="clp-ox-acc">
+            <Link href={ruta} className="clp-ox-link">Ver Ficha del Cliente</Link>
+            <span className="flex-1" />
+            {editable ? <button type="button" className="clp-ox-link" onClick={() => setAsignando(true)}>Cambiar Asignación</button> : null}
+          </div>
+        </>
+      )}
     </aside>
   );
 }
 
 export function TabDetalles({ op, opciones, claves }: { op: OperacionDetalle; opciones: OpcionCliente[]; claves: ClavePedimento[] }) {
+  const { puede } = useSession();
+  const [editando, setEditando] = useState(false);
+  const editable = puede("operaciones.operar") && op.estado !== "CERRADA";
+  const fin = (clave: string) => op.pasos.find((p) => p.clave === clave)?.fechaFin ?? null;
+  const pago = fin("PAGO_CONTRIBUCIONES"), despacho = fin("MODULACION");
+  const esMar = op.medio === "MARITIMO";
   return (
-    <div className="clp-det2">
-      <section className="clp-card p-5">
-        {op.estado === "EN_ESPERA_CLIENTE" ? (
-          <div className="clp-espera">
-            <Clock aria-hidden />
-            <div>
-              <b>Operación en espera de cliente</b>
-              <span>Puedes recibir y revisar documentos, clasificar y seguir el arribo. El pedimento y lo que sigue quedan bloqueados hasta asignar cliente e importador.</span>
-            </div>
-          </div>
-        ) : null}
-        <h3 className="clp-section-title mb-3">Detalles del Embarque</h3>
-        <div className="clp-campos4">
-          <Campo etiqueta="Aduana">{op.aduana}</Campo>
-          <Campo etiqueta="Tipo de Operación">{op.tipo}</Campo>
-          <Campo etiqueta="Medio de Transporte">{ETIQUETA_MEDIO[op.medio]}</Campo>
-          <Campo etiqueta="ETA">{formatoFechaHora(op.eta)}</Campo>
-          <Campo etiqueta={op.cliente?.tipo === "FORWARDER" ? "RFC del importador" : "RFC del cliente"}><span className="clp-mono">{op.importador?.rfc ?? "-"}</span></Campo>
-          <Campo etiqueta="Ejecutivo">{op.ejecutivo ?? "-"}</Campo>
-          <Campo etiqueta="Abierta">{formatoFechaHora(op.creadaEn)}</Campo>
-          <Campo etiqueta="Cerrada">{formatoFechaHora(op.cerradaEn)}</Campo>
+    <div className="clp-ox-dos">
+      <section className="clp-card clp-ox-card clp-ox-dg">
+        <div className="clp-ox-card-h">
+          <h3>Datos Generales</h3>
+          {editable && !editando ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => setEditando(true)}><Pencil className="h-4 w-4" />Editar Datos</button> : null}
         </div>
-        <AsignacionCliente key={`${op.cliente?.id}-${op.importador?.id}`} op={op} opciones={opciones} />
-        <DatosDespacho key={op.eventos.length} op={op} claves={claves} />
-        <Contenedores op={op} />
+        <div className="clp-ox-card-cuerpo">
+          {op.estado === "EN_ESPERA_CLIENTE" ? (
+            <div className="clp-espera">
+              <Clock aria-hidden />
+              <div>
+                <b>Operación en espera de cliente</b>
+                <span>Puedes recibir y revisar documentos, clasificar y seguir el arribo. El pedimento y lo que sigue quedan bloqueados hasta asignar cliente e importador.</span>
+              </div>
+            </div>
+          ) : null}
+          {editando ? (
+            <DatosDespacho key={op.eventos.length} op={op} claves={claves} alTerminar={() => setEditando(false)} />
+          ) : (
+            <>
+              <div className="clp-ox-grupo"><h4 className="clp-ox-sub">Operación</h4>
+                <div className="clp-ox-datos">
+                  <Dato etiqueta="Referencia" mono>{op.folio}</Dato>
+                  <Dato etiqueta="Tipo de Operación">{op.tipo === "EXPO" ? "Exportación" : "Importación"}</Dato>
+                  <Dato etiqueta="Aduana">{op.aduana}</Dato>
+                  <Dato etiqueta="Estatus">{op.situacion}</Dato>
+                </div>
+              </div>
+              <div className="clp-ox-grupo"><h4 className="clp-ox-sub">Pedimento</h4>
+                <div className="clp-ox-datos">
+                  <Dato etiqueta="Número" mono vacio={!op.numeroPedimento}>{op.numeroPedimento}</Dato>
+                  <Dato etiqueta="Clave" vacio={!op.clavePedimento}>{op.clavePedimento}</Dato>
+                  <Dato etiqueta="Referencia del Cliente" vacio={!op.folioManual}>{op.folioManual}</Dato>
+                  <Dato etiqueta="Fracciones" vacio={!op.fracciones}>{op.fracciones}</Dato>
+                </div>
+              </div>
+              <div className="clp-ox-grupo"><h4 className="clp-ox-sub">Fechas</h4>
+                <div className="clp-ox-datos">
+                  <Dato etiqueta="Apertura">{formatoFechaHora(op.creadaEn)}</Dato>
+                  <Dato etiqueta="ETA" vacio={!op.eta}>{op.eta ? formatoFecha(op.eta) : null}</Dato>
+                  <Dato etiqueta="Fecha de Pago" vacio={!pago}>{pago ? formatoFecha(pago) : null}</Dato>
+                  <Dato etiqueta="Fecha de Despacho" vacio={!despacho}>{despacho ? formatoFecha(despacho) : null}</Dato>
+                </div>
+              </div>
+              <div className="clp-ox-grupo"><h4 className="clp-ox-sub">Transporte y Responsable</h4>
+                <div className="clp-ox-datos">
+                  <Dato etiqueta="Medio de Transporte">{ETIQUETA_MEDIO[op.medio]}</Dato>
+                  <Dato etiqueta="Ejecutivo" vacio={!op.ejecutivo}>{op.ejecutivo}</Dato>
+                  <Dato etiqueta={esMar ? "BL" : "Guía"} mono vacio={!op.blGuia}>{op.blGuia}</Dato>
+                  <Dato etiqueta={esMar ? "Naviera" : "Transportista"} vacio={!op.naviera}>{op.naviera}</Dato>
+                </div>
+              </div>
+              <div className="clp-ox-grupo"><h4 className="clp-ox-sub">Embarque</h4>
+                <div className="clp-ox-datos">
+                  <Dato etiqueta="Puerto de Origen" vacio={!op.puertoOrigen}>{op.puertoOrigen}</Dato>
+                  <Dato etiqueta="Incoterm" vacio={!op.incoterm}>{op.incoterm}</Dato>
+                  <Dato etiqueta="Valor Factura" mono vacio={op.valorFactura == null}>{op.valorFactura != null ? `${formatoMoneda(op.valorFactura, op.monedaFactura)}` : null}</Dato>
+                  <Dato etiqueta={op.tipo === "IMPO" ? "Vendedor Extranjero" : "Comprador Extranjero"} vacio={!op.vendedorExtranjero}>{op.vendedorExtranjero}</Dato>
+                </div>
+              </div>
+              <Contenedores op={op} />
+            </>
+          )}
+        </div>
       </section>
-      <PanelProximoPaso op={op} />
+      <TarjetaCliente op={op} opciones={opciones} />
     </div>
   );
 }

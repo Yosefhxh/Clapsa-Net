@@ -67,6 +67,7 @@ export interface ClienteOperacion {
   encargoConferido: boolean;
   fechaVigenciaEncargo: string | null;
   padronImportadores: boolean | null;
+  domicilio?: string;
 }
 
 export interface PasoOperacion {
@@ -147,6 +148,8 @@ export interface OperacionDetalle {
   creadaEn: string;
   cliente: ClienteOperacion | null;
   importador: ClienteOperacion | null;
+  /** Cuántas operaciones tiene el cliente y la fecha de la más reciente. */
+  clienteResumen: { operaciones: number; ultima: string | null } | null;
   estado: EstadoOperacion;
   situacion: string;
   fase: number;

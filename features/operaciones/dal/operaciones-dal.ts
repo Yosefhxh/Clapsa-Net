@@ -167,6 +167,7 @@ const aCliente = (c: Prisma.ClienteGetPayload<object> | null) =>
         encargoConferido: c.encargoConferido,
         fechaVigenciaEncargo: iso(c.fechaVigenciaEncargo),
         padronImportadores: c.padronImportadores,
+        domicilio: c.domicilio,
       }
     : null;
 
@@ -178,7 +179,12 @@ export async function dalObtenerOperacion(id: string): Promise<OperacionDetalle 
   ]);
   if (!t) return null;
 
-  const requisitos = await dalRequisitosDocumentos(t.tipoOperacion);
+  const [requisitos, delCliente] = await Promise.all([
+    dalRequisitosDocumentos(t.tipoOperacion),
+    t.clienteId
+      ? prisma.trafico.aggregate({ where: { clienteId: t.clienteId }, _count: { _all: true }, _max: { createdAt: true } })
+      : Promise.resolve(null),
+  ]);
   const tipo = t.tipoOperacion;
   const docsOk = docsObligatoriosOk(t.documentos, requisitos);
   const pasos = pasosResumen(t);
@@ -218,6 +224,7 @@ export async function dalObtenerOperacion(id: string): Promise<OperacionDetalle 
     creadaEn: t.createdAt.toISOString(),
     cliente: aCliente(t.cliente),
     importador: aCliente(t.importador),
+    clienteResumen: delCliente ? { operaciones: delCliente._count._all, ultima: iso(delCliente._max.createdAt) } : null,
     estado: estadoOperacion(ctx),
     situacion: situacionOperacion(pasos, ctx),
     fase,
