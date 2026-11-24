@@ -30,6 +30,7 @@ const incluirResumen = {
   cliente: { select: { folio: true, razonSocial: true, tipo: true, rfc: true } },
   importador: { select: { razonSocial: true } },
   pasos: { select: { estado: true, costo: true, proveedorId: true, paso: { select: { clave: true, nombre: true, faseImpo: true, faseExpo: true, orden: true, ordenExpo: true } } } },
+  eventos: { select: { descripcion: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 1 },
   documentos: { select: { tipo: true, estado: true } },
   contenedores: { select: { numeroContenedor: true } },
   cargos: { select: { tipo: true, monto: true } },
@@ -55,7 +56,7 @@ function docsObligatoriosOk(
     .every(([tipo]) => docs.some((d) => d.tipo === tipo && d.estado === 'APROBADO'));
 }
 
-function aResumen(t: TraficoResumen, requisitos: Map<string, { requisito: RequisitoDocumento }>, ivaHonorarios = 0.16): OperacionResumen {
+function aResumen(t: TraficoResumen, requisitos: Map<string, { requisito: RequisitoDocumento; nombre?: string }>, ivaHonorarios = 0.16): OperacionResumen {
   const pasos = pasosResumen(t);
   const ctx = {
     tipo: t.tipoOperacion,
@@ -72,6 +73,11 @@ function aResumen(t: TraficoResumen, requisitos: Map<string, { requisito: Requis
   const honorarios = t.cargos.filter((c) => c.tipo === 'HONORARIO').reduce((a, c) => a + Number(c.monto), 0);
   const otrosCargos = t.cargos.filter((c) => c.tipo !== 'HONORARIO').reduce((a, c) => a + Number(c.monto), 0);
   const cuentaTotal = Math.round((sumaServicios + otrosCargos + honorarios * (1 + ivaHonorarios)) * 100) / 100;
+  const porServicio = new Map<string, number>();
+  t.pasos.filter((p) => p.proveedorId != null && p.costo != null).forEach((p) => porServicio.set(p.paso.nombre, (porServicio.get(p.paso.nombre) ?? 0) + Number(p.costo)));
+  const obligatorios = [...requisitos.entries()].filter(([, r]) => r.requisito === RequisitoDocumento.OBLIGATORIO);
+  const aprobado = (tipo: string) => t.documentos.some((d) => d.tipo === tipo && d.estado === 'APROBADO');
+  const ultimo = t.eventos[0];
   return {
     id: t.id,
     folio: t.referenciaAutomatica,
@@ -98,8 +104,14 @@ function aResumen(t: TraficoResumen, requisitos: Map<string, { requisito: Requis
     contenedores: t.contenedores.map((c) => c.numeroContenedor),
     creadaEn: t.createdAt.toISOString(),
     cerradaEn: iso(t.cerradaEn),
-    pagosTerceros: { total: sumaServicios, cuantos: servicios.length },
+    pagosTerceros: { total: sumaServicios, cuantos: servicios.length, porServicio: [...porServicio].map(([nombre, monto]) => ({ nombre, monto })) },
     cuentaTotal,
+    documentos: {
+      aprobados: obligatorios.filter(([tipo]) => aprobado(tipo)).length,
+      requeridos: obligatorios.length,
+      faltantes: obligatorios.filter(([tipo]) => !aprobado(tipo)).map(([tipo, r]) => r.nombre ?? tipo),
+    },
+    ultimoMovimiento: ultimo ? { descripcion: ultimo.descripcion, fecha: ultimo.createdAt.toISOString() } : null,
   };
 }
 

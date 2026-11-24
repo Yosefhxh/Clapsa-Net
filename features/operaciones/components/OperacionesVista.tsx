@@ -123,6 +123,121 @@ function TarjetaOperacion({ o, n, i, nueva, abrir }: { o: OperacionResumen; n: n
   );
 }
 
+const PALETA_SERVICIOS = ["#2A48A6", "#7B9BE8", "#E0A33A", "#8C6FD1", "#4F9FC9", "#A3ADBF"];
+
+/** Ficha completa para 1, 2 o 3 operaciones en pantalla: indicadores, etapas, embarque, próximo paso y pagos. */
+function FichaOperacion({ o, n, i, ahora, abrir }: { o: OperacionResumen; n: 1 | 2 | 3; i: number; ahora: number; abrir: () => void }) {
+  const col = columnaTablero(o);
+  const segs = segmentos(o);
+  const nombres = FASES[o.tipo];
+  const dias = Math.max(0, Math.floor((ahora - new Date(o.creadaEn).getTime()) / 864e5));
+  const hechas = o.estado === "CERRADA" ? 8 : segs.filter((x) => x === "ok").length;
+  const pct = Math.round((hechas / 8) * 100);
+  const faltan = o.documentos.faltantes;
+  const variante = n === 1 ? "" : n === 2 ? "clp-opc-media" : "clp-opc-media clp-opc-col";
+  const stat = (valor: React.ReactNode, etiqueta: string, aviso = false) => <div className={`clp-fx-stat ${aviso ? "aviso" : ""}`}><b>{valor}</b><small>{etiqueta}</small></div>;
+  const fila = (etiqueta: string, valor: React.ReactNode, mono = false) => <div className="clp-fx-fila"><small>{etiqueta}</small><b className={mono ? "clp-mono" : ""}>{valor}</b></div>;
+  const tenue = (t: string) => <em className="clp-fx-tenue">{t}</em>;
+  const etapas = (
+    <ol className="clp-opc-lista clp-opf-etapas">
+      {nombres.map((nm, k) => (
+        <li key={k} className={segs[k]} style={{ "--k": k } as React.CSSProperties}>
+          <i>{segs[k] === "ok" ? <Check aria-hidden /> : null}</i><span>{nm}</span><small>{segs[k] === "act" ? "Actual" : ""}</small>
+        </li>
+      ))}
+    </ol>
+  );
+  const siguiente = (
+    <div className="clp-fx-box clp-opf-sig">
+      <b>{o.proximoPaso}</b>
+      {faltan.length ? faltan.slice(0, n === 1 ? 2 : 1).map((f) => <span key={f} className="clp-opc-falta"><TriangleAlert aria-hidden />Falta: {f}</span>) : <span className="clp-dfr-ok">✓ Sin documentos pendientes</span>}
+    </div>
+  );
+  const pagos = o.pagosTerceros.cuantos ? (
+    <div className="clp-fx-box clp-opf-gastos">
+      <b>{o.pagosTerceros.cuantos} {o.pagosTerceros.cuantos === 1 ? "gasto" : "gastos"} · <span className="clp-mono">{formatoMoneda(o.pagosTerceros.total)}</span></b>
+      {n === 1 ? <span className="clp-opf-barra">{o.pagosTerceros.porServicio.map((x, k) => <i key={x.nombre} style={{ flex: x.monto, background: PALETA_SERVICIOS[k % PALETA_SERVICIOS.length] }} title={`${x.nombre} · ${formatoMoneda(x.monto)}`} />)}</span> : null}
+    </div>
+  ) : <div className="clp-fx-box clp-opf-vacio"><small>Sin gastos registrados</small></div>;
+  return (
+    <article
+      className={`clp-opc clp-opc-full ${variante}`}
+      tabIndex={0}
+      style={{ "--c": col ? COLOR_ESTADO[col] : "#A3ADBF", "--d": `${i * 70}ms` } as React.CSSProperties}
+      onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button")) abrir(); }}
+      onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) abrir(); }}
+    >
+      <div className="clp-opf-head">
+        <span className="clp-opf-ico"><Briefcase aria-hidden /></span>
+        <div className="clp-opf-id">
+          <div className="clp-opf-ceja">{o.tipo === "EXPO" ? "Exportación" : "Importación"} · {o.aduana}{n === 1 ? ` · ${ETIQUETA_MEDIO[o.medio]}` : ""}</div>
+          <h3 className="clp-mono">{o.folio}</h3>
+          <div className="clp-opf-cli"><Avatar texto={o.clienteNombre ?? o.folio} /><span>{o.clienteNombre ?? "Sin cliente asignado"}</span></div>
+        </div>
+        <span className="clp-opc-est"><i />{tituloPalabras(col ? NOMBRE_ESTADO[col] : "Cerrada")}</span>
+        {n === 1 ? <Link href={`/operaciones/${o.id}`} className="clp-opc-ir" title="Abrir Expediente" aria-label="Abrir Expediente"><ExternalLink aria-hidden /></Link> : null}
+      </div>
+      <div className={`clp-fx-stats ${n === 1 ? "" : "s3"}`}>
+        {stat(n === 1 ? <>{hechas} de 8 <em>{pct} %</em></> : `${hechas} de 8`, n === 1 ? "Avance" : `Avance · ${pct} %`)}
+        {stat(`${dias} ${dias === 1 ? "día" : "días"}`, "En proceso")}
+        {n === 1 ? stat(<span className="clp-mono">{formatoMoneda(o.cuentaTotal)}</span>, "Cuenta de gastos") : null}
+        {stat(`${o.documentos.aprobados} de ${o.documentos.requeridos}`, "Documentos", faltan.length > 0)}
+      </div>
+      {n === 1 ? (
+        <div className="clp-fx-cols clp-fx-3">
+          <div className="clp-fx-col">
+            <section className="clp-fx-crece"><div className="clp-mm-t">Embarque</div>
+              <div className="clp-fx-box">
+                {fila("Pedimento", o.numeroPedimento ?? tenue("Por asignar"), !!o.numeroPedimento)}
+                {fila("Contenedor", o.contenedores[0] ?? tenue("Sin contenedor"), !!o.contenedores[0])}
+                {fila("Aduana", o.aduana)}
+                {fila("ETA", o.eta ? formatoFecha(o.eta) : tenue("Sin fecha"))}
+              </div>
+            </section>
+          </div>
+          <div className="clp-fx-col"><section className="clp-fx-crece"><div className="clp-mm-t">Etapas</div>{etapas}</section></div>
+          <div className="clp-fx-col">
+            <section><div className="clp-mm-t">Próximo Paso</div>{siguiente}</section>
+            <section><div className="clp-mm-t">Pagos a Terceros</div>{pagos}</section>
+            <section className="clp-fx-crece"><div className="clp-mm-t">Último Movimiento</div>
+              <div className="clp-fx-box clp-opf-mov">{o.ultimoMovimiento ? <><small className="clp-mono">{formatoFecha(o.ultimoMovimiento.fecha)}</small><b>{o.ultimoMovimiento.descripcion}</b></> : <small>Sin movimientos</small>}</div>
+            </section>
+          </div>
+        </div>
+      ) : n === 2 ? (
+        <div className="clp-fx-cols clp-fx-2m">
+          <div className="clp-fx-col"><section className="clp-fx-crece"><div className="clp-mm-t">Etapas</div>{etapas}</section></div>
+          <div className="clp-fx-col">
+            <section><div className="clp-mm-t">Embarque</div>
+              <div className="clp-fx-box">
+                {fila("Pedimento", o.numeroPedimento ?? tenue("Por asignar"), !!o.numeroPedimento)}
+                {fila("Contenedor", o.contenedores[0] ?? tenue("Sin contenedor"), !!o.contenedores[0])}
+                {fila("Semáforo", <Semaforo valor={o.semaforo} />)}
+              </div>
+            </section>
+            <section className="clp-fx-crece"><div className="clp-mm-t">Próximo Paso</div>{siguiente}</section>
+            <section><div className="clp-mm-t">Pagos a Terceros</div>{pagos}</section>
+          </div>
+        </div>
+      ) : (
+        <>
+          <section className="clp-fx-crece clp-fx-centro"><div className="clp-mm-t">Etapas</div>{etapas}</section>
+          <div className="clp-fx-abajo">
+            <div className="clp-mm-t">Próximo Paso</div>
+            <div className="clp-fx-ren clp-fx-ren-sig"><span><b>{o.proximoPaso}</b>{faltan.length ? <span className="clp-opc-falta"><TriangleAlert aria-hidden />Falta: {faltan[0]}</span> : null}</span></div>
+            <div className="clp-fx-ren clp-fx-ren-emb"><span>{o.numeroPedimento ? <span className="clp-mono">Ped. {o.numeroPedimento}</span> : <span className="clp-fx-tenue">Ped. por asignar</span>} · {o.contenedores[0] ? <span className="clp-mono">{o.contenedores[0]}</span> : <span className="clp-fx-tenue">Sin contenedor</span>}</span></div>
+          </div>
+        </>
+      )}
+      <div className="clp-opc-pie">
+        <Semaforo valor={o.semaforo} />
+        <span className="flex-1" />
+        <Link href={`/operaciones/${o.id}`} className="clp-btn clp-btn-primary clp-btn-sm clp-opf-abrir">Abrir Expediente <ExternalLink aria-hidden /></Link>
+      </div>
+    </article>
+  );
+}
+
 type Modo = { tipo: "lista" } | { tipo: "saliendo"; cliente: number | null } | { tipo: "registro"; cliente: number | null };
 
 export function OperacionesVista({ operaciones, opciones, aduanas, claves, documentos, patente, siguienteFolio, nueva, conteos }: Props) {
@@ -186,7 +301,9 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
       <div className="clp-opg-cont">
         {filas.length === 1 && !estadoSel ? null : franja}
         <div key={visibles.map((o) => o.id).join(",") + (estadoSel ?? "")} className={`clp-opg ${clase} animar`}>
-          {n ? visibles.map((o, i) => <TarjetaOperacion key={o.id} o={o} n={n} i={i} nueva={resaltar === o.id} abrir={() => router.push(`/operaciones/${o.id}`)} />) : (
+          {n ? visibles.map((o, i) => n <= 3
+            ? <FichaOperacion key={o.id} o={o} n={n as 1 | 2 | 3} i={i} ahora={ahora} abrir={() => router.push(`/operaciones/${o.id}`)} />
+            : <TarjetaOperacion key={o.id} o={o} n={n} i={i} nueva={resaltar === o.id} abrir={() => router.push(`/operaciones/${o.id}`)} />) : (
             <div className="clp-opg-vacio"><Briefcase aria-hidden /><b>Sin operaciones</b><small>No hay operaciones en este estado.</small></div>
           )}
         </div>

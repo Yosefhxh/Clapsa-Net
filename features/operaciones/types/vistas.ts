@@ -49,9 +49,13 @@ export interface OperacionResumen {
   creadaEn: string;
   cerradaEn: string | null;
   /** Suma de los servicios de proveedores asignados (pagos a terceros) y cuántos son. */
-  pagosTerceros: { total: number; cuantos: number };
+  pagosTerceros: { total: number; cuantos: number; porServicio: { nombre: string; monto: number }[] };
   /** Total de la cuenta de gastos: servicios, contribuciones, otros, honorarios e IVA de honorarios. */
   cuentaTotal: number;
+  /** Documentos obligatorios aprobados de los requeridos, y cuáles faltan. */
+  documentos: { aprobados: number; requeridos: number; faltantes: string[] };
+  /** Último movimiento registrado en la bitácora. */
+  ultimoMovimiento: { descripcion: string; fecha: string } | null;
 }
 
 export interface ClienteOperacion {
