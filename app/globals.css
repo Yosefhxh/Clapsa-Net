@@ -2244,3 +2244,89 @@
   .clp-fx-crece > .clp-fx-box > .clp-opc-falta, .clp-fx-crece > .clp-fx-box > .clp-dfr-ok { display: inline-flex; flex: 0 0 auto; align-items: center; }
   .clp-fx-crece > .clp-opf-sig { justify-content: center; }
 }
+
+/* =====================================================================
+   Rediseño general · Fase 4A: cápsula del expediente
+   ===================================================================== */
+@layer components {
+  .clp-op-barra.clp-ob3 { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 0; padding: 14px 16px; }
+  .clp-ob3 .clp-ob3-cli { flex-shrink: 1; }
+  .clp-ob3-volver { display: grid; width: 32px; height: 32px; flex-shrink: 0; place-items: center; margin-right: 6px; border-radius: 8px; color: var(--color-texto-suave); }
+  .clp-ob3-volver:hover { background: var(--color-tinte); color: var(--color-aduanaBlue); }
+  .clp-ob3-volver svg { width: 18px; height: 18px; }
+  .clp-ob3-i { display: flex; min-width: 0; flex: 0 1 auto; align-items: center; gap: 8px; padding: 2px 20px; border-left: 1px solid var(--color-linea); font-size: 1.0625rem; white-space: nowrap; }
+  .clp-ob3 > .clp-ob3-i:not(.clp-ob3-ref) { flex-grow: 1; justify-content: center; text-align: center; }
+  .clp-ob3-ref { flex-shrink: 0; padding-left: 4px; border-left: 0; }
+  .clp-ob3-ref b { font-size: 1.1875rem; font-weight: 700; color: var(--color-titulo); }
+  .clp-ob3-cli { gap: 10px; font-weight: 600; color: var(--color-titulo); }
+  .clp-ob3-cli .clp-av { width: 32px; height: 32px; flex-shrink: 0; border-radius: 9px; font-size: 0.78rem; }
+  .clp-ob3-cli-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .clp-ob3-suave { flex-shrink: 0; color: var(--color-texto-suave); }
+  .clp-ob3-suave em { font-size: 0.8125rem; font-style: normal; font-weight: 600; color: var(--color-texto-tenue); }
+  .clp-ob3-suave .clp-mono { font-size: 1rem; color: var(--color-texto); }
+  .clp-ob3-tenue { font-weight: 500; color: #A3ADBF; }
+  .clp-ob2-etapa { all: unset; display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; margin-left: 20px; padding: 4px 12px; border-radius: 999px; background: var(--color-primario-claro); font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--color-aduanaBlue); cursor: pointer; transition: background 0.15s; }
+  .clp-ob2-etapa i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .clp-ob2-etapa:hover, .clp-ob2-etapa:focus-visible { background: var(--color-primario-claro-hover); }
+  .clp-ob2-etapa.rec { background: #FDF1E2; color: #B26A12; }
+  .clp-ob2-etapa.ok { background: #E4F4EE; color: #23805F; }
+  @media (max-width: 1023px) { .clp-op-barra.clp-ob3 { flex-wrap: wrap; row-gap: 8px; } .clp-ob3-i { padding: 2px 12px; } }
+}
+
+/* =====================================================================
+   Rediseño general · Fase 4B: bitácora por días
+   ===================================================================== */
+@layer components {
+  .clp-bit { display: flex; min-height: 520px; flex-direction: column; gap: 12px; padding: 14px 16px 16px; }
+  .clp-bit-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--color-linea-suave); }
+  .clp-bit-h h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--color-titulo); }
+  .clp-bit-filtros { display: flex; flex-wrap: wrap; gap: 4px; }
+  .clp-bit-filtros button { all: unset; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-bottom: 2px solid transparent; font-size: 12.5px; font-weight: 600; color: var(--color-texto-suave); cursor: pointer; }
+  .clp-bit-filtros button span { padding: 1px 7px; border-radius: 99px; background: #EEF1F6; font-size: 11px; color: var(--color-texto-tenue); }
+  .clp-bit-filtros button[aria-pressed="true"] { border-bottom-color: var(--color-aduanaBlue); color: var(--color-aduanaBlue); }
+  .clp-bit-filtros button[aria-pressed="true"] span { background: var(--color-primario-claro); color: var(--color-aduanaBlue); }
+  .clp-bit-vacio { display: grid; flex: 1; place-items: center; border: 1.5px dashed #D5DCE8; border-radius: 14px; font-size: 13px; color: var(--color-texto-tenue); }
+  .clp-bd-grid { display: grid; min-height: 0; flex: 1 1 auto; gap: 12px; grid-auto-rows: 1fr; padding: 2px; }
+  .clp-bd-grid.d1 { grid-template-columns: 1fr; }
+  .clp-bd-grid.d2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .clp-bd-grid.d3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .clp-bd-grid.d6 { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); grid-auto-rows: unset; }
+  .clp-bd-grid.dmas { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 330px; }
+  .clp-bd { all: unset; box-sizing: border-box; display: flex; min-height: 0; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 22px 24px; border: 1px solid #C5CFE2; border-radius: 14px; background: #F6F8FC; text-align: center; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+  .clp-bd:hover, .clp-bd:focus-visible { border-color: var(--color-aduanaBlue); background: #EEF3FC; outline: none; }
+  .clp-bd-num { font-size: 3.5rem; font-weight: 700; line-height: 1; color: var(--color-titulo); }
+  .clp-bd-mes { font-size: 0.9375rem; font-weight: 600; color: var(--color-texto-suave); }
+  .clp-bd-n { margin-top: 12px; font-size: 1.125rem; font-weight: 700; color: var(--color-texto); }
+  .clp-bd-h { font-size: 0.8125rem; font-variant-numeric: tabular-nums; color: var(--color-texto-tenue); }
+  .clp-bd-barra { display: flex; width: min(100%, 260px); height: 8px; gap: 2px; margin-top: 12px; overflow: hidden; border-radius: 99px; }
+  .clp-bd-barra i { display: block; height: 100%; }
+  .clp-bd-tipos { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin-top: 8px; font-size: 0.8125rem; color: var(--color-texto-suave); }
+  .clp-bd-tipos > span { display: inline-flex; align-items: center; gap: 5px; }
+  .clp-bd-tipos i, .clp-bd-mov > i { display: inline-block; width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; }
+  .clp-bd-ult { display: flex; width: min(100%, 280px); flex-direction: column; gap: 5px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #DCE2EE; font-size: 0.8125rem; text-align: left; color: var(--color-texto-suave); }
+  .clp-bd-ult > span { display: flex; gap: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .clp-bd-ult em { flex-shrink: 0; font-size: 0.75rem; font-style: normal; color: var(--color-texto-tenue); }
+  .clp-bd-ult small { margin-top: 2px; font-weight: 600; text-align: center; color: var(--color-texto-tenue); }
+  .clp-bd-ver { margin-top: 10px; font-size: 0.8125rem; font-weight: 600; color: var(--color-aduanaBlue); opacity: 0; transform: translateY(4px); transition: opacity 0.2s, transform 0.2s; }
+  .clp-bd:hover .clp-bd-ver, .clp-bd:focus-visible .clp-bd-ver { opacity: 1; transform: none; }
+  .clp-bd-grid.d6 .clp-bd { padding: 14px 18px; }
+  .clp-bd-grid.d6 .clp-bd-num { font-size: 2.5rem; }
+  .clp-bd-grid.d6 .clp-bd-ult > span:nth-child(n+2) { display: none; }
+  .clp-bd-tira { display: flex; flex-wrap: wrap; gap: 6px; }
+  .clp-bd-chip { all: unset; display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border: 1px solid var(--color-linea); border-radius: 999px; font-size: 0.78rem; font-weight: 600; color: var(--color-texto-suave); cursor: pointer; }
+  .clp-bd-chip svg { width: 13px; height: 13px; }
+  .clp-bd-chip:hover { border-color: #B9C4DC; }
+  .clp-bd-chip[aria-pressed="true"] { border-color: var(--color-aduanaBlue); background: var(--color-aduanaBlue); color: #fff; }
+  .clp-bd-chip.volver { color: var(--color-aduanaBlue); }
+  .clp-bd-det { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; gap: 10px; padding: 16px 18px; border: 1px solid #C5CFE2; border-radius: 14px; background: #F6F8FC; animation: clp-esq-aparece 0.3s var(--ease-clp); }
+  .clp-bd-tit { display: flex; align-items: baseline; gap: 10px; }
+  .clp-bd-tit b { font-size: 1.0625rem; color: var(--color-titulo); }
+  .clp-bd-tit span { font-size: 0.8125rem; color: var(--color-texto-tenue); }
+  .clp-bd-lista { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; overflow-y: auto; }
+  .clp-bd-mov { display: grid; grid-template-columns: 44px 8px minmax(0, auto) minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 9px 4px; border-bottom: 1px solid #E3E8F1; font-size: 0.8125rem; }
+  .clp-bd-mov b { font-weight: 600; white-space: nowrap; color: var(--color-texto); }
+  .clp-bd-detalle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-texto-tenue); }
+  .clp-bd-hora { font-size: 0.75rem; color: var(--color-texto-tenue); }
+  .clp-bd-u { font-size: 0.72rem; font-weight: 600; white-space: nowrap; color: var(--color-texto-tenue); }
+  @media (max-width: 1023px) { .clp-bd-grid, .clp-bd-grid:is(.d2, .d3, .d6, .dmas) { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; } .clp-bd-mov { grid-template-columns: 44px 8px minmax(0, 1fr); } .clp-bd-detalle, .clp-bd-u { display: none; } }
+}

@@ -28,26 +28,23 @@ export function OperacionDetalleVista({ operacion: op, opciones, claves, proveed
   const cuenta = calcularCuenta(op);
 
   const tabs: { id: Tab; etiqueta: string; contador?: string }[] = [
-    { id: "proceso", etiqueta: "Proceso", contador: `${op.avance.completados}/${op.avance.total}` },
-    { id: "datos", etiqueta: "Datos del Embarque" },
+    { id: "proceso", etiqueta: "Proceso", contador: `${op.estado === "CERRADA" ? 8 : op.fase - 1}/8` },
+    { id: "datos", etiqueta: "Datos Generales" },
     { id: "documentos", etiqueta: "Documentación", contador: `${docsAprobados}/${op.documentos.length}` },
     { id: "cuenta", etiqueta: "Cuenta de Gastos", contador: formatoMoneda(cuenta.total).replace(/\.00$/, "") },
     { id: "bitacora", etiqueta: "Bitácora" },
   ];
 
-  // El botón "Próximo paso" lleva a donde se hace: datos, documentos, la fase del paso o la cuenta.
-  const irAlProximo = () => {
+  // La etapa de la cápsula lleva a Proceso en la etapa actual (o a la cuenta si ya se cerró).
+  const irAEtapa = () => {
     if (op.estado === "CERRADA") return setTab("cuenta");
-    if (!op.cliente || !op.importador) return setTab("datos");
-    if (op.proximoPaso === "Aprobar documentos obligatorios") return setTab("documentos");
-    const paso = op.pasos.find((p) => p.nombre === op.proximoPaso);
-    setFase(paso?.fase ?? op.fase);
+    setFase(op.fase);
     setTab("proceso");
   };
 
   return (
     <div className="clp-op-detalle">
-      <BarraOperacion op={op} alProximo={irAlProximo} />
+      <BarraOperacion op={op} alEtapa={irAEtapa} />
 
       <div className="clp-op-tabs">
         <nav className="clp-tabs2" role="tablist" aria-label="Secciones de la Operación">
