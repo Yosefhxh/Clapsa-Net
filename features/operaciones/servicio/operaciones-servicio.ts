@@ -22,6 +22,7 @@ import { guardarArchivo, validarPdf } from '@/shared/lib/almacenamiento';
 import { generarFolio, PREFIJO_FOLIO } from '@/shared/utils/folios';
 import { normalizarContenedor, normalizarPedimento } from '@/shared/utils/validaciones';
 import {
+  faseDelPaso,
   motivoBloqueo,
   pasoAplica,
   pasoAplicaAlMedio,
@@ -290,6 +291,64 @@ export async function cambiarEstadoPaso(
 
     if (Object.keys(datosTrafico).length) await tx.trafico.update({ where: { id: trafico.id }, data: datosTrafico });
     await registrarEvento(tx, trafico.id, usuario.id, TipoEvento.ETAPA, `${paso.nombre} ${VERBO[accion]}`, ETIQUETA_ESTADO_PASO[tp.estado], ETIQUETA_ESTADO_PASO[nuevo]);
+  });
+}
+
+/**
+ * «Completar Etapa»: recorre los pasos de una etapa (fase) en orden y los lleva a COMPLETADO con las
+ * mismas reglas de cambiarEstadoPaso (permisos, bloqueos, pedimento y bitácora). Se detiene en el
+ * primer error. La modulación necesita el semáforo; con rojo queda en reconocimiento hasta liberarla.
+ */
+export async function completarEtapa(
+  traficoId: string,
+  fase: number,
+  usuario: UsuarioSesion,
+  extra: { numeroPedimento?: string; semaforo?: 'VERDE' | 'ROJO' } = {},
+): Promise<{ reconocimiento: boolean }> {
+  const t = await prisma.trafico.findUnique({ where: { id: traficoId }, include: { pasos: { include: { paso: true } } } });
+  if (!t) throw new ErrorNegocio('La operación ya no existe.');
+  if (t.cerradaEn) throw new ErrorNegocio('La operación está cerrada. Reabre la cuenta de gastos para modificarla.');
+  const orden = (p: (typeof t.pasos)[number]) => (t.tipoOperacion === 'EXPO' ? p.paso.ordenExpo : null) ?? p.paso.orden;
+  const pasos = t.pasos.filter((p) => faseDelPaso(p.paso, t.tipoOperacion) === fase).sort((a, b) => orden(a) - orden(b));
+  if (!pasos.some((p) => p.estado !== EstadoPaso.NO_APLICA && p.estado !== EstadoPaso.COMPLETADO)) {
+    throw new ErrorNegocio('Esta etapa no tiene pasos pendientes.');
+  }
+  for (const p of pasos) {
+    let estado = p.estado;
+    const hacer = async (accion: AccionPaso) => {
+      await cambiarEstadoPaso(p.id, accion, usuario, accion === 'COMPLETAR' ? { numeroPedimento: extra.numeroPedimento } : {});
+      estado = siguienteEstado(p.paso.clave, estado, accion) ?? estado;
+    };
+    if (estado === EstadoPaso.NO_APLICA || estado === EstadoPaso.COMPLETADO) continue;
+    if (estado === EstadoPaso.PENDIENTE) await hacer('INICIAR');
+    if (p.paso.clave === 'MODULACION') {
+      if (estado === EstadoPaso.EN_PROCESO) {
+        if (!extra.semaforo) throw new ErrorNegocio('Elige el semáforo de la modulación (verde o rojo).');
+        await hacer(extra.semaforo === 'VERDE' ? 'MODULAR_VERDE' : 'MODULAR_ROJO');
+        if (extra.semaforo === 'ROJO') return { reconocimiento: true };
+      } else if (estado === EstadoPaso.RECONOCIMIENTO) {
+        await hacer('LIBERAR');
+      }
+      continue;
+    }
+    if (estado === EstadoPaso.EN_PROCESO) await hacer('COMPLETAR');
+  }
+  return { reconocimiento: false };
+}
+
+/** Observaciones de una etapa: se guardan en su primer paso y quedan en la bitácora. */
+export async function guardarObservacionesEtapa(traficoId: string, fase: number, texto: string, usuario: UsuarioSesion) {
+  exigir(usuario, 'operaciones.operar');
+  const t = await prisma.trafico.findUnique({ where: { id: traficoId }, include: { pasos: { include: { paso: true } } } });
+  if (!t) throw new ErrorNegocio('La operación ya no existe.');
+  if (t.cerradaEn) throw new ErrorNegocio('La operación está cerrada.');
+  const orden = (p: (typeof t.pasos)[number]) => (t.tipoOperacion === 'EXPO' ? p.paso.ordenExpo : null) ?? p.paso.orden;
+  const primero = t.pasos.filter((p) => faseDelPaso(p.paso, t.tipoOperacion) === fase).sort((a, b) => orden(a) - orden(b))[0];
+  if (!primero) throw new ErrorNegocio('Esta etapa no tiene pasos donde guardar observaciones.');
+  const limpio = texto.trim().slice(0, 1000) || null;
+  await prisma.$transaction(async (tx) => {
+    await tx.traficoPaso.update({ where: { id: primero.id }, data: { observaciones: limpio } });
+    await registrarEvento(tx, traficoId, usuario.id, TipoEvento.ETAPA, limpio ? `Observaciones de la etapa ${fase} actualizadas` : `Observaciones de la etapa ${fase} borradas`);
   });
 }
 

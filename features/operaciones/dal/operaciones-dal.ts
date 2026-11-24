@@ -254,6 +254,7 @@ export async function dalObtenerOperacion(id: string): Promise<OperacionDetalle 
         costo: num(p.costo),
         responsable: p.responsable?.nombre ?? null,
         bloqueo: p.estado === 'PENDIENTE' ? motivoBloqueo(p.paso.clave, ctx) : null,
+        observaciones: p.observaciones,
       }))
       .sort((a, b) => a.fase - b.fase || a.orden - b.orden),
     documentos: t.documentos
@@ -314,7 +315,11 @@ export async function dalCatalogosOperacion() {
   return {
     aduanas: aduanas.map((a) => ({ clave: a.clave, nombre: a.nombre })),
     claves,
-    documentos: documentos.map((d) => ({ tipo: d.tipo, nombre: d.nombre, impo: d.requisitoImpo !== 'NO_APLICA', expo: d.requisitoExpo !== 'NO_APLICA' })),
+    documentos: documentos.map((d) => ({
+      tipo: d.tipo, nombre: d.nombre,
+      impo: d.requisitoImpo !== 'NO_APLICA', expo: d.requisitoExpo !== 'NO_APLICA',
+      obligatorioImpo: d.requisitoImpo === 'OBLIGATORIO', obligatorioExpo: d.requisitoExpo === 'OBLIGATORIO',
+    })),
     patente: agencia?.patente ?? null,
     siguienteFolio,
   };

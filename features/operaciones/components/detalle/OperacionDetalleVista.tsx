@@ -7,12 +7,11 @@ import type { OpcionCliente, OperacionDetalle } from "../../types/vistas";
 import type { ProveedorParaPaso } from "@/features/proveedores/types";
 import { BarraOperacion } from "./BarraOperacion";
 import { TabDetalles } from "./TabDetalles";
-import { TabDocumentos } from "./TabDocumentos";
 import { TabEtapas } from "./TabEtapas";
 import { TabCuentaGastos, calcularCuenta } from "./TabCuentaGastos";
 import { TabBitacora } from "./TabBitacora";
 
-type Tab = "proceso" | "datos" | "documentos" | "cuenta" | "bitacora";
+type Tab = "proceso" | "datos" | "cuenta" | "bitacora";
 
 interface Props {
   operacion: OperacionDetalle;
@@ -24,13 +23,11 @@ interface Props {
 export function OperacionDetalleVista({ operacion: op, opciones, claves, proveedores }: Props) {
   const [tab, setTab] = useState<Tab>("proceso");
   const [fase, setFase] = useState(op.fase);
-  const docsAprobados = op.documentos.filter((d) => d.estado === "APROBADO").length;
   const cuenta = calcularCuenta(op);
 
   const tabs: { id: Tab; etiqueta: string; contador?: string }[] = [
     { id: "proceso", etiqueta: "Proceso", contador: `${op.estado === "CERRADA" ? 8 : op.fase - 1}/8` },
     { id: "datos", etiqueta: "Datos Generales" },
-    { id: "documentos", etiqueta: "Documentación", contador: `${docsAprobados}/${op.documentos.length}` },
     { id: "cuenta", etiqueta: "Cuenta de Gastos", contador: formatoMoneda(cuenta.total).replace(/\.00$/, "") },
     { id: "bitacora", etiqueta: "Bitácora" },
   ];
@@ -60,7 +57,6 @@ export function OperacionDetalleVista({ operacion: op, opciones, claves, proveed
       <div role="tabpanel" className="clp-op-panel" key={tab}>
         {tab === "proceso" ? <TabEtapas op={op} proveedores={proveedores} fase={fase} alElegirFase={setFase} /> : null}
         {tab === "datos" ? <TabDetalles op={op} opciones={opciones} claves={claves} /> : null}
-        {tab === "documentos" ? <TabDocumentos op={op} /> : null}
         {tab === "cuenta" ? <TabCuentaGastos op={op} /> : null}
         {tab === "bitacora" ? <TabBitacora eventos={op.eventos} /> : null}
       </div>

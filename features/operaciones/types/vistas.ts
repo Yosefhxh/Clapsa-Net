@@ -87,6 +87,7 @@ export interface PasoOperacion {
   costo: number | null;
   responsable: string | null;
   bloqueo: string | null;
+  observaciones: string | null;
 }
 
 export interface DocumentoExpediente {

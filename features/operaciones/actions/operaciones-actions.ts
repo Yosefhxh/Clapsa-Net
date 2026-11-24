@@ -90,6 +90,31 @@ export async function cambiarPasoAction(
   });
 }
 
+export async function completarEtapaAction(
+  traficoId: string,
+  fase: number,
+  extra: { numeroPedimento?: string; semaforo?: 'VERDE' | 'ROJO' } = {},
+): Promise<Resultado<{ reconocimiento: boolean }>> {
+  return ejecutar('completarEtapa', async () => {
+    const usuario = await requerirUsuario();
+    if (!Number.isInteger(fase) || fase < 1 || fase > 8) throw new ErrorNegocio('Etapa no válida.');
+    if (extra.semaforo && extra.semaforo !== 'VERDE' && extra.semaforo !== 'ROJO') throw new ErrorNegocio('Semáforo no válido.');
+    const r = await servicio.completarEtapa(traficoId, fase, usuario, extra);
+    refrescar(traficoId);
+    return r;
+  });
+}
+
+export async function guardarObservacionesEtapaAction(traficoId: string, fase: number, texto: string): Promise<Resultado> {
+  return ejecutar('guardarObservacionesEtapa', async () => {
+    const usuario = await requerirUsuario();
+    if (!Number.isInteger(fase) || fase < 1 || fase > 8) throw new ErrorNegocio('Etapa no válida.');
+    await servicio.guardarObservacionesEtapa(traficoId, fase, String(texto ?? ''), usuario);
+    refrescar(traficoId);
+    return undefined;
+  });
+}
+
 export async function subirDocumentoAction(traficoId: string, documentoId: string, formData: FormData): Promise<Resultado> {
   return ejecutar('subirDocumento', async () => {
     const usuario = await requerirUsuario('documentos.revisar');
