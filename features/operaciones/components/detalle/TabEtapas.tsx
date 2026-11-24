@@ -33,7 +33,7 @@ function permisoDelPaso(p: PasoOperacion): Permiso {
 function Sla({ p }: { p: PasoOperacion }) {
   const ahora = useAhora();
   if (p.estado === "NO_APLICA") return <span className="text-slate-400">—</span>;
-  if (!p.slaHoras) return <span className="text-slate-500">—</span>;
+  if (!p.slaHoras) return <span className="text-texto-tenue">—</span>;
   if (p.estado === "COMPLETADO" && p.tiempoInvertido != null) {
     const enTiempo = p.tiempoInvertido <= p.slaHoras * 3600;
     return <span className={enTiempo ? "font-semibold text-green-700" : "font-semibold text-red-700"}>{enTiempo ? "En tiempo" : "Fuera de tiempo"}</span>;
@@ -41,10 +41,10 @@ function Sla({ p }: { p: PasoOperacion }) {
   if ((p.estado === "EN_PROCESO" || p.estado === "RECONOCIMIENTO") && p.fechaInicio && ahora > 0) {
     const restante = p.slaHoras - (ahora - new Date(p.fechaInicio).getTime()) / 3_600_000;
     return restante >= 0
-      ? <span className="font-semibold text-green-700">Quedan {Math.floor(restante)} h <span className="font-normal text-slate-500">de {p.slaHoras} h</span></span>
+      ? <span className="font-semibold text-green-700">Quedan {Math.floor(restante)} h <span className="font-normal text-texto-tenue">de {p.slaHoras} h</span></span>
       : <span className="font-semibold text-red-700">Vencido {Math.ceil(-restante)} h</span>;
   }
-  return <span className="text-slate-500">{p.slaHoras} h</span>;
+  return <span className="text-texto-tenue">{p.slaHoras} h</span>;
 }
 
 /** Observaciones de la etapa: botón que se abre en un campo de una línea. */
@@ -341,7 +341,7 @@ export function TabEtapas({ op, proveedores, fase: faseSel, alElegirFase }: Prop
                   <input type="radio" name="proveedor" checked={provElegido === c.id} onChange={() => { setProvElegido(c.id); setCosto(String(c.tarifa ?? "")); }} className="accent-aduanaBlue" />
                   <span className="flex-1">
                     <span className="block font-semibold">{c.razonSocial}</span>
-                    <span className="text-xs text-slate-500">{ETIQUETA_TIPO_PROVEEDOR[c.tipo]} · {c.aduanas.length ? c.aduanas.join(", ") : "Todas las aduanas"}</span>
+                    <span className="text-xs text-texto-tenue">{ETIQUETA_TIPO_PROVEEDOR[c.tipo]} · {c.aduanas.length ? c.aduanas.join(", ") : "Todas las aduanas"}</span>
                   </span>
                   <span className="clp-mono">{c.tarifa != null ? formatoMoneda(c.tarifa) : "Sin tarifa"}</span>
                 </label>

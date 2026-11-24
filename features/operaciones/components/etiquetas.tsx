@@ -56,7 +56,7 @@ export function BarraAvance({ completados, total }: { completados: number; total
   return (
     <span className="inline-flex items-center gap-2">
       <span className="clp-progreso !h-1.5 w-20"><i className="block h-full rounded-full bg-aduanaBlue" style={{ width: `${total ? (completados / total) * 100 : 0}%` }} /></span>
-      <span className="text-xs text-slate-500 tabular-nums">{completados}/{total}</span>
+      <span className="text-xs text-texto-tenue tabular-nums">{completados}/{total}</span>
     </span>
   );
 }

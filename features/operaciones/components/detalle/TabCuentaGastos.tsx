@@ -29,7 +29,7 @@ function Fila({ concepto, origen, monto, quitar }: { concepto: string; origen: s
   return (
     <tr>
       <td>{concepto}</td>
-      <td className="text-slate-500">{origen}</td>
+      <td className="text-texto-tenue">{origen}</td>
       <td className="clp-mono text-right">{formatoMoneda(monto)}</td>
       <td className="w-10 text-right">{quitar ? <button type="button" className="clp-icon-btn clp-icon-btn-danger" aria-label={`Quitar ${concepto}`} onClick={quitar}><Trash2 className="h-4 w-4" /></button> : null}</td>
     </tr>
@@ -55,7 +55,7 @@ export function TabCuentaGastos({ op }: { op: OperacionDetalle }) {
         <div className="clp-dt-toolbar">
           <div>
             <div className="clp-dt-titulo">Cuenta de Gastos</div>
-            <div className="text-xs text-slate-500">Para: {op.cliente?.razonSocial ?? "Sin cliente asignado"} · {op.folio}</div>
+            <div className="text-xs text-texto-tenue">Para: {op.cliente?.razonSocial ?? "Sin cliente asignado"} · {op.folio}</div>
           </div>
           <span className="flex-1" />
           {emitida ? <Pill tono="ok">Emitida {op.cerradaEn ? formatoFechaHora(op.cerradaEn) : ""}</Pill> : <Pill tono="neutro">Borrador</Pill>}
@@ -65,18 +65,18 @@ export function TabCuentaGastos({ op }: { op: OperacionDetalle }) {
           <tbody>
             <Seccion titulo="Pagos Hechos por Cuenta del Cliente" />
             {cuenta.servicios.length ? cuenta.servicios.map((s) => <Fila key={s.concepto} concepto={s.concepto} origen={s.origen} monto={s.monto} />) : (
-              <tr><td colSpan={4} className="text-sm text-slate-500">Aún no hay proveedores con costo. Se agregan solos al asignarlos en Seguimiento y Etapas.</td></tr>
+              <tr><td colSpan={4} className="text-sm text-texto-tenue">Aún no hay proveedores con costo. Se agregan solos al asignarlos en Seguimiento y Etapas.</td></tr>
             )}
             {cuenta.contribuciones.map((c) => <Fila key={c.id} concepto={c.concepto} origen={op.numeroPedimento ? `Pedimento ${op.numeroPedimento}` : "Contribución"} monto={c.monto} quitar={editable ? () => ejecutar(() => eliminarCargoAction(op.id, c.id)) : undefined} />)}
             {cuenta.otros.map((c) => <Fila key={c.id} concepto={c.concepto} origen="Otro cargo" monto={c.monto} quitar={editable ? () => ejecutar(() => eliminarCargoAction(op.id, c.id)) : undefined} />)}
             <Seccion titulo="Servicios de la Agencia" />
             {cuenta.honorarios.map((c) => <Fila key={c.id} concepto={c.concepto} origen="Honorarios" monto={c.monto} quitar={editable ? () => ejecutar(() => eliminarCargoAction(op.id, c.id)) : undefined} />)}
-            {cuenta.honorarios.length === 0 ? <tr><td colSpan={4} className="text-sm text-slate-500">Sin honorarios capturados.</td></tr> : null}
+            {cuenta.honorarios.length === 0 ? <tr><td colSpan={4} className="text-sm text-texto-tenue">Sin honorarios capturados.</td></tr> : null}
             <Fila concepto={`IVA ${Math.round(op.agencia.ivaHonorarios * 100)}% de honorarios`} origen="—" monto={cuenta.iva} />
             <tr className="bg-tinte font-bold text-aduanaBlue"><td colSpan={2}>Total a cobrar</td><td className="clp-mono text-right">{formatoMoneda(cuenta.total)}</td><td /></tr>
           </tbody>
         </table>
-        <p className="border-t border-linea px-4 py-2 text-xs text-slate-500">La cuenta se emite en el último paso (Seguimiento y Etapas → Cuenta de gastos). Al emitirla, la operación se cierra.</p>
+        <p className="border-t border-linea px-4 py-2 text-xs text-texto-tenue">La cuenta se emite en el último paso (Seguimiento y Etapas → Cuenta de gastos). Al emitirla, la operación se cierra.</p>
       </section>
 
       {editable ? (

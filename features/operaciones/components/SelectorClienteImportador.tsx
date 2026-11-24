@@ -94,7 +94,7 @@ export function SelectorClienteImportador({ opciones, clienteId, importadorId, o
             </optgroup>
           </select>
         ) : (
-          <input id={idImportador} className="clp-input bg-slate-50 text-slate-500" readOnly value={cliente ? `Mismo que el cliente · ${cliente.folio}` : "Primero elige el cliente"} />
+          <input id={idImportador} className="clp-input bg-slate-50 text-texto-tenue" readOnly value={cliente ? `Mismo que el cliente · ${cliente.folio}` : "Primero elige el cliente"} />
         )}
         <p className="clp-ayuda">
           {cliente?.tipo === "FORWARDER" ? "Forwarder: elige la empresa cuyos datos van en el pedimento." : "Cliente directo: el importador es la misma empresa."}

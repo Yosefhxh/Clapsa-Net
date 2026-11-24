@@ -217,8 +217,8 @@ export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbier
   const columnas = useMemo<Columna<ProveedorVista>[]>(() => [
     { id: "razon", encabezado: "Razón social", celda: (p) => <span className="inline-block max-w-[280px] truncate align-middle font-semibold">{p.razonSocial}</span>, orden: (p) => p.razonSocial, csv: (p) => p.razonSocial },
     { id: "tipo", encabezado: "Tipo", celda: (p) => <Categoria tipo={p.tipoProveedor} />, orden: (p) => p.tipoProveedor, csv: (p) => ETIQUETA_TIPO_PROVEEDOR[p.tipoProveedor] },
-    { id: "servicios", encabezado: "Servicios", celda: (p) => <span className="inline-block max-w-[230px] truncate align-middle text-slate-500">{p.servicios.map((s) => s.nombre).join(" · ") || "Sin servicios"}</span>, csv: (p) => p.servicios.map((s) => s.nombre).join(" · ") },
-    { id: "aduanas", encabezado: "Aduanas", celda: (p) => <span className="text-slate-500">{textoAduanas(p)}</span>, csv: textoAduanas },
+    { id: "servicios", encabezado: "Servicios", celda: (p) => <span className="inline-block max-w-[230px] truncate align-middle text-texto-tenue">{p.servicios.map((s) => s.nombre).join(" · ") || "Sin servicios"}</span>, csv: (p) => p.servicios.map((s) => s.nombre).join(" · ") },
+    { id: "aduanas", encabezado: "Aduanas", celda: (p) => <span className="text-texto-tenue">{textoAduanas(p)}</span>, csv: textoAduanas },
     { id: "fecha", encabezado: "Alta", celda: (p) => formatoFecha(p.fechaAlta), orden: (p) => p.fechaAlta, csv: (p) => formatoFecha(p.fechaAlta), alinear: "der" },
   ], []);
 

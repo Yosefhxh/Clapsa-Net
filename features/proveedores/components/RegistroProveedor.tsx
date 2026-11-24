@@ -270,7 +270,7 @@ export function RegistroProveedor({ editando, pasos, aduanas, onVolver }: Props)
             eyebrow: `Constancia de situación fiscal · ${constancia.info.peso}`,
             titulo: constancia.info.nombre,
             pills: <span className="clp-pill clp-pill-ok">Datos Tomados</span>,
-            cuerpo: <div className="clp-mm-doc">{constancia.info.miniatura ? <img src={constancia.info.miniatura} alt="Constancia de situación fiscal" /> : <p className="p-6 text-sm text-slate-500">Sin vista previa.</p>}</div>,
+            cuerpo: <div className="clp-mm-doc">{constancia.info.miniatura ? <img src={constancia.info.miniatura} alt="Constancia de situación fiscal" /> : <p className="p-6 text-sm text-texto-tenue">Sin vista previa.</p>}</div>,
             acciones: (cerrar) => <button type="button" className="clp-btn clp-btn-secondary" onClick={() => cerrar()}>Cerrar</button>,
           }}
         />

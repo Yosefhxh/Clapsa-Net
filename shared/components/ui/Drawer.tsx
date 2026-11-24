@@ -45,7 +45,7 @@ export function Drawer({ open, title, subtitle, onClose, children, footer, ancho
         <header className="clp-drawer-head">
           <div className="min-w-0">
             <h2 id={tituloId} className="clp-modal-title">{title}</h2>
-            {subtitle ? <p className="mt-0.5 text-sm text-slate-600">{subtitle}</p> : null}
+            {subtitle ? <p className="mt-0.5 text-sm text-texto-suave">{subtitle}</p> : null}
           </div>
           <button type="button" data-cerrar onClick={onClose} className="clp-icon-btn" aria-label="Cerrar">
             <X className="h-5 w-5" />

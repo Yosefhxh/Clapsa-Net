@@ -32,7 +32,7 @@ function AsignacionCliente({ op, opciones, alCancelar }: { op: OperacionDetalle;
     <section className="clp-ox-asigna">
       <SelectorClienteImportador opciones={opciones} clienteId={valor.clienteId} importadorId={valor.importadorId} onChange={setValor} deshabilitado={!editable} />
       <div className="mt-3 flex flex-col gap-3 border-t border-linea pt-3 md:flex-row md:items-center md:justify-between">
-        {importador ? <ValidacionesImportador importador={importador} /> : <span className="text-sm text-slate-500">Al asignar se revisan el padrón de importadores y el encargo conferido.</span>}
+        {importador ? <ValidacionesImportador importador={importador} /> : <span className="text-sm text-texto-tenue">Al asignar se revisan el padrón de importadores y el encargo conferido.</span>}
         {alCancelar ? <button type="button" className="clp-btn clp-btn-secondary shrink-0" onClick={alCancelar}>Cancelar</button> : null}
         {editable ? (
           <button

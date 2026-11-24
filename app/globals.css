@@ -12,10 +12,19 @@
   --color-lienzo: #F6F7FB;
   --color-linea: #E2E8F0;
   --color-linea-suave: #EEF2F6;
-  --color-titulo: #0F172A;
-  --color-texto: #1E293B;
-  --color-texto-suave: #475569;
-  --color-texto-tenue: #64748B;
+  /* Texto en gris carbón, como la maqueta (sin negro puro). */
+  --color-titulo: #2B3445;
+  --color-texto: #3B4558;
+  --color-texto-suave: #5B6478;
+  --color-texto-tenue: #6B7385;
+  /* Estados de la maqueta: texto y fondo de cada significado. */
+  --color-ok-fondo: #E3F4EE;
+  --color-alerta: #8F5A0A;
+  --color-alerta-fondo: #FDF3E0;
+  --color-riesgo: #B83A2B;
+  --color-riesgo-fondo: #FCEBE8;
+  --color-info: #3157C2;
+  --color-info-fondo: #EAF0FD;
   --color-bruma: #95B5B8;
   /* Rediseño general: botones, etapas, urgencia y avisos */
   --color-boton-borde: #C5CFE2;
@@ -663,7 +672,8 @@
   .clp-pill-morado { background: #f1ebfd; color: #6d3fc8; }
 
   .clp-mono {
-    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    /* JetBrains Mono, como la maqueta (folios, RFC, pedimentos e importes). */
+    font-family: var(--font-jetbrains), ui-monospace, "SF Mono", Menlo, monospace;
     font-size: 0.8125rem;
     letter-spacing: -0.01em;
   }

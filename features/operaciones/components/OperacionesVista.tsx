@@ -320,7 +320,7 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
 
   const columnas = useMemo<Columna<OperacionResumen>[]>(() => [
     { id: "folio", encabezado: "Folio", celda: (o) => <span className="clp-mono font-semibold">{o.folio}</span>, orden: (o) => o.folio, csv: (o) => o.folio },
-    { id: "cliente", encabezado: "Cliente", celda: (o) => <span className={`inline-block max-w-[260px] truncate align-middle ${o.clienteNombre ? "" : "text-slate-500"}`}>{o.clienteNombre ?? "Sin cliente asignado"}</span>, orden: (o) => o.clienteNombre, csv: (o) => o.clienteNombre },
+    { id: "cliente", encabezado: "Cliente", celda: (o) => <span className={`inline-block max-w-[260px] truncate align-middle ${o.clienteNombre ? "" : "text-texto-tenue"}`}>{o.clienteNombre ?? "Sin cliente asignado"}</span>, orden: (o) => o.clienteNombre, csv: (o) => o.clienteNombre },
     { id: "situacion", encabezado: "Estatus", celda: (o) => <PillSituacion situacion={o.situacion} />, orden: (o) => o.situacion, csv: (o) => o.situacion },
     { id: "semaforo", encabezado: "Semáforo", celda: (o) => <Semaforo valor={o.semaforo} />, orden: (o) => o.semaforo, csv: (o) => o.semaforo ?? "" },
     { id: "eta", encabezado: "ETA", celda: (o) => <span className="tabular-nums">{formatoFecha(o.eta)}</span>, orden: (o) => o.eta, csv: (o) => formatoFecha(o.eta), alinear: "der" },

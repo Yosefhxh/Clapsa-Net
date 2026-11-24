@@ -159,7 +159,7 @@ export function UsuariosVista({ usuarios, ahora, matriz, actividad = {} }: { usu
   );
 
   const columnas = useMemo<Columna<UsuarioFila>[]>(() => [
-    { id: "nombre", encabezado: "Nombre", celda: (u) => <span className="font-semibold">{u.nombre}{u.id === yo ? <span className="ml-2 text-xs font-normal text-slate-500">(tú)</span> : null}</span>, orden: (u) => u.nombre, csv: (u) => u.nombre },
+    { id: "nombre", encabezado: "Nombre", celda: (u) => <span className="font-semibold">{u.nombre}{u.id === yo ? <span className="ml-2 text-xs font-normal text-texto-tenue">(tú)</span> : null}</span>, orden: (u) => u.nombre, csv: (u) => u.nombre },
     { id: "rol", encabezado: "Rol", celda: (u) => <PillRol u={u} />, orden: (u) => u.tipoUsuario, csv: (u) => ROLES[u.tipoUsuario].nombre },
     { id: "estado", encabezado: "Estado", celda: (u) => <PillEstado u={u} />, orden: (u) => u.estado, csv: (u) => (activo(u) ? "Activo" : "Inactivo") },
     { id: "acceso", encabezado: "Último acceso", celda: (u) => <span className="tabular-nums">{formatoAcceso(u.ultimoAcceso, ahora)}</span>, orden: (u) => u.ultimoAcceso ?? "", csv: (u) => formatoAcceso(u.ultimoAcceso, ahora), alinear: "der" },
