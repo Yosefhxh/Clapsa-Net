@@ -54,7 +54,7 @@ export function TabCuentaGastos({ op }: { op: OperacionDetalle }) {
       <section className="clp-card overflow-hidden">
         <div className="clp-dt-toolbar">
           <div>
-            <div className="clp-dt-titulo">Cuenta de gastos</div>
+            <div className="clp-dt-titulo">Cuenta de Gastos</div>
             <div className="text-xs text-slate-500">Para: {op.cliente?.razonSocial ?? "Sin cliente asignado"} · {op.folio}</div>
           </div>
           <span className="flex-1" />
@@ -63,13 +63,13 @@ export function TabCuentaGastos({ op }: { op: OperacionDetalle }) {
         <table className="clp-dt-tabla">
           <thead><tr><th>Concepto</th><th>Proveedor / origen</th><th className="text-right">Importe</th><th /></tr></thead>
           <tbody>
-            <Seccion titulo="Pagos hechos por cuenta del cliente" />
+            <Seccion titulo="Pagos Hechos por Cuenta del Cliente" />
             {cuenta.servicios.length ? cuenta.servicios.map((s) => <Fila key={s.concepto} concepto={s.concepto} origen={s.origen} monto={s.monto} />) : (
               <tr><td colSpan={4} className="text-sm text-slate-500">Aún no hay proveedores con costo. Se agregan solos al asignarlos en Seguimiento y Etapas.</td></tr>
             )}
             {cuenta.contribuciones.map((c) => <Fila key={c.id} concepto={c.concepto} origen={op.numeroPedimento ? `Pedimento ${op.numeroPedimento}` : "Contribución"} monto={c.monto} quitar={editable ? () => ejecutar(() => eliminarCargoAction(op.id, c.id)) : undefined} />)}
             {cuenta.otros.map((c) => <Fila key={c.id} concepto={c.concepto} origen="Otro cargo" monto={c.monto} quitar={editable ? () => ejecutar(() => eliminarCargoAction(op.id, c.id)) : undefined} />)}
-            <Seccion titulo="Servicios de la agencia" />
+            <Seccion titulo="Servicios de la Agencia" />
             {cuenta.honorarios.map((c) => <Fila key={c.id} concepto={c.concepto} origen="Honorarios" monto={c.monto} quitar={editable ? () => ejecutar(() => eliminarCargoAction(op.id, c.id)) : undefined} />)}
             {cuenta.honorarios.length === 0 ? <tr><td colSpan={4} className="text-sm text-slate-500">Sin honorarios capturados.</td></tr> : null}
             <Fila concepto={`IVA ${Math.round(op.agencia.ivaHonorarios * 100)}% de honorarios`} origen="—" monto={cuenta.iva} />
@@ -81,7 +81,7 @@ export function TabCuentaGastos({ op }: { op: OperacionDetalle }) {
 
       {editable ? (
         <aside className="clp-card p-5">
-          <h3 className="clp-section-title mb-3">Agregar cargo</h3>
+          <h3 className="clp-section-title mb-3">Agregar Cargo</h3>
           {sinHonorarios ? (
             <button type="button" className="clp-btn clp-btn-secondary mb-4 w-full" disabled={pendiente}
               onClick={() => ejecutar(() => agregarCargoAction(op.id, { tipo: "HONORARIO", concepto: "Honorarios del agente aduanal", monto: op.agencia.honorariosBase, moneda: "MXN" }))}>
@@ -109,7 +109,7 @@ export function TabCuentaGastos({ op }: { op: OperacionDetalle }) {
               <input id="cargo-monto" className="clp-input tabular-nums" inputMode="decimal" value={form.monto} onChange={(e) => setForm({ ...form, monto: e.target.value })} />
             </div>
             <button type="submit" className="clp-btn clp-btn-primary w-full" disabled={pendiente || form.concepto.trim().length < 3 || !Number(form.monto)}>
-              {pendiente ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Agregar a la cuenta
+              {pendiente ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Agregar a la Cuenta
             </button>
           </form>
         </aside>

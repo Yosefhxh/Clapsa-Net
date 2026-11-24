@@ -154,7 +154,7 @@ export function RegistroProveedor({ editando, pasos, aduanas, onVolver }: Props)
       <RegistroDividido
         avatar={form.razonSocial.trim() ? <Avatar key={form.razonSocial.trim().slice(0, 12)} texto={form.razonSocial} className="clp-rcf-entra" /> : <span className="clp-av clp-rcf-vacio"><Truck aria-hidden /></span>}
         datos={[
-          { etiqueta: "Razón social", valor: form.razonSocial.trim(), vacio: "Por capturar", ancho: true },
+          { etiqueta: "Razón Social", valor: form.razonSocial.trim(), vacio: "Por capturar", ancho: true },
           { etiqueta: "RFC", valor: form.rfc.trim().toUpperCase(), mono: true },
           { etiqueta: "Tipo", valor: ETIQUETA_TIPO_PROVEEDOR[form.tipoProveedor] },
           { etiqueta: "Servicios", valor: servicios.size ? `${servicios.size} marcado${servicios.size === 1 ? "" : "s"}` : "", vacio: "Ninguno" },
@@ -184,7 +184,7 @@ export function RegistroProveedor({ editando, pasos, aduanas, onVolver }: Props)
           <div className="clp-rc-card-h"><h3>Datos del proveedor</h3></div>
           <div className="clp-rc-grid">
             <div className="clp-rf ancho" data-campo>
-              <label htmlFor="rc-razon">Razón social <em>*</em></label>
+              <label htmlFor="rc-razon">Razón Social <em>*</em></label>
               <div className={campo("razonSocial")}><input id="rc-razon" className="clp-rc-input" maxLength={200} placeholder="Nombre legal" value={form.razonSocial} onChange={(e) => set("razonSocial", e.target.value)} /></div>
             </div>
             <div className="clp-rf" data-campo>
@@ -194,7 +194,7 @@ export function RegistroProveedor({ editando, pasos, aduanas, onVolver }: Props)
             </div>
             <div className="clp-rf">
               <label>Tipo <em>*</em></label>
-              <div className="clp-rc-seg" role="group" aria-label="Tipo de proveedor">
+              <div className="clp-rc-seg" role="group" aria-label="Tipo de Proveedor">
                 {TIPOS.map((t) => <button key={t} type="button" aria-pressed={form.tipoProveedor === t} onClick={() => set("tipoProveedor", t)}>{ETIQUETA_TIPO_PROVEEDOR[t]}</button>)}
               </div>
             </div>
@@ -220,7 +220,7 @@ export function RegistroProveedor({ editando, pasos, aduanas, onVolver }: Props)
               Servicios que presta {form.tipoProveedor !== "GENERALES" ? <em>*</em> : null}
               {marcados.length ? <span className="clp-rf-opc">Tarifa base en MXN, editable en cada operación</span> : null}
             </span>
-            <div className="clp-pv-chips" role="group" aria-label="Servicios que presta">
+            <div className="clp-pv-chips" role="group" aria-label="Servicios que Presta">
               {pasos.map((p) => (
                 <button key={p.id} type="button" className={`clp-pv-chip ${sugeridos.includes(p.clave) ? "sug" : ""}`} aria-pressed={servicios.has(p.id)} onClick={() => { alternarServicio(p.id); setError(""); }}>
                   {servicios.has(p.id) ? "✓ " : ""}{p.nombre}
@@ -240,7 +240,7 @@ export function RegistroProveedor({ editando, pasos, aduanas, onVolver }: Props)
           ) : null}
           <div className="clp-pv-bloque clp-pv-aduanas">
             <span className="clp-pv-l">Aduanas donde da servicio <span className="clp-rf-opc">Si no marcas ninguna, son todas</span></span>
-            <div className="clp-pv-chips" role="group" aria-label="Aduanas donde da servicio">
+            <div className="clp-pv-chips" role="group" aria-label="Aduanas Donde Da Servicio">
               {aduanas.map((a) => <button key={a} type="button" className="clp-pv-chip" aria-pressed={aduanasSel.has(a)} onClick={() => alternarAduana(a)}>{aduanasSel.has(a) ? "✓ " : ""}{a}</button>)}
             </div>
           </div>
@@ -269,7 +269,7 @@ export function RegistroProveedor({ editando, pasos, aduanas, onVolver }: Props)
             icono: <span className="clp-av clp-mm-doc-ico"><FileText aria-hidden /></span>,
             eyebrow: `Constancia de situación fiscal · ${constancia.info.peso}`,
             titulo: constancia.info.nombre,
-            pills: <span className="clp-pill clp-pill-ok">Datos tomados</span>,
+            pills: <span className="clp-pill clp-pill-ok">Datos Tomados</span>,
             cuerpo: <div className="clp-mm-doc">{constancia.info.miniatura ? <img src={constancia.info.miniatura} alt="Constancia de situación fiscal" /> : <p className="p-6 text-sm text-slate-500">Sin vista previa.</p>}</div>,
             acciones: (cerrar) => <button type="button" className="clp-btn clp-btn-secondary" onClick={() => cerrar()}>Cerrar</button>,
           }}

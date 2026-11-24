@@ -28,13 +28,13 @@ export interface DatosConfiguracion {
 
 type Seccion = "agencia" | "proceso" | "documentos" | "catalogos" | "alertas" | "cuenta" | "roles";
 const SECCIONES: { id: Seccion; titulo: string; detalle: string }[] = [
-  { id: "agencia", titulo: "Agencia aduanal", detalle: "Patente, agente y aduanas" },
-  { id: "proceso", titulo: "Proceso y etapas", detalle: "Fases, pasos y SLA" },
+  { id: "agencia", titulo: "Agencia Aduanal", detalle: "Patente, agente y aduanas" },
+  { id: "proceso", titulo: "Proceso y Etapas", detalle: "Fases, pasos y SLA" },
   { id: "documentos", titulo: "Documentos", detalle: "Expediente por operación" },
-  { id: "catalogos", titulo: "Catálogos aduaneros", detalle: "Claves y medios de transporte" },
-  { id: "alertas", titulo: "Alertas y avisos", detalle: "Qué se avisa en el Home" },
-  { id: "cuenta", titulo: "Cuenta de gastos", detalle: "Honorarios e IVA" },
-  { id: "roles", titulo: "Roles y permisos", detalle: "Quién puede hacer qué" },
+  { id: "catalogos", titulo: "Catálogos Aduaneros", detalle: "Claves y medios de transporte" },
+  { id: "alertas", titulo: "Alertas y Avisos", detalle: "Qué se avisa en el Home" },
+  { id: "cuenta", titulo: "Cuenta de Gastos", detalle: "Honorarios e IVA" },
+  { id: "roles", titulo: "Roles y Permisos", detalle: "Quién puede hacer qué" },
 ];
 
 const REQUISITO: Record<RequisitoDocumento, string> = { OBLIGATORIO: "Obligatorio", SI_APLICA: "Si aplica", NO_APLICA: "No se pide" };
@@ -80,7 +80,7 @@ function Agencia({ datos, prefijoFolio, editable }: { datos: DatosConfiguracion[
   );
   return (
     <Tarjeta
-      titulo="Datos de la agencia"
+      titulo="Datos de la Agencia"
       texto="Aparecen en la operación, el pedimento y la cuenta de gastos."
       accion={editable && !editando ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => { setForm(inicial); setEditando(true); }}><Pencil className="h-4 w-4" />Editar</button> : null}
     >
@@ -101,11 +101,11 @@ function Agencia({ datos, prefijoFolio, editable }: { datos: DatosConfiguracion[
         </>
       ) : (
         <div className="clp-cfg-campos">
-          <Campo etiqueta="Razón social">{datos.razonSocial}</Campo>
+          <Campo etiqueta="Razón Social">{datos.razonSocial}</Campo>
           <Campo etiqueta="RFC de la agencia" mono={!!datos.rfc}>{porCapturar(datos.rfc)}</Campo>
-          <Campo etiqueta="Agente aduanal">{porCapturar(datos.agenteAduanal)}</Campo>
+          <Campo etiqueta="Agente Aduanal">{porCapturar(datos.agenteAduanal)}</Campo>
           <Campo etiqueta="Patente" mono={!!datos.patente}>{porCapturar(datos.patente)}</Campo>
-          <Campo etiqueta="Formato de folios" mono>{prefijoFolio}</Campo>
+          <Campo etiqueta="Formato de Folios" mono>{prefijoFolio}</Campo>
         </div>
       )}
     </Tarjeta>
@@ -118,9 +118,9 @@ function Aduanas({ aduanas, editable }: { aduanas: DatosConfiguracion["aduanas"]
   const [nueva, setNueva] = useState({ clave: "", nombre: "" });
   return (
     <Tarjeta
-      titulo="Aduanas donde opera"
+      titulo="Aduanas Donde Opera"
       texto="Solo las activas aparecen al crear una operación y al registrar la cobertura de un proveedor."
-      accion={editable && !agregando ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => setAgregando(true)}><Plus className="h-4 w-4" />Agregar aduana</button> : null}
+      accion={editable && !agregando ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => setAgregando(true)}><Plus className="h-4 w-4" />Agregar Aduana</button> : null}
     >
       {agregando ? (
         <form className="clp-cfg-alta" onSubmit={(e) => { e.preventDefault(); ejecutar(() => agregarAduanaAction(nueva), (ok) => { if (ok) { setNueva({ clave: "", nombre: "" }); setAgregando(false); } }); }}>
@@ -174,10 +174,10 @@ function Proceso({ pasos, editable }: { pasos: DatosConfiguracion["pasos"]; edit
   const lista = pasos.filter((p) => fase(p) > 0).sort((a, b) => fase(a) - fase(b));
   return (
     <Tarjeta
-      titulo="Proceso por tipo de operación"
+      titulo="Proceso por Tipo de Operación"
       texto="Cada operación nueva copia este proceso. El orden de las fases y los candados son reglas del despacho; aquí se ajustan nombres, tiempos (SLA) y qué pasos se usan."
       accion={
-        <span className="clp-rc-seg clp-cfg-seg" role="group" aria-label="Tipo de operación">
+        <span className="clp-rc-seg clp-cfg-seg" role="group" aria-label="Tipo de Operación">
           <button type="button" aria-pressed={tipo === "IMPO"} onClick={() => setTipo("IMPO")}>Importación</button>
           <button type="button" aria-pressed={tipo === "EXPO"} onClick={() => setTipo("EXPO")}>Exportación</button>
         </span>
@@ -222,9 +222,9 @@ function Claves({ claves, editable }: { claves: DatosConfiguracion["claves"]; ed
   const [nueva, setNueva] = useState(vacia);
   return (
     <Tarjeta
-      titulo="Claves de pedimento"
+      titulo="Claves de Pedimento"
       texto="La operación solo deja elegir las claves activas que aplican a su tipo."
-      accion={editable && !agregando ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => setAgregando(true)}><Plus className="h-4 w-4" />Agregar clave</button> : null}
+      accion={editable && !agregando ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => setAgregando(true)}><Plus className="h-4 w-4" />Agregar Clave</button> : null}
     >
       {agregando ? (
         <form className="clp-cfg-alta" onSubmit={(e) => { e.preventDefault(); ejecutar(() => agregarClaveAction(nueva), (ok) => { if (ok) { setNueva(vacia); setAgregando(false); } }); }}>
@@ -306,7 +306,7 @@ export function ConfiguracionVista({ datos }: { datos: DatosConfiguracion }) {
         {editable ? null : <p className="clp-page-sub mt-0.5 text-sm">Solo un administrador puede cambiar la configuración.</p>}
       </div>
       <div className="clp-cfg">
-        <nav className="clp-card clp-cfg-nav" aria-label="Secciones de configuración">
+        <nav className="clp-card clp-cfg-nav" aria-label="Secciones de Configuración">
           {SECCIONES.map((s) => (
             <button key={s.id} type="button" aria-current={seccion === s.id} onClick={() => setSeccion(s.id)}>
               {s.titulo}<small>{s.detalle}</small>
@@ -318,7 +318,7 @@ export function ConfiguracionVista({ datos }: { datos: DatosConfiguracion }) {
           {seccion === "agencia" ? <><Agencia datos={datos.agencia} prefijoFolio={datos.prefijoFolio} editable={editable} /><Aduanas aduanas={datos.aduanas} editable={editable} /></> : null}
           {seccion === "proceso" ? <Proceso pasos={datos.pasos} editable={editable} /> : null}
           {seccion === "documentos" ? (
-            <Tarjeta titulo="Documentos del expediente" texto="Qué se pide en cada operación y si es obligatorio. Los obligatorios deben estar aprobados para hacer el pedimento. Aquí se pone el nombre completo de cada sigla.">
+            <Tarjeta titulo="Documentos del Expediente" texto="Qué se pide en cada operación y si es obligatorio. Los obligatorios deben estar aprobados para hacer el pedimento. Aquí se pone el nombre completo de cada sigla.">
               <div className="clp-cfg-tabla">
                 <table>
                   <thead><tr><th>Sigla</th><th>Nombre</th><th>IMPO</th><th>EXPO</th><th /></tr></thead>
@@ -330,13 +330,13 @@ export function ConfiguracionVista({ datos }: { datos: DatosConfiguracion }) {
           {seccion === "catalogos" ? (
             <>
               <Claves claves={datos.claves} editable={editable} />
-              <Tarjeta titulo="Otros catálogos" texto="Listas que alimentan los campos de la operación.">
-                <div className="clp-cfg-campos"><Campo etiqueta="Medios de transporte">{Object.values(ETIQUETA_MEDIO).join(" · ")}</Campo></div>
+              <Tarjeta titulo="Otros Catálogos" texto="Listas que alimentan los campos de la operación.">
+                <div className="clp-cfg-campos"><Campo etiqueta="Medios de Transporte">{Object.values(ETIQUETA_MEDIO).join(" · ")}</Campo></div>
               </Tarjeta>
             </>
           ) : null}
           {seccion === "alertas" ? (
-            <Tarjeta titulo="Alertas automáticas" texto="Las alertas activas aparecen en “Pendientes de hoy” del Home.">
+            <Tarjeta titulo="Alertas Automáticas" texto="Las alertas activas aparecen en “Pendientes de hoy” del Home.">
               <div className="clp-cfg-tabla">
                 <table>
                   <thead><tr><th>Alerta</th><th>Cuándo</th><th className="der">En Home</th></tr></thead>

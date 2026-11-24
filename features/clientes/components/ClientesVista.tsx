@@ -123,7 +123,7 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
   const botonesDetalle = (c: ClienteVista, antes?: () => void) => (
     <>
       {puedeEditar ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => { antes?.(); abrirRegistro(c); }}><Pencil className="h-4 w-4" />Editar</button> : null}
-      {puedeOperar && activo(c) ? <button type="button" className="clp-btn clp-btn-primary clp-btn-sm" onClick={() => { antes?.(); nuevaOperacion(c); }}><Plus className="h-4 w-4" />Nueva operación</button> : null}
+      {puedeOperar && activo(c) ? <button type="button" className="clp-btn clp-btn-primary clp-btn-sm" onClick={() => { antes?.(); nuevaOperacion(c); }}><Plus className="h-4 w-4" />Nueva Operación</button> : null}
     </>
   );
 
@@ -136,7 +136,7 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
       <>
         <div className="clp-mm-col">
           <section>
-            <div className="clp-mm-t">Datos fiscales</div>
+            <div className="clp-mm-t">Datos Fiscales</div>
             <div className="clp-mm-grid">
               <div className="clp-campo"><small>RFC</small><span className="clp-mono">{c.rfc}</span></div>
               <div className="clp-campo"><small>Persona</small>{persona(c.rfc)}</div>
@@ -161,7 +161,7 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
             <div><b>{c.ultimaOperacion ? formatoFecha(c.ultimaOperacion) : "—"}</b><small>Última operación</small></div>
           </div>
           <section>
-            <div className="clp-mm-t">Operaciones recientes</div>
+            <div className="clp-mm-t">Operaciones Recientes</div>
             {c.recientes.length ? (
               <ul className="clp-mm-ops">
                 {c.recientes.map((o) => <li key={o.id}><Link href={`/operaciones/${o.id}`} className="clp-mono">{o.folio}</Link><PillSituacion situacion={o.situacion} /></li>)}
@@ -234,14 +234,14 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
 
   const expandir = (c: ClienteVista) => (
     <>
-      <Bloque titulo="Datos fiscales">
+      <Bloque titulo="Datos Fiscales">
         <Dato etiqueta="RFC" mono>{c.rfc} · {persona(c.rfc)}</Dato>
-        <Dato etiqueta="Domicilio fiscal">{c.domicilio}</Dato>
+        <Dato etiqueta="Domicilio Fiscal">{c.domicilio}</Dato>
       </Bloque>
       {directo ? (
         <Bloque titulo="Cumplimiento">
-          <Dato etiqueta="Padrón de importadores"><PillPadron v={c.padronImportadores} /></Dato>
-          <Dato etiqueta="Encargo conferido">{textoEncargo(c, hoyMs)}</Dato>
+          <Dato etiqueta="Padrón de Importadores"><PillPadron v={c.padronImportadores} /></Dato>
+          <Dato etiqueta="Encargo Conferido">{textoEncargo(c, hoyMs)}</Dato>
           {c.clientePadreNombre ? <Dato etiqueta="Forwarder">{c.clientePadreNombre}</Dato> : null}
         </Bloque>
       ) : (
@@ -252,7 +252,7 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
       )}
       <Bloque titulo="Actividad">
         <Dato etiqueta="Operaciones">{c.operaciones}</Dato>
-        <Dato etiqueta="Última operación">{c.ultimaOperacion ? formatoFecha(c.ultimaOperacion) : "—"}</Dato>
+        <Dato etiqueta="Última Operación">{c.ultimaOperacion ? formatoFecha(c.ultimaOperacion) : "—"}</Dato>
         <div className="clp-dt-acc">{botonesDetalle(c)}</div>
       </Bloque>
     </>
@@ -297,7 +297,7 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
           </button>
           {puedeEditar ? (
             <button type="button" className="clp-btn clp-btn-primary" onClick={() => abrirRegistro(null)}>
-              <Plus className="h-4 w-4" /> Registrar cliente
+              <Plus className="h-4 w-4" /> Registrar Cliente
             </button>
           ) : null}
         </div>
@@ -315,7 +315,7 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
         filtros={filtros}
         ordenInicial={{ columna: "folio", dir: "asc" }}
         seleccionable={puedeBaja}
-        accionesLote={puedeBaja ? (sel, limpiar) => sel.some(activo) ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => marcarInactivos(sel, limpiar)}>Marcar inactivos</button> : null : undefined}
+        accionesLote={puedeBaja ? (sel, limpiar) => sel.some(activo) ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => marcarInactivos(sel, limpiar)}>Marcar Inactivos</button> : null : undefined}
         vistaAlterna={{ etiqueta: "Tarjetas", icono: <LayoutGrid aria-hidden />, porPagina: 8, render: tarjetas }}
         flotante
         expandir={expandir}

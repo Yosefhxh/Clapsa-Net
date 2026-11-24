@@ -3,7 +3,7 @@ import { COLUMNAS_TABLERO } from "../domain/proceso";
 /** Esqueleto de Operaciones mientras llegan los datos: barra y tablero de 6 columnas. */
 export function OperacionesEsqueleto() {
   return (
-    <div className="clp-cli clp-ops" aria-busy="true" aria-label="Cargando operaciones">
+    <div className="clp-cli clp-ops" aria-busy="true" aria-label="Cargando Operaciones">
       <div className="clp-page-head flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <h1 className="clp-page-title">Operaciones</h1>
       </div>

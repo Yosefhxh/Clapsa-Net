@@ -13,7 +13,7 @@ const ETIQUETA_REQUISITO: Record<string, string> = { CLIENTE: "Cliente", DOCUMEN
 /** Esqueleto de Configuración mientras llegan los datos. */
 function ConfiguracionEsqueleto() {
   return (
-    <div className="clp-cfg-pagina" aria-busy="true" aria-label="Cargando configuración">
+    <div className="clp-cfg-pagina" aria-busy="true" aria-label="Cargando Configuración">
       <div className="clp-page-head"><h1 className="clp-page-title">Configuración</h1></div>
       <div className="clp-cfg clp-esq">
         <div className="clp-card clp-cfg-nav">{Array.from({ length: 7 }, (_, i) => <i key={i} style={{ height: 34, margin: "4px 6px" }} />)}</div>

@@ -3,7 +3,7 @@ import { SectionTabs, CLIENTES_TABS } from "@/shared/components/layout/SectionTa
 /** Esqueleto de Clientes mientras llegan los datos: barra y 8 tarjetas. */
 export function ClientesEsqueleto({ titulo }: { titulo: string }) {
   return (
-    <div className="clp-cli" aria-busy="true" aria-label="Cargando clientes">
+    <div className="clp-cli" aria-busy="true" aria-label="Cargando Clientes">
       <div className="clp-page-head flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <h1 className="clp-page-title">{titulo}</h1>
       </div>

@@ -17,6 +17,30 @@
   --color-texto-suave: #475569;
   --color-texto-tenue: #64748B;
   --color-bruma: #95B5B8;
+  /* Rediseño general: botones, etapas, urgencia y avisos */
+  --color-boton-borde: #C5CFE2;
+  --color-boton-borde-hover: #A9B6D3;
+  --color-boton-fondo-hover: #F6F8FC;
+  --color-primario-claro: #EAF0FC;
+  --color-primario-claro-borde: #BFCCEB;
+  --color-primario-claro-hover: #DCE6FA;
+  --color-primario-claro-borde-hover: #9FB3E3;
+  --color-primario-hover: #233D8F;
+  --color-aviso-texto: #92400E;
+  --color-ok-texto: #1B7559;
+  --color-ok: #2E9E7A;
+  --color-lista-hover: #F7F9FD;
+  --color-etapa-espera: #3157C2;
+  --color-etapa-previo: #5B86E5;
+  --color-etapa-transito: #17677D;
+  --color-etapa-pagar: #E3A23B;
+  --color-etapa-reconocimiento: #E0614F;
+  --color-etapa-desaduanado: #2E9E7A;
+  --ease-clp: cubic-bezier(.22, 1, .36, 1);
+  --ease-clp-rebote: cubic-bezier(.34, 1.56, .64, 1);
+  --ease-clp-barra: cubic-bezier(.45, 0, .55, 1);
+  --ease-clp-logo: cubic-bezier(.65, 0, .25, 1);
+  --ease-clp-relleno: cubic-bezier(.45, 0, .25, 1);
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
@@ -1464,7 +1488,6 @@
   .clp-pv-t-in input:focus { outline: none; border-color: var(--color-aduanaBlue); box-shadow: 0 0 0 3px rgb(42 72 166 / 0.14); }
 
   /* ===== Maqueta aprobada · Usuarios ===== */
-  .clp-av.clp-av-redondo { border-radius: 50%; }
   .clp-mu-card { align-items: center; text-align: center; }
   .clp-mu-top { display: flex; width: 100%; justify-content: flex-end; margin: -8px -8px 0 0; min-height: 30px; }
   .clp-mu-av { position: relative; margin-top: -6px; }
@@ -1871,11 +1894,6 @@
   .clp-dc-arch svg:first-child { color: #E0614F; }
   .clp-dc-sin { font-size: 13px; color: var(--color-texto-tenue); }
 
-  /* Puntos de aviso del menú lateral */
-  .clp-punto-aviso { position: absolute; top: -3px; right: -4px; width: 9px; height: 9px; border: 2px solid #fff; border-radius: 50%; }
-  .clp-punto-aviso.ambar { background: #E3A23B; }
-  .clp-punto-aviso.coral { background: #E0614F; }
-  .clp-nav-item-activa .clp-punto-aviso { border-color: var(--color-aduanaBlue); }
 
   /* Clientes y registro a todo el alto del marco en escritorio */
   @media (min-width: 64rem) {
@@ -1900,3 +1918,24 @@
   .clp-morph, .clp-morph *, .clp-mcard, .clp-rc, .clp-det-env, .clp-det-in { transition: none !important; }
   .clp-rd-scan, .clp-rd-spin, .clp-mcard.nueva, .clp-kb-card.nueva, .clp-kb-env, .clp-kb-det, .clp-rc-volviendo *, .clp-rcf-entra { animation: none !important; }
 }
+
+/* =====================================================================
+   Rediseño general · Fase 1: un solo estilo de botones
+   - Secundario: blanco con borde gris.
+   - Principal en fichas y formularios: azul claro.
+   - Acción principal de cada pantalla (encabezado): azul de marca sólido.
+   ===================================================================== */
+@layer components {
+  .clp-btn-secondary { border-color: var(--color-boton-borde); background: #fff; color: var(--color-texto-suave); font-weight: 500; box-shadow: none; }
+  .clp-btn-secondary svg { color: currentColor; }
+  .clp-btn-secondary:hover:not(:disabled) { border-color: var(--color-boton-borde-hover); background: var(--color-boton-fondo-hover); color: var(--color-texto); }
+  .clp-btn-primary { border-color: var(--color-primario-claro-borde); background: var(--color-primario-claro); color: var(--color-aduanaBlue); font-weight: 600; }
+  .clp-btn-primary:hover:not(:disabled) { border-color: var(--color-primario-claro-borde-hover); background: var(--color-primario-claro-hover); color: var(--color-aduanaBlue); }
+  .clp-page-head .clp-btn-primary { border-color: var(--color-aduanaBlue); border-radius: 10px; background: var(--color-aduanaBlue); color: #fff; box-shadow: none; }
+  .clp-page-head .clp-btn-primary:hover:not(:disabled) { border-color: var(--color-primario-hover); background: var(--color-primario-hover); color: #fff; }
+  .clp-page-head .clp-btn-primary svg { stroke-width: 1.75; }
+  /* El inicio de sesión conserva su botón sólido. */
+  .clp-login .clp-btn-primary { border-color: var(--color-aduanaBlue); background: var(--color-aduanaBlue); color: #fff; }
+  .clp-login .clp-btn-primary:hover:not(:disabled) { border-color: var(--color-aduanaBlue-oscuro); background: var(--color-aduanaBlue-oscuro); color: #fff; }
+}
+

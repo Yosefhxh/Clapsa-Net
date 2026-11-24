@@ -211,7 +211,7 @@ export function DataTable<T>({
           </button>
         ) : null}
         {vistaAlterna ? (
-          <div className="clp-vista-sw" role="group" aria-label="Tipo de vista">
+          <div className="clp-vista-sw" role="group" aria-label="Tipo de Vista">
             <button type="button" title={vistaAlterna.etiqueta} aria-label={vistaAlterna.etiqueta} aria-pressed={modo === "alt"} onClick={() => { setModo("alt"); cerrarDetalle(); }}>{vistaAlterna.icono}</button>
             <button type="button" title="Tabla" aria-label="Tabla" aria-pressed={modo === "tabla"} onClick={() => { setModo("tabla"); cerrarDetalle(); }}><List aria-hidden /></button>
           </div>
@@ -224,7 +224,7 @@ export function DataTable<T>({
           <span className="flex-1" />
           {exportarComo ? (
             <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => descargarCsv(`${exportarComo}-seleccion`, columnas, seleccionadas)}>
-              <Download className="h-4 w-4" /> Exportar selección
+              <Download className="h-4 w-4" /> Exportar Selección
             </button>
           ) : null}
           {accionesLote?.(seleccionadas, () => setSeleccion(new Set()))}
@@ -236,9 +236,9 @@ export function DataTable<T>({
           {vistaAlterna!.paginar === false ? vistaAlterna!.render(visibles) : visibles.length ? vistaAlterna!.render(enPaginaAlt) : <div className="clp-dt-alt-vacia">{vacio ?? "No hay resultados con esos filtros."}</div>}
           {vistaAlterna!.paginar !== false && visibles.length && (flotante || totalAlt > 1) ? (
             <nav className="clp-alt-pag" aria-label="Paginación">
-              <button type="button" className="clp-ap-btn" disabled={paginaAltActual === 0} onClick={() => setPaginaAlt(paginaAltActual - 1)} aria-label="Página anterior"><ChevronLeft aria-hidden /></button>
+              <button type="button" className="clp-ap-btn" disabled={paginaAltActual === 0} onClick={() => setPaginaAlt(paginaAltActual - 1)} aria-label="Página Anterior"><ChevronLeft aria-hidden /></button>
               <span>Página <b>{paginaAltActual + 1}</b> de <b>{totalAlt}</b></span>
-              <button type="button" className="clp-ap-btn" disabled={paginaAltActual >= totalAlt - 1} onClick={() => setPaginaAlt(paginaAltActual + 1)} aria-label="Página siguiente"><ChevronRight aria-hidden /></button>
+              <button type="button" className="clp-ap-btn" disabled={paginaAltActual >= totalAlt - 1} onClick={() => setPaginaAlt(paginaAltActual + 1)} aria-label="Página Siguiente"><ChevronRight aria-hidden /></button>
             </nav>
           ) : null}
         </div>
@@ -249,7 +249,7 @@ export function DataTable<T>({
               <tr>
                 {expandir ? <th className="clp-dt-exp" aria-label="Desplegar" /> : null}
                 {seleccionable ? (
-                  <th className="clp-dt-cb"><input type="checkbox" checked={todasMarcadas} onChange={alternarPagina} aria-label="Seleccionar página" /></th>
+                  <th className="clp-dt-cb"><input type="checkbox" checked={todasMarcadas} onChange={alternarPagina} aria-label="Seleccionar Página" /></th>
                 ) : null}
                 {columnas.map((c) => (
                   <th key={c.id} className={c.alinear === "der" ? "text-right" : ""} aria-sort={orden?.columna === c.id ? (orden.dir === "asc" ? "ascending" : "descending") : undefined}>
@@ -287,7 +287,7 @@ export function DataTable<T>({
                       >
                         {expandir ? <td className="clp-dt-exp"><span className="clp-exp-ico"><ChevronRight aria-hidden /></span></td> : null}
                         {seleccionable ? (
-                          <td className="clp-dt-cb"><input type="checkbox" checked={seleccion.has(id)} onChange={() => alternarFila(id)} aria-label="Seleccionar fila" /></td>
+                          <td className="clp-dt-cb"><input type="checkbox" checked={seleccion.has(id)} onChange={() => alternarFila(id)} aria-label="Seleccionar Fila" /></td>
                         ) : null}
                         {columnas.map((c) => (
                           <td key={c.id} className={`${c.alinear === "der" ? "text-right tabular-nums" : ""} ${c.className ?? ""}`}>{c.celda(fila)}</td>
@@ -314,11 +314,11 @@ export function DataTable<T>({
           <span>{visibles.length ? `Mostrando ${paginaActual * porPagina + 1}–${paginaActual * porPagina + enPagina.length} de ${visibles.length} ${nombreRegistros}` : `0 ${nombreRegistros}`}</span>
           {totalPaginas > 1 ? (
             <nav className="clp-dt-pag" aria-label="Paginación">
-              <button type="button" className="clp-dt-pag-ib" disabled={paginaActual === 0} onClick={() => { setPagina(paginaActual - 1); cerrarDetalle(); }} aria-label="Página anterior"><ChevronLeft /></button>
+              <button type="button" className="clp-dt-pag-ib" disabled={paginaActual === 0} onClick={() => { setPagina(paginaActual - 1); cerrarDetalle(); }} aria-label="Página Anterior"><ChevronLeft /></button>
               {Array.from({ length: totalPaginas }, (_, i) => (
                 <button key={i} type="button" className="clp-dt-pag-n" aria-current={i === paginaActual ? "page" : undefined} onClick={() => { setPagina(i); cerrarDetalle(); }}>{i + 1}</button>
               ))}
-              <button type="button" className="clp-dt-pag-ib" disabled={paginaActual >= totalPaginas - 1} onClick={() => { setPagina(paginaActual + 1); cerrarDetalle(); }} aria-label="Página siguiente"><ChevronRight /></button>
+              <button type="button" className="clp-dt-pag-ib" disabled={paginaActual >= totalPaginas - 1} onClick={() => { setPagina(paginaActual + 1); cerrarDetalle(); }} aria-label="Página Siguiente"><ChevronRight /></button>
             </nav>
           ) : null}
         </div>

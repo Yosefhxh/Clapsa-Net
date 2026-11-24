@@ -1,7 +1,7 @@
 /** Esqueleto de Usuarios mientras llegan los datos: barra y tarjetas. */
 export function UsuariosEsqueleto() {
   return (
-    <div className="clp-cli" aria-busy="true" aria-label="Cargando usuarios">
+    <div className="clp-cli" aria-busy="true" aria-label="Cargando Usuarios">
       <div className="clp-page-head flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <h1 className="clp-page-title">Gestión de Usuarios</h1>
       </div>

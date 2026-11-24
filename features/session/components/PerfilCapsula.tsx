@@ -65,7 +65,7 @@ export function PerfilCapsula() {
         <div ref={salir}>
           <form action={cerrarSesionAction}><BotonSalir /></form>
         </div>
-        <button type="button" className="clp-perfil-x" aria-label="Cerrar información de la cuenta" onClick={() => { setAbierta(false); boton.current?.focus(); }}>
+        <button type="button" className="clp-perfil-x" aria-label="Cerrar Información de la Cuenta" onClick={() => { setAbierta(false); boton.current?.focus(); }}>
           <X aria-hidden="true" />
         </button>
       </div>

@@ -88,7 +88,7 @@ export function UsuariosVista({ usuarios, ahora, matriz }: { usuarios: UsuarioFi
 
   const botonesDetalle = (u: UsuarioFila, antes?: () => void, pequenos?: boolean) => (
     <>
-      <button type="button" className={`clp-btn clp-btn-secondary ${pequenos ? "clp-btn-sm" : ""}`} onClick={() => { antes?.(); abrirRegistro(u, true); }}><Lock className="h-4 w-4" />Restablecer contraseña</button>
+      <button type="button" className={`clp-btn clp-btn-secondary ${pequenos ? "clp-btn-sm" : ""}`} onClick={() => { antes?.(); abrirRegistro(u, true); }}><Lock className="h-4 w-4" />Restablecer Contraseña</button>
       <button type="button" className={`clp-btn clp-btn-primary ${pequenos ? "clp-btn-sm" : ""}`} onClick={() => { antes?.(); abrirRegistro(u); }}><Pencil className="h-4 w-4" />Editar</button>
     </>
   );
@@ -113,7 +113,7 @@ export function UsuariosVista({ usuarios, ahora, matriz }: { usuarios: UsuarioFi
         </div>
         <div className="clp-mm-col">
           <section>
-            <div className="clp-mm-t">Qué puede hacer</div>
+            <div className="clp-mm-t">Qué Puede Hacer</div>
             <ul className="clp-mm-ops">
               {permisosDeRol(u.tipoUsuario, matriz).map((t) => <li key={t}><span>{t}</span><Pill tono="ok">Permitido</Pill></li>)}
             </ul>
@@ -143,7 +143,7 @@ export function UsuariosVista({ usuarios, ahora, matriz }: { usuarios: UsuarioFi
           <div className="clp-mu-top"><Kebab acciones={acciones(u)} etiqueta={`Acciones de ${u.nombre}`} /></div>
           <div className="clp-mu-av">
             <Avatar texto={u.nombre} className="clp-av-redondo" />
-            {activo(u) && esHoy(u.ultimoAcceso, ahora) ? <i className="clp-en-linea" title="Activo hoy" /> : null}
+            {activo(u) && esHoy(u.ultimoAcceso, ahora) ? <i className="clp-en-linea" title="Activo Hoy" /> : null}
           </div>
           <h4 className="clp-mc-nom">{u.nombre}{u.id === yo ? <span className="clp-mu-tu">Tú</span> : null}</h4>
           <div className="clp-mu-correo">{u.correo}</div>
@@ -176,10 +176,10 @@ export function UsuariosVista({ usuarios, ahora, matriz }: { usuarios: UsuarioFi
     <>
       <Bloque titulo="Cuenta">
         <Dato etiqueta="Correo">{u.correo}</Dato>
-        <Dato etiqueta="Último acceso">{acceso(u)}</Dato>
+        <Dato etiqueta="Último Acceso">{acceso(u)}</Dato>
         <Dato etiqueta="Alta">{formatoFecha(u.fechaRegistro)}</Dato>
       </Bloque>
-      <Bloque titulo="Rol y permisos">
+      <Bloque titulo="Rol y Permisos">
         <div className="clp-dt-fase"><PillRol u={u} /></div>
         <ul className="clp-dt-lista check">{permisosDeRol(u.tipoUsuario, matriz).map((t) => <li key={t}><Check aria-hidden /><span>{t}</span></li>)}</ul>
       </Bloque>
@@ -203,7 +203,7 @@ export function UsuariosVista({ usuarios, ahora, matriz }: { usuarios: UsuarioFi
             <Download className="h-4 w-4" /> Exportar
           </button>
           <button type="button" className="clp-btn clp-btn-primary" onClick={() => abrirRegistro(null)}>
-            <Plus className="h-4 w-4" /> Nuevo usuario
+            <Plus className="h-4 w-4" /> Nuevo Usuario
           </button>
         </div>
       </div>

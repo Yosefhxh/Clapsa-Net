@@ -98,7 +98,7 @@ export function HomeVista({ operaciones, ordenGuardado, alertasActivas, encargos
     <div key="tabla" className="clp-home-tabla" {...item("grid", "tabla")}>
       <DataTable
         className="h-full"
-        titulo="Requieren atención"
+        titulo="Requieren Atención"
         filas={operaciones}
         filtroExterno={definicionFiltro ? (o) => definicionFiltro.cumple(o, ahora) : (o) => o.estado !== "CERRADA" && !LIBERADA.includes(o.situacion)}
         prioridad={prioridad}
@@ -117,10 +117,10 @@ export function HomeVista({ operaciones, ordenGuardado, alertasActivas, encargos
   const tarjetaArribos = (
     <section key="arribos" className="clp-card clp-lado" {...item("avisos", "arribos")}>
       <div className="clp-card-h">
-        <h3>Próximos arribos</h3>
+        <h3>Próximos Arribos</h3>
         <span className="clp-card-h-tenue">72 h</span>
         <span className="flex-1" />
-        <Link href="/operaciones" className="clp-lnk-ver">Ver todas</Link>
+        <Link href="/operaciones" className="clp-lnk-ver">Ver Todas</Link>
       </div>
       {arribos.length ? (
         <ol className="clp-feed">
@@ -149,7 +149,7 @@ export function HomeVista({ operaciones, ordenGuardado, alertasActivas, encargos
   const tarjetaPendientes = (
     <section key="pendientes" className="clp-card clp-lado" {...item("avisos", "pendientes")}>
       <div className="clp-card-h">
-        <h3>Pendientes de hoy</h3>
+        <h3>Pendientes de Hoy</h3>
         {pendientes.length ? <span className="clp-cnt-pend">{pendientes.length}</span> : null}
       </div>
       {pendientes.length ? (
@@ -182,13 +182,13 @@ export function HomeVista({ operaciones, ordenGuardado, alertasActivas, encargos
           <span className="clp-ord-estado" aria-live="polite">{estado}</span>
           {ordenando ? (
             <>
-              <button type="button" className="clp-ord-btn" onClick={restablecer}>Restablecer orden</button>
+              <button type="button" className="clp-ord-btn" onClick={restablecer}>Restablecer Orden</button>
               <button type="button" className="clp-btn clp-btn-primary" onClick={salir}><GripVertical className="h-4 w-4" /> Listo</button>
             </>
           ) : (
             <>
-              <button type="button" className="clp-ord-btn" onClick={() => { setFiltro(null); entrar(); }}><GripVertical aria-hidden /> Personalizar orden</button>
-              {puede("operaciones.operar") ? <Link href="/operaciones" className="clp-btn clp-btn-primary"><Plus className="h-4 w-4" /> Nueva operación</Link> : null}
+              <button type="button" className="clp-ord-btn" onClick={() => { setFiltro(null); entrar(); }}><GripVertical aria-hidden /> Personalizar Orden</button>
+              {puede("operaciones.operar") ? <Link href="/operaciones" className="clp-btn clp-btn-primary"><Plus className="h-4 w-4" /> Nueva Operación</Link> : null}
             </>
           )}
         </div>

@@ -80,7 +80,7 @@ export function SelectorClienteImportador({ opciones, clienteId, importadorId, o
         <p className="clp-ayuda">Quien contrata y paga el servicio.</p>
       </div>
       <div>
-        <label htmlFor={idImportador} className="clp-label">Importador en el pedimento <span className="text-red-600">*</span></label>
+        <label htmlFor={idImportador} className="clp-label">Importador en el Pedimento <span className="text-red-600">*</span></label>
         {cliente?.tipo === "FORWARDER" ? (
           <select id={idImportador} className="clp-input" value={importadorId ?? ""} onChange={(e) => onChange({ clienteId, importadorId: e.target.value ? Number(e.target.value) : null })} disabled={deshabilitado}>
             <option value="">Elige al importador final</option>
@@ -89,7 +89,7 @@ export function SelectorClienteImportador({ opciones, clienteId, importadorId, o
                 {subclientes.map((c) => <option key={c.id} value={c.id}>{c.folio} - {c.razonSocial}</option>)}
               </optgroup>
             ) : null}
-            <optgroup label="Clientes directos">
+            <optgroup label="Clientes Directos">
               {otrosDirectos.map((c) => <option key={c.id} value={c.id}>{c.folio} - {c.razonSocial}</option>)}
             </optgroup>
           </select>

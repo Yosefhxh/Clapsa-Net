@@ -61,3 +61,29 @@ export function formatoAcceso(fecha: Date | string | null | undefined, ahora: Da
 /** Si la fecha cae hoy (hora de México). */
 export const esHoy = (fecha: Date | string | null | undefined, ahora: Date | string = new Date()) =>
   !!fecha && diaMx(new Date(fecha)) === diaMx(new Date(ahora))
+
+const PALABRAS_CORTAS = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'en', 'y', 'e', 'o', 'u', 'a', 'al', 'por', 'para', 'con', 'sin', 'un', 'una', 'que', 'se', 'su', 'sus', 'lo', 'le', 'mi', 'tu', 'ni', 'vs'])
+
+/**
+ * Etiquetas visibles con mayúscula al inicio de cada palabra: "Por pagar pedimento" → "Por Pagar Pedimento".
+ * Las palabras cortas (de, la, en, y…) van en minúscula salvo al inicio. No toca siglas, números ni correos,
+ * ni frases de más de 7 palabras (no son etiquetas).
+ */
+export function tituloPalabras(texto: string): string {
+  const palabras = texto.split(' ')
+  if (palabras.filter(Boolean).length > 7) return texto
+  let inicio = true
+  return palabras.map((p) => {
+    if (!p) return p
+    const m = /^([^A-Za-zÁÉÍÓÚÑÜáéíóúñü]*)([A-Za-zÁÉÍÓÚÑÜáéíóúñü])(.*)$/.exec(p)
+    const intacta = !m || /[0-9@/_]/.test(p) || /[A-ZÁÉÍÓÚÑ].*[A-ZÁÉÍÓÚÑ]/.test(p)
+    let r = p
+    if (!intacta && m) {
+      const base = (m[2] + m[3]).toLowerCase().replace(/[.,:;?!»…]+$/, '')
+      r = m[1] + (!inicio && PALABRAS_CORTAS.has(base) ? m[2].toLowerCase() : m[2].toUpperCase()) + m[3]
+    }
+    inicio = /[.:·«»—–(]$/.test(p)
+    return r
+  }).join(' ')
+}
+

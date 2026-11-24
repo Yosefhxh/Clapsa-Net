@@ -29,9 +29,9 @@ export function OperacionDetalleVista({ operacion: op, opciones, claves, proveed
 
   const tabs: { id: Tab; etiqueta: string; contador?: string }[] = [
     { id: "proceso", etiqueta: "Proceso", contador: `${op.avance.completados}/${op.avance.total}` },
-    { id: "datos", etiqueta: "Datos del embarque" },
+    { id: "datos", etiqueta: "Datos del Embarque" },
     { id: "documentos", etiqueta: "Documentación", contador: `${docsAprobados}/${op.documentos.length}` },
-    { id: "cuenta", etiqueta: "Cuenta de gastos", contador: formatoMoneda(cuenta.total).replace(/\.00$/, "") },
+    { id: "cuenta", etiqueta: "Cuenta de Gastos", contador: formatoMoneda(cuenta.total).replace(/\.00$/, "") },
     { id: "bitacora", etiqueta: "Bitácora" },
   ];
 
@@ -50,7 +50,7 @@ export function OperacionDetalleVista({ operacion: op, opciones, claves, proveed
       <BarraOperacion op={op} alProximo={irAlProximo} />
 
       <div className="clp-op-tabs">
-        <nav className="clp-tabs2" role="tablist" aria-label="Secciones de la operación">
+        <nav className="clp-tabs2" role="tablist" aria-label="Secciones de la Operación">
           {tabs.map((t) => (
             <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
               {t.etiqueta}

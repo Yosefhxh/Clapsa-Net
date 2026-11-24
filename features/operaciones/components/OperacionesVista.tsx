@@ -7,7 +7,7 @@ import { ChevronDown, Clock, Columns3, Download, Plus, TriangleAlert } from "luc
 import type { ClavePedimento } from "@prisma/client";
 import { useSession } from "@/features/session";
 import { DataTable, descargarCsv, type Columna, type FiltroRapido } from "@/shared/components/ui/DataTable";
-import { formatoFecha } from "@/shared/utils/formato";
+import { formatoFecha, tituloPalabras } from "@/shared/utils/formato";
 import { COLUMNAS_TABLERO, columnaTablero } from "../domain/proceso";
 import { ETIQUETA_MEDIO, type OpcionCliente, type OperacionResumen } from "../types/vistas";
 import { PillSituacion, Semaforo, TipoOperacionTag } from "./etiquetas";
@@ -109,7 +109,7 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
           const cuello = col.id === "reconocimiento" && ops.length >= 2;
           return (
             <section key={col.id} className={`clp-kb-col ${cuello ? "cuello" : ""}`} style={{ "--c": col.color } as React.CSSProperties} aria-label={`${col.nombre}: ${ops.length}`}>
-              <header><i /><b>{col.nombre}</b><span className="clp-kb-n">{ops.length}</span></header>
+              <header><i /><b>{tituloPalabras(col.nombre)}</b><span className="clp-kb-n">{ops.length}</span></header>
               {cuello ? <div className="clp-kb-alerta"><TriangleAlert aria-hidden />Cuello de botella</div> : null}
               <div className="clp-kb-lista">
                 {ops.length ? ops.map((o) => {
@@ -143,7 +143,7 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
                             <div className="clp-kd-l">Fase {o.fase} de 8 · {o.faseNombre}</div><MiniFases o={o} />
                             <div className="clp-kd-l">Próximo paso</div><div className="clp-kd-v">{o.proximoPaso}</div>
                             {alerta ? <div className="clp-dt-alerta"><TriangleAlert aria-hidden />{alerta}</div> : null}
-                            <Link href={`/operaciones/${o.id}`} className="clp-btn clp-btn-primary clp-btn-sm clp-kd-btn">Abrir operación completa</Link>
+                            <Link href={`/operaciones/${o.id}`} className="clp-btn clp-btn-primary clp-btn-sm clp-kd-btn">Abrir Operación Completa</Link>
                           </div>
                         </div>
                       ) : null}
@@ -189,7 +189,7 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
   const filtros = useMemo<FiltroRapido<OperacionResumen>[]>(() => [
     { id: "impo", etiqueta: "Importación", cumple: (o) => o.tipo === "IMPO" },
     { id: "expo", etiqueta: "Exportación", cumple: (o) => o.tipo === "EXPO" },
-    { id: "rojo", etiqueta: "Semáforo rojo", cumple: (o) => o.semaforo === "ROJO" && o.estado !== "CERRADA" },
+    { id: "rojo", etiqueta: "Semáforo Rojo", cumple: (o) => o.semaforo === "ROJO" && o.estado !== "CERRADA" },
     { id: "cerradas", etiqueta: "Cerradas", cumple: (o) => o.estado === "CERRADA" },
   ], []);
 
@@ -208,7 +208,7 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
           <MiniFases o={o} />
           {alerta ? <div className="clp-dt-alerta"><TriangleAlert aria-hidden />{alerta}</div> : null}
         </Bloque>
-        <Bloque titulo="Próximo paso">
+        <Bloque titulo="Próximo Paso">
           <div className="clp-dt-sig">{o.proximoPaso}</div>
           {o.clienteNombre && o.importadorNombre && o.clienteTipo === "FORWARDER" ? <Dato etiqueta="Importador">{o.importadorNombre}</Dato> : null}
           <div className="clp-dt-acc"><Link href={`/operaciones/${o.id}`} className="clp-btn clp-btn-primary clp-btn-sm">Abrir operación completa</Link></div>
@@ -242,7 +242,7 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
           </button>
           {puedeOperar ? (
             <button type="button" className="clp-btn clp-btn-primary" onClick={() => abrirRegistro()}>
-              <Plus className="h-4 w-4" /> Nueva operación
+              <Plus className="h-4 w-4" /> Nueva Operación
             </button>
           ) : null}
         </div>

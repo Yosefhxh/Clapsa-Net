@@ -48,7 +48,7 @@ export function ConstanciaDrop({ estado, info, encima, ayuda, campos, urlGuardad
           <div className="clp-rd-ico"><Upload aria-hidden /></div>
           <b>Arrastra aquí la Constancia de Situación Fiscal (PDF) o haz clic para explorar</b>
           <small>{ayuda} · Solo PDF, máximo 5 MB</small>
-          <span className="clp-btn clp-btn-secondary clp-btn-sm clp-rd-btn"><FileText className="h-4 w-4" aria-hidden />Explorar archivos</span>
+          <span className="clp-btn clp-btn-secondary clp-btn-sm clp-rd-btn"><FileText className="h-4 w-4" aria-hidden />Explorar Archivos</span>
         </>
       ) : estado === "guardada" ? (
         <div className="clp-rd-doc">
@@ -56,8 +56,8 @@ export function ConstanciaDrop({ estado, info, encima, ayuda, campos, urlGuardad
           <div className="clp-rd-meta">
             <div className="clp-rd-nom"><span className="clp-rd-ok"><Check aria-hidden /></span><span>Constancia guardada</span></div>
             <small>Se cargó con el registro</small>
-            {urlGuardada ? <a className="clp-btn clp-btn-secondary clp-btn-sm" href={urlGuardada} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}><ExternalLink className="h-4 w-4" aria-hidden />Ver constancia</a> : null}
-            <span className="clp-btn clp-btn-secondary clp-btn-sm clp-rd-btn">Cambiar archivo</span>
+            {urlGuardada ? <a className="clp-btn clp-btn-secondary clp-btn-sm" href={urlGuardada} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}><ExternalLink className="h-4 w-4" aria-hidden />Ver Constancia</a> : null}
+            <span className="clp-btn clp-btn-secondary clp-btn-sm clp-rd-btn">Cambiar Archivo</span>
           </div>
         </div>
       ) : (
@@ -74,7 +74,7 @@ export function ConstanciaDrop({ estado, info, encima, ayuda, campos, urlGuardad
             </div>
             <small>{info?.peso} · {estado === "leyendo" ? "Leyendo constancia…" : estado === "listo" ? "Datos tomados de la constancia" : "No se pudieron leer los datos"}</small>
             {estado === "listo" ? <ul className="clp-rd-lista">{campos.map((c) => <li key={c}><Check aria-hidden />{c}</li>)}</ul> : null}
-            {estado !== "leyendo" ? <span className="clp-btn clp-btn-secondary clp-btn-sm clp-rd-btn">Cambiar archivo</span> : null}
+            {estado !== "leyendo" ? <span className="clp-btn clp-btn-secondary clp-btn-sm clp-rd-btn">Cambiar Archivo</span> : null}
           </div>
         </div>
       )}

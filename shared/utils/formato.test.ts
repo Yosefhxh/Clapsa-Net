@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { esHoy, formatoAcceso } from './formato'
+import { esHoy, formatoAcceso, tituloPalabras } from './formato'
 
 // 11/11/2026 12:00 en Ciudad de México (UTC-6).
 const ahora = '2026-11-11T18:00:00Z'
@@ -16,3 +16,18 @@ describe('formatoAcceso', () => {
     expect(esHoy('2026-11-11T05:00:00Z', ahora)).toBe(false)
   })
 })
+
+describe('tituloPalabras', () => {
+  it('pone mayúscula en cada palabra y deja en minúscula las cortas', () => {
+    expect(tituloPalabras('Por pagar pedimento')).toBe('Por Pagar Pedimento')
+    expect(tituloPalabras('En espera de cliente')).toBe('En Espera de Cliente')
+    expect(tituloPalabras('Pagos a terceros')).toBe('Pagos a Terceros')
+  })
+  it('respeta siglas, números, correos y frases largas', () => {
+    expect(tituloPalabras('Pedimento IMPO 2026')).toBe('Pedimento IMPO 2026')
+    expect(tituloPalabras('admin@clapsa.mx activo')).toBe('admin@clapsa.mx Activo')
+    const larga = 'Abre la primera con nueva operación arriba a la derecha'
+    expect(tituloPalabras(larga)).toBe(larga)
+  })
+})
+

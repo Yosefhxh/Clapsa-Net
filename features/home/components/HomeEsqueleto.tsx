@@ -1,7 +1,7 @@
 /** Esqueleto del Home mientras llegan las operaciones: misma forma que la pantalla final. */
 export function HomeEsqueleto() {
   return (
-    <div className="clp-home" aria-busy="true" aria-label="Cargando el tablero">
+    <div className="clp-home" aria-busy="true" aria-label="Cargando el Tablero">
       <div className="clp-page-head flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <h1 className="clp-page-title">Control de Tráficos</h1>
       </div>

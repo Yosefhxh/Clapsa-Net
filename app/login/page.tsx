@@ -21,7 +21,7 @@ export default function LoginPage() {
         </section>
 
         <section className="clp-card p-8 sm:p-10">
-          <h2 className="clp-page-title">Acceder al sistema</h2>
+          <h2 className="clp-page-title">Acceder al Sistema</h2>
 
           <form
             className="mt-8 space-y-5"
@@ -38,7 +38,7 @@ export default function LoginPage() {
 
             <div>
               <label htmlFor="correo" className="clp-label">
-                Correo electrónico
+                Correo Electrónico
               </label>
               <input
                 id="correo"

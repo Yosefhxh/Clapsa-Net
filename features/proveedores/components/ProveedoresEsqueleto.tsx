@@ -1,7 +1,7 @@
 /** Esqueleto de Proveedores mientras llegan los datos: barra y 8 tarjetas. */
 export function ProveedoresEsqueleto() {
   return (
-    <div className="clp-cli" aria-busy="true" aria-label="Cargando proveedores">
+    <div className="clp-cli" aria-busy="true" aria-label="Cargando Proveedores">
       <div className="clp-page-head flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <h1 className="clp-page-title">Proveedores</h1>
       </div>

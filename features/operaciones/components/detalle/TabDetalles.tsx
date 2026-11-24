@@ -34,7 +34,7 @@ function AsignacionCliente({ op, opciones }: { op: OperacionDetalle; opciones: O
 
   return (
     <section className="mt-5">
-      <h3 className="clp-section-title mb-3">Cliente e importador</h3>
+      <h3 className="clp-section-title mb-3">Cliente e Importador</h3>
       <SelectorClienteImportador opciones={opciones} clienteId={valor.clienteId} importadorId={valor.importadorId} onChange={setValor} deshabilitado={!editable} />
       <div className="mt-3 flex flex-col gap-3 border-t border-linea pt-3 md:flex-row md:items-center md:justify-between">
         {importador ? <ValidacionesImportador importador={importador} /> : <span className="text-sm text-slate-500">Al asignar se revisan el padrón de importadores y el encargo conferido.</span>}
@@ -80,21 +80,21 @@ function DatosDespacho({ op, claves }: { op: OperacionDetalle; claves: ClavePedi
   const campos: { k: keyof typeof inicial; etiqueta: string; tipo?: string; ayuda?: string }[] = [
     { k: "blGuia", etiqueta: esMar ? "BL" : "Guía" },
     { k: "naviera", etiqueta: esMar ? "Naviera" : "Transportista / aerolínea" },
-    { k: "puertoOrigen", etiqueta: "Puerto de origen" },
+    { k: "puertoOrigen", etiqueta: "Puerto de Origen" },
     { k: "incoterm", etiqueta: "Incoterm", ayuda: "EXW, FOB, CIF, DAP…" },
     { k: "eta", etiqueta: "ETA", tipo: "datetime-local" },
     { k: "etd", etiqueta: "ETD", tipo: "datetime-local" },
     { k: "vendedorExtranjero", etiqueta: op.tipo === "IMPO" ? "Vendedor extranjero" : "Comprador extranjero", ayuda: "Dato de la factura. No es un proveedor de CLAPSA." },
-    { k: "fracciones", etiqueta: "Fracciones arancelarias", ayuda: "Separadas por coma" },
-    { k: "folioManual", etiqueta: "Referencia del cliente" },
+    { k: "fracciones", etiqueta: "Fracciones Arancelarias", ayuda: "Separadas por coma" },
+    { k: "folioManual", etiqueta: "Referencia del Cliente" },
   ];
 
   return (
     <section className="mt-6">
-      <h3 className="clp-section-title mb-3">Datos de despacho</h3>
+      <h3 className="clp-section-title mb-3">Datos de Despacho</h3>
       <fieldset disabled={!editable} className="grid gap-3 md:grid-cols-3">
         <div>
-          <label className="clp-label" htmlFor="dd-clave">Clave de pedimento</label>
+          <label className="clp-label" htmlFor="dd-clave">Clave de Pedimento</label>
           <select id="dd-clave" className="clp-input" value={form.clavePedimento} onChange={set("clavePedimento")}>
             <option value="">Sin definir</option>
             {claves.filter((c) => (op.tipo === "IMPO" ? c.aplicaImpo : c.aplicaExpo)).map((c) => <option key={c.clave} value={c.clave}>{c.clave} · {c.descripcion}</option>)}
@@ -109,7 +109,7 @@ function DatosDespacho({ op, claves }: { op: OperacionDetalle; claves: ClavePedi
         ))}
         <div className="grid grid-cols-[1fr_6rem] gap-2">
           <div>
-            <label className="clp-label" htmlFor="dd-valor">Valor factura</label>
+            <label className="clp-label" htmlFor="dd-valor">Valor Factura</label>
             <input id="dd-valor" className="clp-input tabular-nums" inputMode="decimal" value={form.valorFactura} onChange={set("valorFactura")} />
           </div>
           <div>
@@ -124,7 +124,7 @@ function DatosDespacho({ op, claves }: { op: OperacionDetalle; claves: ClavePedi
         <div className="mt-3 flex justify-end gap-2">
           {cambio ? <button type="button" className="clp-btn clp-btn-secondary" onClick={() => setForm(inicial)}>Descartar</button> : null}
           <button type="button" className="clp-btn clp-btn-primary" disabled={!cambio || pendiente} onClick={() => ejecutar(() => actualizarDatosAction(op.id, { ...form, eta: form.eta || null, etd: form.etd || null }))}>
-            {pendiente ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Guardar datos
+            {pendiente ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Guardar Datos
           </button>
         </div>
       ) : null}
@@ -230,8 +230,8 @@ export function TabDetalles({ op, opciones, claves }: { op: OperacionDetalle; op
         <h3 className="clp-section-title mb-3">Detalles del Embarque</h3>
         <div className="clp-campos4">
           <Campo etiqueta="Aduana">{op.aduana}</Campo>
-          <Campo etiqueta="Tipo de operación">{op.tipo}</Campo>
-          <Campo etiqueta="Medio de transporte">{ETIQUETA_MEDIO[op.medio]}</Campo>
+          <Campo etiqueta="Tipo de Operación">{op.tipo}</Campo>
+          <Campo etiqueta="Medio de Transporte">{ETIQUETA_MEDIO[op.medio]}</Campo>
           <Campo etiqueta="ETA">{formatoFechaHora(op.eta)}</Campo>
           <Campo etiqueta={op.cliente?.tipo === "FORWARDER" ? "RFC del importador" : "RFC del cliente"}><span className="clp-mono">{op.importador?.rfc ?? "-"}</span></Campo>
           <Campo etiqueta="Ejecutivo">{op.ejecutivo ?? "-"}</Campo>

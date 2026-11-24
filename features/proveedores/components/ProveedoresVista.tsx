@@ -123,7 +123,7 @@ export function ProveedoresVista({ proveedores, pasos, aduanas }: Props) {
       <>
         <div className="clp-mm-col">
           <section>
-            <div className="clp-mm-t">Datos fiscales</div>
+            <div className="clp-mm-t">Datos Fiscales</div>
             <div className="clp-mm-grid">
               <div className="clp-campo"><small>RFC</small><span className="clp-mono">{p.rfc}</span></div>
               <div className="clp-campo"><small>Alta</small>{formatoFecha(p.fechaAlta)}{p.fuenteAlta === "CONSTANCIA" ? " · desde constancia" : ""}</div>
@@ -140,7 +140,7 @@ export function ProveedoresVista({ proveedores, pasos, aduanas }: Props) {
             <div><b>{p.operacionesActivas}</b><small>En operaciones abiertas</small></div>
           </div>
           <section>
-            <div className="clp-mm-t">Servicios y tarifas</div>
+            <div className="clp-mm-t">Servicios y Tarifas</div>
             {p.servicios.length ? (
               <ul className="clp-mm-ops">
                 {p.servicios.map((s) => <li key={s.pasoId}><span>{s.nombre}</span><span className="clp-mono fuerte">{s.tarifa != null ? formatoMoneda(s.tarifa) : "Sin tarifa"}</span></li>)}
@@ -248,20 +248,20 @@ export function ProveedoresVista({ proveedores, pasos, aduanas }: Props) {
 
   const expandir = (p: ProveedorVista) => (
     <>
-      <Bloque titulo="Datos fiscales">
+      <Bloque titulo="Datos Fiscales">
         <Dato etiqueta="RFC" mono>{p.rfc}</Dato>
         <Dato etiqueta="Dirección">{p.direccion}</Dato>
         <Dato etiqueta="Contacto">{p.correo} · {p.telefono}</Dato>
         <Dato etiqueta="Alta">{formatoFecha(p.fechaAlta)}</Dato>
       </Bloque>
-      <Bloque titulo="Servicios y tarifas">
+      <Bloque titulo="Servicios y Tarifas">
         {p.servicios.length ? (
           <ul className="clp-dt-lista">
             {p.servicios.map((s) => <li key={s.pasoId}><span>{s.nombre}</span><b className="clp-mono">{s.tarifa != null ? formatoMoneda(s.tarifa) : "Sin tarifa"}</b></li>)}
           </ul>
         ) : <div className="clp-dt-vacio">Sin servicios: no aparece al asignar proveedor.</div>}
       </Bloque>
-      <Bloque titulo="Cobertura y estado">
+      <Bloque titulo="Cobertura y Estado">
         <Dato etiqueta="Aduanas">{textoAduanas(p)}</Dato>
         <Dato etiqueta="Estado"><PillEstado p={p} /></Dato>
         <div className="clp-dt-acc">{botonesDetalle(p, undefined, true)}</div>
@@ -283,7 +283,7 @@ export function ProveedoresVista({ proveedores, pasos, aduanas }: Props) {
           </button>
           {puedeEditar ? (
             <button type="button" className="clp-btn clp-btn-primary" onClick={() => abrirRegistro(null)}>
-              <Plus className="h-4 w-4" /> Registrar proveedor
+              <Plus className="h-4 w-4" /> Registrar Proveedor
             </button>
           ) : null}
         </div>

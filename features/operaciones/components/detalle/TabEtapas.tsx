@@ -87,14 +87,14 @@ export function TabEtapas({ op, proveedores, fase: faseSel, alElegirFase }: Prop
     const puedeOperar = puede(permisoDelPaso(p));
     const reabrir = puede("pasos.reabrir");
     if (cerrada) return p.clave === "CUENTA_GASTOS" && p.estado === "COMPLETADO" && reabrir
-      ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => accion(p, "REABRIR")}>Reabrir cuenta</button>
+      ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => accion(p, "REABRIR")}>Reabrir Cuenta</button>
       : null;
     if (p.estado === "PENDIENTE") {
       if (p.bloqueo) return <span className="text-slate-400" title={p.bloqueo}><Lock className="h-4 w-4" aria-label={p.bloqueo} /></span>;
       return puedeOperar ? (
         <>
           <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" disabled={pendiente} onClick={() => accion(p, "INICIAR")}>Iniciar</button>
-          {!PASOS_NUEVOS.includes(p.clave) ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" disabled={pendiente} onClick={() => accion(p, "NO_APLICA")}>No aplica</button> : null}
+          {!PASOS_NUEVOS.includes(p.clave) ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" disabled={pendiente} onClick={() => accion(p, "NO_APLICA")}>No Aplica</button> : null}
         </>
       ) : null;
     }
@@ -159,7 +159,7 @@ export function TabEtapas({ op, proveedores, fase: faseSel, alElegirFase }: Prop
 
   return (
     <div className="clp-proceso">
-      <nav className="clp-card clp-fases-nav" aria-label="Fases del proceso">
+      <nav className="clp-card clp-fases-nav" aria-label="Fases del Proceso">
         {resumen.map((r) => (
           <button key={r.fase} type="button" className={r.completa ? "hecha" : ""} aria-current={r.fase === sel.fase} onClick={() => alElegirFase(r.fase)}>
             <span className={`clp-fn-ico ${r.completa ? "ok" : r.fase === op.fase ? "act" : r.bloqueada ? "lock" : ""}`}>{r.completa ? <Check aria-hidden /> : r.bloqueada ? <Lock aria-hidden /> : r.fase}</span>
@@ -236,7 +236,7 @@ export function TabEtapas({ op, proveedores, fase: faseSel, alElegirFase }: Prop
                             </div>
                           </div>
                         ) : !cerrada && p.estado !== "NO_APLICA" && puede("operaciones.operar") ? (
-                          <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => abrirProveedor(p)}>Asignar proveedor</button>
+                          <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => abrirProveedor(p)}>Asignar Proveedor</button>
                         ) : <span className="text-slate-400">—</span>
                       ) : (
                         <div><div>{p.responsable ?? "Sin asignar"}</div><div className="text-xs text-slate-500">Interno</div></div>
@@ -272,7 +272,7 @@ export function TabEtapas({ op, proveedores, fase: faseSel, alElegirFase }: Prop
       <Drawer
         open={pedimentoPara != null}
         onClose={() => setPedimentoPara(null)}
-        title="Validar pedimento"
+        title="Validar Pedimento"
         subtitle="Captura el número que asignó la validación. Se guarda en la operación y en el folio."
         footer={
           <>
@@ -284,7 +284,7 @@ export function TabEtapas({ op, proveedores, fase: faseSel, alElegirFase }: Prop
           </>
         }
       >
-        <label className="clp-label" htmlFor="num-ped">Número de pedimento</label>
+        <label className="clp-label" htmlFor="num-ped">Número de Pedimento</label>
         <input id="num-ped" className="clp-input clp-mono" inputMode="numeric" placeholder="26 16 3711 6001850" value={numeroPedimento} onChange={(e) => setNumeroPedimento(e.target.value)} />
         <p className="clp-ayuda">15 dígitos: año, aduana, patente y consecutivo. Llevas {numeroPedimento.replace(/\D/g, "").length}.</p>
       </Drawer>
@@ -296,7 +296,7 @@ export function TabEtapas({ op, proveedores, fase: faseSel, alElegirFase }: Prop
         subtitle={`Solo aparecen proveedores que prestan este servicio en ${op.aduana}.`}
         footer={candidatos.length ? (
           <>
-            {provPara?.proveedor ? <button type="button" className="clp-btn clp-btn-secondary mr-auto !text-red-700" disabled={pendiente} onClick={() => ejecutar(() => asignarProveedorAction(op.id, provPara!.id, null, null), (ok) => ok && setProvPara(null))}>Quitar proveedor</button> : null}
+            {provPara?.proveedor ? <button type="button" className="clp-btn clp-btn-secondary mr-auto !text-red-700" disabled={pendiente} onClick={() => ejecutar(() => asignarProveedorAction(op.id, provPara!.id, null, null), (ok) => ok && setProvPara(null))}>Quitar Proveedor</button> : null}
             <button type="button" className="clp-btn clp-btn-secondary" onClick={() => setProvPara(null)}>Cancelar</button>
             <button type="button" className="clp-btn clp-btn-primary" disabled={pendiente || provElegido == null}
               onClick={() => ejecutar(() => asignarProveedorAction(op.id, provPara!.id, provElegido, costo.trim() === "" ? null : Number(costo.replace(/,/g, ""))), (ok) => ok && setProvPara(null))}>
@@ -314,7 +314,7 @@ export function TabEtapas({ op, proveedores, fase: faseSel, alElegirFase }: Prop
         ) : (
           <>
             <fieldset className="space-y-2">
-              <legend className="clp-grupo-titulo">Proveedores que prestan este servicio</legend>
+              <legend className="clp-grupo-titulo">Proveedores que Prestan Este Servicio</legend>
               {candidatos.map((c) => (
                 <label key={c.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 ${provElegido === c.id ? "border-aduanaBlue bg-tinte" : "border-linea"}`}>
                   <input type="radio" name="proveedor" checked={provElegido === c.id} onChange={() => { setProvElegido(c.id); setCosto(String(c.tarifa ?? "")); }} className="accent-aduanaBlue" />

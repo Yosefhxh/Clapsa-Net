@@ -107,7 +107,7 @@ export function TabDocumentos({ op }: { op: OperacionDetalle }) {
                         <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm !text-red-700" disabled={pendiente} onClick={() => { setMotivo(""); setRechazando(d); }}>Rechazar</button>
                       </>
                     ) : null}
-                    {editable && d.estado === "RECHAZADO" ? <BotonSubir op={op} doc={d} etiqueta="Subir nueva versión" /> : null}
+                    {editable && d.estado === "RECHAZADO" ? <BotonSubir op={op} doc={d} etiqueta="Subir Nueva Versión" /> : null}
                     {editable && d.estado === "APROBADO" ? <BotonSubir op={op} doc={d} etiqueta="Reemplazar" /> : null}
                   </div>
                 ) : editable ? <ZonaSubir op={op} doc={d} /> : <span className="clp-dc-sin">Sin archivo</span>}
@@ -137,7 +137,7 @@ export function TabDocumentos({ op }: { op: OperacionDetalle }) {
           </>
         }
       >
-        <label className="clp-label" htmlFor="motivo-rechazo">Motivo del rechazo</label>
+        <label className="clp-label" htmlFor="motivo-rechazo">Motivo del Rechazo</label>
         <textarea id="motivo-rechazo" className="clp-input" rows={4} maxLength={300} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej. La factura no trae el valor por partida" />
       </Drawer>
     </section>
