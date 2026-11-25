@@ -1,11 +1,9 @@
 "use client";
 
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
-import { CheckCircle2 } from "lucide-react";
-import { AlertTriangle } from "@/shared/components/ui/iconos";
 
 type TipoAviso = "ok" | "error";
-interface Aviso { id: number; texto: string; tipo: TipoAviso }
+interface Aviso { id: number; texto: string; tipo: TipoAviso; saliendo?: boolean }
 
 const ToastContext = createContext<(texto: string, tipo?: TipoAviso) => void>(() => undefined);
 
@@ -18,7 +16,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const id = ++siguiente.current;
     // Como en la maqueta, el aviso nuevo reemplaza al anterior en lugar de apilarse.
     setAvisos([{ id, texto, tipo }]);
-    setTimeout(() => setAvisos((a) => a.filter((x) => x.id !== id)), tipo === "error" ? 6000 : 3500);
+    // Se queda 3.2 s (los errores 6 s), sale bajando en 0.2 s y luego se quita.
+    const visible = tipo === "error" ? 6000 : 3200;
+    setTimeout(() => setAvisos((a) => a.map((x) => (x.id === id ? { ...x, saliendo: true } : x))), visible);
+    setTimeout(() => setAvisos((a) => a.filter((x) => x.id !== id)), visible + 220);
   }, []);
 
   return (
@@ -26,8 +27,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="clp-toasts" role="status" aria-live="polite">
         {avisos.map((a) => (
-          <div key={a.id} className={`clp-toast ${a.tipo === "error" ? "clp-toast-error" : ""}`}>
-            {a.tipo === "error" ? <AlertTriangle className="h-4 w-4 shrink-0" /> : <CheckCircle2 className="h-4 w-4 shrink-0" />}
+          <div key={a.id} className={`clp-toast ${a.tipo === "error" ? "clp-toast-error" : ""} ${a.saliendo ? "saliendo" : ""}`}>
             <span>{a.texto}</span>
           </div>
         ))}

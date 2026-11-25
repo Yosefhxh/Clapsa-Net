@@ -8,6 +8,7 @@ import { cerrarSesionAction } from "@/features/usuarios";
 import { useSession } from "./SessionProvider";
 import { useAhora } from "@/shared/hooks/useAhora";
 import { ETIQUETA_ROL, inicialesDe, textoIngreso } from "../utils/perfil";
+import { despegarLogo } from "@/shared/utils/logoViajero";
 
 const sinSuscripcion = () => () => undefined;
 
@@ -64,7 +65,7 @@ export function PerfilCapsula() {
         <span className="clp-perfil-ing"><CalendarClock aria-hidden="true" /><span>{ingreso}</span></span>
         <i className="clp-perfil-sep" aria-hidden="true" />
         <div ref={salir}>
-          <form action={cerrarSesionAction}><BotonSalir /></form>
+          <form action={cerrarSesionAction} onSubmit={() => despegarLogo(document.querySelector<HTMLElement>(".clp-header a > div"), "salir")}><BotonSalir /></form>
         </div>
         <button type="button" className="clp-perfil-x" aria-label="Cerrar Información de la Cuenta" onClick={() => { setAbierta(false); boton.current?.focus(); }}>
           <X aria-hidden="true" />

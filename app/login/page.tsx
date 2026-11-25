@@ -1,81 +1,90 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useLogin } from "@/features/session";
 import { BrandMark } from "@/shared/components/layout/BrandMark";
+import { aterrizarLogo, despegarLogo } from "@/shared/utils/logoViajero";
+
+const IcoCorreo = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></svg>
+);
+const IcoCandado = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+);
+const IcoOjo = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0" /><circle cx="12" cy="12" r="3" /></svg>
+);
+const IcoOjoTachado = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" /><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" /><path d="m2 2 20 20" /><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" /></svg>
+);
+const IcoFlecha = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+);
 
 export default function LoginPage() {
-  const { form, errors, isSubmitting, updateField, submitLogin } = useLogin();
+  const marca = useRef<HTMLDivElement>(null);
+  const [saliendo, setSaliendo] = useState(false);
+  // Al entrar, el logo despega hacia el encabezado y la tarjeta se desvanece.
+  const { form, errors, isSubmitting, updateField, submitLogin } = useLogin(() => {
+    despegarLogo(marca.current?.querySelector<HTMLElement>(":scope > div") ?? null, "entrar");
+    setSaliendo(true);
+  });
+  const [verPass, setVerPass] = useState(false);
+  /** Entrada suave: el fondo aparece y la tarjeta sube a su lugar (si viene de cerrar sesión, el logo aterriza aquí). */
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const llega = aterrizarLogo(marca.current?.querySelector<HTMLElement>(":scope > div") ?? null, "salir", 100);
+    const t = setTimeout(() => setOn(true), llega ? 120 : 16);
+    return () => clearTimeout(t);
+  }, []);
 
   return (
-    <div className="clp-login clp-marino flex min-h-screen items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
-      <div className="grid w-full max-w-6xl items-center gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] md:gap-10 lg:gap-24">
-        <section className="flex max-w-[30rem] flex-col text-white">
+    <div className={`clp-login clp-lg ${on && !saliendo ? "on" : ""} ${saliendo ? "saliendo" : ""}`}>
+      <div className="clp-lg-grid">
+        <section className="clp-lg-marca" ref={marca}>
           <BrandMark size="login" />
-          <h1 className="mt-8 hidden text-3xl font-bold leading-tight md:block lg:text-5xl">
-            Control de Tráficos
-          </h1>
-          <p className="mt-3 hidden text-base leading-7 text-white/80 md:block lg:text-lg">
-            Estatus y tiempos de cada importación y exportación
-          </p>
+          <h1>Control de Tráficos</h1>
+          <p>Estatus y tiempos de cada importación y exportación</p>
         </section>
 
-        <section className="clp-card p-8 sm:p-10">
-          <h2 className="clp-page-title">Acceder al Sistema</h2>
-
-          <form
-            className="mt-8 space-y-5"
-            onSubmit={(event) => {
-              event.preventDefault();
-              submitLogin();
-            }}
-          >
-            {errors.general ? (
-              <div className="clp-alert text-sm font-medium text-red-700">
-                {errors.general}
+        <form
+          className="clp-lg-card"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            submitLogin();
+          }}
+        >
+          <h2>Iniciar Sesión</h2>
+          <p className="clp-lg-sub">Ingresa con tu cuenta de CLAPSA NET</p>
+          {errors.general ? <div className="clp-alert mt-4 text-sm font-medium text-red-700">{errors.general}</div> : null}
+          <div className="clp-lg-campos">
+            <div className={errors.correo ? "con-error" : ""}>
+              <label htmlFor="correo">Correo Electrónico</label>
+              <div className="clp-lg-in">
+                <IcoCorreo />
+                <input id="correo" type="email" autoComplete="username" value={form.correo} onChange={(e) => updateField("correo", e.target.value)} placeholder="usuario@empresa.com" />
               </div>
-            ) : null}
-
-            <div>
-              <label htmlFor="correo" className="clp-label">
-                Correo Electrónico
-              </label>
-              <input
-                id="correo"
-                type="email"
-                value={form.correo}
-                onChange={(event) => updateField("correo", event.target.value)}
-                placeholder="usuario@empresa.com"
-                className="clp-input"
-              />
-              {errors.correo ? <p className="text-sm text-red-600">{errors.correo}</p> : null}
+              {errors.correo ? <p className="clp-lg-err">{errors.correo}</p> : null}
             </div>
-
-            <div>
-              <label htmlFor="password" className="clp-label">
-                Contraseña
-              </label>
-              <input
-                id="password"
-                type="password"
-                value={form.password}
-                onChange={(event) => updateField("password", event.target.value)}
-                placeholder="••••••••"
-                className="clp-input"
-              />
-              {errors.password ? <p className="text-sm text-red-600">{errors.password}</p> : null}
+            <div className={errors.password ? "con-error" : ""}>
+              <label htmlFor="password">Contraseña</label>
+              <div className="clp-lg-in">
+                <IcoCandado />
+                <input id="password" className="con-ojo" type={verPass ? "text" : "password"} autoComplete="current-password" value={form.password} onChange={(e) => updateField("password", e.target.value)} placeholder="••••••••" />
+                <button type="button" className="clp-lg-ojo" aria-label={verPass ? "Ocultar contraseña" : "Mostrar contraseña"} title={verPass ? "Ocultar contraseña" : "Mostrar contraseña"} aria-pressed={verPass} onClick={() => setVerPass((v) => !v)}>
+                  {verPass ? <IcoOjoTachado /> : <IcoOjo />}
+                </button>
+              </div>
+              {errors.password ? <p className="clp-lg-err">{errors.password}</p> : null}
             </div>
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="clp-btn clp-btn-primary w-full"
-            >
-              {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Entrar
+            <button type="submit" className="clp-lg-entrar" disabled={isSubmitting}>
+              {isSubmitting ? <span className="clp-spin" aria-hidden /> : null}
+              <span>Entrar</span>
+              {isSubmitting ? null : <IcoFlecha />}
             </button>
-          </form>
-        </section>
+          </div>
+        </form>
       </div>
     </div>
   );
