@@ -3226,3 +3226,48 @@
   .clp-lg.saliendo { pointer-events: none; opacity: 0; transition: opacity 0.35s ease 0.05s; }
   .clp-lg.saliendo .clp-lg-card { transform: translateY(14px); }
 }
+
+/* =====================================================================
+   Expediente a todo el alto, con barra de etapas en las pestañas que no son Proceso
+   ===================================================================== */
+@layer components {
+  .clp-ox-cuerpo { display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr); }
+  .clp-ox-cuerpo.con-barra { grid-template-columns: 42px minmax(0, 1fr); column-gap: 16px; }
+  .clp-ox-cuerpo > .clp-op-panel { display: flex; min-width: 0; min-height: 0; flex-direction: column; animation: clp-ox-aparece 0.42s ease-out; }
+  @keyframes clp-ox-aparece { from { opacity: 0; } to { opacity: 1; } }
+
+  /* Escritorio: el expediente ocupa el alto visible y cada pestaña lo llena. */
+  @media (min-width: 1280px) {
+    main:has(.clp-op-detalle) { display: flex; flex-direction: column; }
+    main:has(.clp-op-detalle) > div, main div:has(> .clp-op-detalle) { display: flex; min-height: 0; flex: 1 1 0; flex-direction: column; }
+    .clp-op-detalle { min-height: 600px; flex: 1 1 0; }
+    .clp-ox-cuerpo { flex: 1 1 0; grid-template-rows: minmax(0, 1fr); }
+    .clp-op-panel > * { min-height: 0; flex: 1 1 0; }
+    .clp-op-panel > .clp-pe, .clp-op-panel > .clp-ox-dos { grid-template-rows: minmax(0, 1fr); }
+    .clp-op-panel > .clp-ox-dos { grid-template-columns: minmax(0, 1fr) 400px; }
+    .clp-op-panel > .clp-pe > .clp-pe-etapa, .clp-op-panel > .clp-ox-dos > * { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+    .clp-op-panel > .clp-bit { min-height: 0; }
+    .clp-op-panel > .grid { align-items: stretch; grid-template-rows: minmax(0, 1fr); }
+  }
+
+  /* Barra de etapas: un segmento por cada etapa, de arriba hasta abajo. */
+  .clp-ox-etbar { position: relative; display: flex; min-height: 0; box-sizing: border-box; flex-direction: column; gap: 4px; padding: 14px 11px; border: 1px solid var(--color-linea); border-radius: 10px; background: #fff; box-shadow: var(--clp-sombra); }
+  .clp-ox-etbar-s { position: relative; display: block; min-height: 10px; flex: 1 1 0; cursor: pointer; }
+  .clp-ox-etbar-s::before { content: ""; position: absolute; top: 0; bottom: 0; left: 7px; width: 6px; border-radius: 6px; background: #E3E8F1; transition: background 0.2s, width 0.15s, left 0.15s; }
+  .clp-ox-etbar-s.ok::before { background: #2E9E7A; }
+  .clp-ox-etbar-s.act::before { background: var(--color-aduanaBlue); }
+  .clp-ox-etbar-s.rec::before { background: #E0614F; }
+  .clp-ox-etbar-s:hover::before, .clp-ox-etbar-s:focus-visible::before { left: 5.5px; width: 9px; }
+  .clp-ox-etbar-s:focus-visible { outline: none; }
+  .clp-ox-etbar-tip { position: absolute; left: 48px; z-index: 20; display: flex; width: max-content; max-width: 260px; flex-direction: column; gap: 2px; padding: 8px 11px; border-radius: 8px; background: #1B2540; font-size: 0.75rem; line-height: 1.35; color: #fff; box-shadow: 0 8px 20px -8px rgb(15 23 42 / 0.45); opacity: 0; pointer-events: none; transform: translate(-4px, -50%); transition: opacity 0.15s, transform 0.15s; }
+  .clp-ox-etbar-tip.on { opacity: 1; transform: translate(0, -50%); }
+  .clp-ox-etbar-tip b { font-weight: 600; }
+  .clp-ox-etbar-tip span { color: #C9D3E6; }
+  .clp-ox-etbar-tip small { margin-top: 2px; font-size: 0.72rem; color: #F3C9A2; }
+
+  /* Barra que viaja entre el riel del menú de Proceso y la barra de las demás pestañas. */
+  .clp-ox-barra-viaje { position: fixed; z-index: 40; border-radius: 6px; pointer-events: none; }
+  .clp-riel-oculto.clp-pe-etapas::before, .clp-riel-oculto.clp-pe-etapas::after { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { .clp-ox-cuerpo > .clp-op-panel { animation: none; } }
+  @media (max-width: 767px) { .clp-ox-cuerpo.con-barra { grid-template-columns: minmax(0, 1fr); } .clp-ox-etbar { display: none; } }
+}

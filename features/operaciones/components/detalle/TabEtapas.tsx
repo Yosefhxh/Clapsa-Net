@@ -20,6 +20,7 @@ import { DocumentosEtapa } from "./DocumentosEtapa";
 import type { OperacionDetalle, PasoOperacion } from "../../types/vistas";
 import { PillPaso } from "../etiquetas";
 import { INFO_FASES } from "../../domain/fases-info";
+import { faseDeDocumento, resumenFases } from "./resumenFases";
 
 const PASOS_PEDIMENTO: HitoOperativo[] = ["DESPACHO_ADUANERO", "PAGO_CONTRIBUCIONES", "MODULACION"];
 const PASOS_NUEVOS: HitoOperativo[] = ["CLASIFICACION", "REVALIDACION_BL", "PAGO_CONTRIBUCIONES", "MODULACION", "CUENTA_GASTOS"];
@@ -120,22 +121,12 @@ export function TabEtapas({ op, proveedores, fase: faseSel, alElegirFase }: Prop
   const faseUnoClienteOk = !!op.cliente && !!op.importador;
 
   // Resumen de cada etapa para el riel: hechos/total y estado.
-  const resumen = op.fases.map((nombre, i) => {
-    const fase = i + 1;
-    const pasos = op.pasos.filter((p) => p.fase === fase);
-    const aplican = pasos.filter((p) => p.estado !== "NO_APLICA");
-    const hechos = (fase === 1 ? Number(faseUnoClienteOk) + Number(op.documentosObligatoriosAprobados) : 0) + aplican.filter((p) => p.estado === "COMPLETADO").length;
-    const total = (fase === 1 ? 2 : 0) + aplican.length;
-    const completa = cerrada || hechos === total;
-    const bloqueada = !completa && fase > op.fase && aplican.some((p) => p.estado === "PENDIENTE" && p.bloqueo);
-    const estado = completa ? "Completada" : fase === op.fase ? "En Proceso" : bloqueada ? "Bloqueada" : "Pendiente";
-    return { fase, nombre, pasos, aplican, hechos, total, completa, bloqueada, estado };
-  });
+  const resumen = resumenFases(op);
   const sel = resumen[faseSel - 1] ?? resumen[0];
   const info = INFO_FASES[op.tipo][sel.fase - 1];
 
   // Documentos: cada uno pertenece a la primera etapa que lo pide.
-  const faseDeDoc = (tipo: string) => (INFO_FASES[op.tipo].findIndex((f) => (f.docs as string[]).includes(tipo)) + 1) || 1;
+  const faseDeDoc = (tipo: string) => faseDeDocumento(op, tipo);
   const docsDeFase = op.documentos.filter((d) => faseDeDoc(d.tipo) === sel.fase);
   const faltan = op.documentos.filter((d) => d.requisito === "OBLIGATORIO" && d.estado !== "APROBADO").sort((x, y) => faseDeDoc(x.tipo) - faseDeDoc(y.tipo));
 
