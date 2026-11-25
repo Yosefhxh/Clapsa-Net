@@ -170,6 +170,7 @@ model Proveedores {
   pdfConstanciaUrl String?
   servicios        ProveedorServicio[]
   traficoPasos     TraficoPaso[]
+  gastos           GastoTercero[]
 
   @@index([tipoProveedor])
   @@index([estado])
@@ -208,6 +209,7 @@ model Usuario {
   pasosResponsable    TraficoPaso[]        @relation("ResponsablePaso")
   documentosSubidos   DocumentoOperacion[] @relation("DocumentoSubidoPor")
   documentosRevisados DocumentoOperacion[] @relation("DocumentoRevisadoPor")
+  gastosRegistrados   GastoTercero[]       @relation("GastoRegistradoPor")
 
   @@index([tipoUsuario, estado])
 }
@@ -265,6 +267,7 @@ model Trafico {
   depositos    Deposito[]
   eventos      EventoOperacion[]
   cargos       CargoOperacion[]
+  gastos       GastoTercero[]
 
   @@index([clienteId])
   @@index([importadorId])
@@ -311,6 +314,7 @@ model Paso {
 
   traficoPasos TraficoPaso[]
   servicios    ProveedorServicio[]
+  gastos       GastoTercero[]
 }
 
 model TraficoPaso {
@@ -328,10 +332,11 @@ model TraficoPaso {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  trafico     Trafico      @relation(fields: [traficoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  paso        Paso         @relation(fields: [pasoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  proveedor   Proveedores? @relation(fields: [proveedorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  responsable Usuario?     @relation("ResponsablePaso", fields: [responsableId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  trafico     Trafico       @relation(fields: [traficoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  paso        Paso          @relation(fields: [pasoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  proveedor   Proveedores?  @relation(fields: [proveedorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  responsable Usuario?      @relation("ResponsablePaso", fields: [responsableId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  gasto       GastoTercero?
 
   @@unique([traficoId, pasoId])
   @@index([traficoId])
@@ -537,4 +542,32 @@ model WidgetUsuario {
 
   @@unique([usuarioId, widget])
   @@index([usuarioId])
+}
+
+/// Pago a un proveedor dentro de una operación (pestaña «Pagos a terceros»).
+/// Si nació de asignar un proveedor a un paso en Proceso, queda ligado a ese paso.
+model GastoTercero {
+  id              String   @id @default(uuid())
+  traficoId       String
+  proveedorId     Int
+  pasoId          String
+  monto           Decimal  @db.Decimal(14, 2)
+  fecha           DateTime @db.Date
+  nota            String?
+  facturaUrl      String?
+  facturaNombre   String?
+  facturaTamano   Int?
+  traficoPasoId   String?  @unique
+  registradoPorId Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  trafico       Trafico      @relation(fields: [traficoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  proveedor     Proveedores  @relation(fields: [proveedorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  paso          Paso         @relation(fields: [pasoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  traficoPaso   TraficoPaso? @relation(fields: [traficoPasoId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  registradoPor Usuario?     @relation("GastoRegistradoPor", fields: [registradoPorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([traficoId])
+  @@index([proveedorId])
 }

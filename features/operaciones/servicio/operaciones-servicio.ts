@@ -492,6 +492,7 @@ export async function asignarProveedorPaso(traficoPasoId: string, proveedorId: n
 
     if (proveedorId == null) {
       await tx.traficoPaso.update({ where: { id: tp.id }, data: { proveedorId: null, costo: null } });
+      await tx.gastoTercero.deleteMany({ where: { traficoPasoId: tp.id } });
       await registrarEvento(tx, t.id, usuario.id, TipoEvento.COSTO, `Proveedor quitado de ${tp.paso.nombre}`, tp.proveedor?.razonSocial ?? null, 'Sin proveedor');
       return;
     }
@@ -509,12 +510,98 @@ export async function asignarProveedorPaso(traficoPasoId: string, proveedorId: n
     }
     const costoFinal = costo ?? (servicio.tarifaBase == null ? null : Number(servicio.tarifaBase));
     await tx.traficoPaso.update({ where: { id: tp.id }, data: { proveedorId, costo: costoFinal } });
+    // El costo del paso es también un gasto en «Pagos a terceros» (uno por paso).
+    if (costoFinal == null) {
+      await tx.gastoTercero.deleteMany({ where: { traficoPasoId: tp.id } });
+    } else {
+      await tx.gastoTercero.upsert({
+        where: { traficoPasoId: tp.id },
+        create: { traficoId: t.id, proveedorId, pasoId: tp.pasoId, monto: costoFinal, fecha: inicioDelDia(new Date()), traficoPasoId: tp.id, registradoPorId: usuario.id },
+        update: { proveedorId, pasoId: tp.pasoId, monto: costoFinal },
+      });
+    }
     await registrarEvento(
       tx, t.id, usuario.id, TipoEvento.COSTO,
       `Proveedor asignado a ${tp.paso.nombre}: ${servicio.proveedor.razonSocial}`,
       tp.proveedor?.razonSocial ?? 'Sin proveedor',
       costoFinal == null ? 'Sin costo' : `$${costoFinal.toFixed(2)}`,
     );
+  });
+}
+
+const inicioDelDia = (d: Date) => new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+
+/** Factura del proveedor: XML o PDF de hasta 5 MB. */
+function validarFactura(archivo: unknown): File {
+  if (!(archivo instanceof File) || archivo.size === 0) throw new ErrorNegocio('Selecciona la factura (XML o PDF).');
+  const nombre = archivo.name.toLowerCase();
+  if (!nombre.endsWith('.pdf') && !nombre.endsWith('.xml')) throw new ErrorNegocio('La factura debe ser XML o PDF.');
+  if (archivo.size > 5 * 1024 * 1024) throw new ErrorNegocio('La factura pesa más de 5 MB.');
+  return archivo;
+}
+
+export interface DatosGasto {
+  proveedorId: number;
+  pasoId: string;
+  monto: number;
+  /** AAAA-MM-DD */
+  fecha: string;
+  nota: string | null;
+}
+
+/** Revisa que el proveedor preste ese servicio en la aduana de la operación y que los datos sean válidos. */
+async function validarGasto(tx: Tx, t: { id: string; aduana: string }, d: DatosGasto) {
+  if (!Number.isFinite(d.monto) || d.monto <= 0) throw new ErrorNegocio('Escribe el importe del gasto.');
+  const fecha = new Date(`${d.fecha}T00:00:00Z`);
+  if (Number.isNaN(fecha.getTime())) throw new ErrorNegocio('Elige la fecha del gasto.');
+  if (fecha.getTime() > inicioDelDia(new Date()).getTime() + 864e5) throw new ErrorNegocio('La fecha del gasto no puede ser futura.');
+  const servicio = await tx.proveedorServicio.findUnique({ where: { proveedorId_pasoId: { proveedorId: d.proveedorId, pasoId: d.pasoId } }, include: { proveedor: true, paso: true } });
+  if (!servicio) throw new ErrorNegocio('Ese proveedor no tiene registrado ese servicio.');
+  if (servicio.proveedor.aduanas.length && !servicio.proveedor.aduanas.includes(t.aduana)) throw new ErrorNegocio(`Ese proveedor no da servicio en ${t.aduana}.`);
+  return { fecha, servicio };
+}
+
+/** Registra o edita un pago a un proveedor; la factura es opcional. */
+export async function guardarGasto(traficoId: string, gastoId: string | null, d: DatosGasto, factura: File | null, quitarFactura: boolean, usuario: UsuarioSesion) {
+  exigir(usuario, 'operaciones.operar');
+  const archivo = factura ? validarFactura(factura) : null;
+  const url = archivo ? await guardarArchivo(archivo, `operaciones/${traficoId}/facturas`, 'factura') : null;
+  const nota = d.nota?.trim().slice(0, 120) || null;
+  return prisma.$transaction(async (tx) => {
+    const t = await cargarOperacionAbierta(tx, traficoId);
+    if (!gastoId && servicioInactivo(await tx.proveedores.findUnique({ where: { id: d.proveedorId } }))) throw new ErrorNegocio('Ese proveedor está dado de baja. Reactívalo en Proveedores para usarlo.');
+    const { fecha, servicio } = await validarGasto(tx, t, d);
+    const factur = url ? { facturaUrl: url, facturaNombre: archivo!.name, facturaTamano: archivo!.size } : quitarFactura ? { facturaUrl: null, facturaNombre: null, facturaTamano: null } : {};
+    const desc = `${servicio.proveedor.razonSocial} · ${servicio.paso.nombre} · $${d.monto.toFixed(2)}`;
+    if (!gastoId) {
+      const g = await tx.gastoTercero.create({ data: { traficoId: t.id, proveedorId: d.proveedorId, pasoId: d.pasoId, monto: d.monto, fecha, nota, registradoPorId: usuario.id, ...factur } });
+      await registrarEvento(tx, t.id, usuario.id, TipoEvento.COSTO, 'Gasto de proveedor agregado', null, desc);
+      return { id: g.id };
+    }
+    const antes = await tx.gastoTercero.findFirst({ where: { id: gastoId, traficoId: t.id } });
+    if (!antes) throw new ErrorNegocio('El gasto ya no existe.');
+    const mismoPaso = antes.traficoPasoId && antes.proveedorId === d.proveedorId && antes.pasoId === d.pasoId;
+    await tx.gastoTercero.update({ where: { id: antes.id }, data: { proveedorId: d.proveedorId, pasoId: d.pasoId, monto: d.monto, fecha, nota, ...factur, ...(antes.traficoPasoId && !mismoPaso ? { traficoPasoId: null } : {}) } });
+    // Si venía de asignar un proveedor en Proceso, el paso refleja el cambio.
+    if (antes.traficoPasoId) {
+      await tx.traficoPaso.update({ where: { id: antes.traficoPasoId }, data: mismoPaso ? { costo: d.monto } : { proveedorId: null, costo: null } });
+    }
+    await registrarEvento(tx, t.id, usuario.id, TipoEvento.COSTO, 'Gasto de proveedor editado', `$${Number(antes.monto).toFixed(2)}`, desc);
+    return { id: antes.id };
+  });
+}
+
+const servicioInactivo = (p: { estado: string } | null) => !p || p.estado === 'INACTIVO';
+
+export async function eliminarGasto(traficoId: string, gastoId: string, usuario: UsuarioSesion) {
+  exigir(usuario, 'operaciones.operar');
+  await prisma.$transaction(async (tx) => {
+    const t = await cargarOperacionAbierta(tx, traficoId);
+    const g = await tx.gastoTercero.findFirst({ where: { id: gastoId, traficoId: t.id }, include: { proveedor: true, paso: true } });
+    if (!g) throw new ErrorNegocio('El gasto ya no existe.');
+    await tx.gastoTercero.delete({ where: { id: g.id } });
+    if (g.traficoPasoId) await tx.traficoPaso.update({ where: { id: g.traficoPasoId }, data: { proveedorId: null, costo: null } });
+    await registrarEvento(tx, t.id, usuario.id, TipoEvento.COSTO, 'Gasto de proveedor eliminado', `${g.proveedor.razonSocial} · ${g.paso.nombre} · $${Number(g.monto).toFixed(2)}`, null);
   });
 }
 

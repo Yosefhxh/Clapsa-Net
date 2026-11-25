@@ -29,6 +29,7 @@ export async function dalRequisitosDocumentos(tipo: TipoOperacion) {
 const incluirResumen = {
   cliente: { select: { folio: true, razonSocial: true, tipo: true, rfc: true } },
   importador: { select: { razonSocial: true } },
+  gastos: { select: { monto: true, paso: { select: { nombre: true } } } },
   pasos: { select: { estado: true, costo: true, proveedorId: true, fechaFin: true, paso: { select: { clave: true, nombre: true, faseImpo: true, faseExpo: true, orden: true, ordenExpo: true } } } },
   eventos: { select: { descripcion: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 1 },
   documentos: { select: { tipo: true, estado: true } },
@@ -68,13 +69,13 @@ function aResumen(t: TraficoResumen, requisitos: Map<string, { requisito: Requis
   const fase = faseActual(pasos, ctx);
   const estados = Object.fromEntries(pasos.map((p) => [p.clave, p.estado])) as Partial<Record<HitoOperativo, EstadoPaso>>;
   const nombres = new Map(t.pasos.map((p) => [p.paso.clave, p.paso.nombre]));
-  const servicios = t.pasos.filter((p) => p.proveedorId != null && p.costo != null).map((p) => Number(p.costo));
+  const servicios = t.gastos.map((g) => Number(g.monto));
   const sumaServicios = servicios.reduce((a, x) => a + x, 0);
   const honorarios = t.cargos.filter((c) => c.tipo === 'HONORARIO').reduce((a, c) => a + Number(c.monto), 0);
   const otrosCargos = t.cargos.filter((c) => c.tipo !== 'HONORARIO').reduce((a, c) => a + Number(c.monto), 0);
   const cuentaTotal = Math.round((sumaServicios + otrosCargos + honorarios * (1 + ivaHonorarios)) * 100) / 100;
   const porServicio = new Map<string, number>();
-  t.pasos.filter((p) => p.proveedorId != null && p.costo != null).forEach((p) => porServicio.set(p.paso.nombre, (porServicio.get(p.paso.nombre) ?? 0) + Number(p.costo)));
+  t.gastos.forEach((g) => porServicio.set(g.paso.nombre, (porServicio.get(g.paso.nombre) ?? 0) + Number(g.monto)));
   const obligatorios = [...requisitos.entries()].filter(([, r]) => r.requisito === RequisitoDocumento.OBLIGATORIO);
   const aprobado = (tipo: string) => t.documentos.some((d) => d.tipo === tipo && d.estado === 'APROBADO');
   const ultimo = t.eventos[0];
@@ -160,6 +161,7 @@ const incluirDetalle = {
   },
   eventos: { include: { usuario: { select: { nombre: true } } }, orderBy: { createdAt: 'desc' } },
   cargos: { orderBy: { createdAt: 'asc' } },
+  gastos: { include: { proveedor: { select: { id: true, razonSocial: true, rfc: true, tipoProveedor: true } }, paso: { select: { nombre: true } } }, orderBy: { createdAt: 'asc' } },
 } satisfies Prisma.TraficoInclude;
 
 const aCliente = (c: Prisma.ClienteGetPayload<object> | null) =>
@@ -293,6 +295,17 @@ export async function dalObtenerOperacion(id: string): Promise<OperacionDetalle 
       despues: e.valorNuevo,
     })),
     cargos: t.cargos.map((c) => ({ id: c.id, tipo: c.tipo, concepto: c.concepto, monto: Number(c.monto), moneda: c.moneda })),
+    gastos: t.gastos.map((g) => ({
+      id: g.id,
+      proveedor: { id: g.proveedor.id, razonSocial: g.proveedor.razonSocial, rfc: g.proveedor.rfc, tipo: g.proveedor.tipoProveedor },
+      pasoId: g.pasoId,
+      servicio: g.paso.nombre,
+      monto: Number(g.monto),
+      fecha: g.fecha.toISOString().slice(0, 10),
+      nota: g.nota,
+      factura: g.facturaUrl ? { url: g.facturaUrl, nombre: g.facturaNombre ?? 'factura', tamano: g.facturaTamano ?? 0 } : null,
+      deProceso: g.traficoPasoId != null,
+    })),
     agencia: {
       honorariosBase: num(agencia?.honorariosBase) ?? 0,
       ivaHonorarios: num(agencia?.ivaHonorarios) ?? 0.16,

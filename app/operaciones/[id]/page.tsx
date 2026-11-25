@@ -6,7 +6,7 @@ import { OperacionDetalleVista } from "@/features/operaciones/components/detalle
 import { OperacionEsqueleto } from "@/features/operaciones/components/detalle/OperacionEsqueleto";
 import { dalCatalogosOperacion, dalObtenerOperacion, dalOpcionesClientes } from "@/features/operaciones/dal/operaciones-dal";
 import { asegurarEstructuraOperacion } from "@/features/operaciones/servicio/operaciones-servicio";
-import { dalProveedoresPorServicio } from "@/features/proveedores/dal/proveedores-dal";
+import { dalProveedoresParaGasto, dalProveedoresPorServicio } from "@/features/proveedores/dal/proveedores-dal";
 
 async function Datos({ params }: { params: Promise<{ id: string }> }) {
   if (!(await usuarioConPermiso("operaciones.ver"))) return <SinPermiso />;
@@ -14,17 +14,18 @@ async function Datos({ params }: { params: Promise<{ id: string }> }) {
 
   // Operaciones anteriores a este proceso: se les crean los pasos y documentos que falten.
   await asegurarEstructuraOperacion(id);
-  const [operacion, opciones, catalogos, proveedores] = await Promise.all([
+  const [operacion, opciones, catalogos, proveedores, proveedoresGasto] = await Promise.all([
     dalObtenerOperacion(id),
     dalOpcionesClientes(),
     dalCatalogosOperacion(),
     dalProveedoresPorServicio(),
+    dalProveedoresParaGasto(),
   ]);
   if (!operacion) notFound();
 
   return (
     <TrasEsqueleto esqueleto={<OperacionEsqueleto />}>
-      <OperacionDetalleVista key={operacion.id} operacion={operacion} opciones={opciones} claves={catalogos.claves} proveedores={proveedores} />
+      <OperacionDetalleVista key={operacion.id} operacion={operacion} opciones={opciones} claves={catalogos.claves} proveedores={proveedores} proveedoresGasto={proveedoresGasto} />
     </TrasEsqueleto>
   );
 }

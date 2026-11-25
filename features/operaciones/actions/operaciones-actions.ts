@@ -232,3 +232,37 @@ export async function eliminarCargoAction(traficoId: string, cargoId: string): P
     return undefined;
   }, 'Cargo eliminado.');
 }
+
+/** Registra o edita un pago a un proveedor (pestaña «Pagos a terceros»); la factura (XML o PDF) es opcional. */
+export async function guardarGastoAction(traficoId: string, gastoId: string | null, fd: FormData): Promise<Resultado<{ id: string }>> {
+  return ejecutar('guardarGasto', async () => {
+    const usuario = await requerirUsuario();
+    const proveedorId = Number(fd.get('proveedorId'));
+    const pasoId = String(fd.get('pasoId') ?? '');
+    const monto = Number(String(fd.get('monto') ?? '').replace(/[$,\s]/g, ''));
+    const fecha = String(fd.get('fecha') ?? '');
+    if (!Number.isInteger(proveedorId) || !pasoId) throw new ErrorNegocio('Elige el proveedor y el servicio.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) throw new ErrorNegocio('Elige la fecha del gasto.');
+    const archivo = fd.get('factura');
+    const r = await servicio.guardarGasto(
+      traficoId, gastoId,
+      { proveedorId, pasoId, monto, fecha, nota: String(fd.get('nota') ?? '') || null },
+      archivo instanceof File && archivo.size > 0 ? archivo : null,
+      fd.get('quitarFactura') === '1',
+      usuario,
+    );
+    refrescar(traficoId);
+    revalidatePath('/proveedores');
+    return r;
+  });
+}
+
+export async function eliminarGastoAction(traficoId: string, gastoId: string): Promise<Resultado> {
+  return ejecutar('eliminarGasto', async () => {
+    const usuario = await requerirUsuario();
+    await servicio.eliminarGasto(traficoId, gastoId, usuario);
+    refrescar(traficoId);
+    revalidatePath('/proveedores');
+    return undefined;
+  });
+}

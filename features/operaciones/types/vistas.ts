@@ -10,6 +10,7 @@ import type {
   TipoDocumento,
   TipoEvento,
   TipoOperacion,
+  TipoProveedor,
 } from '@prisma/client';
 import type { EstadoOperacion } from '../domain/proceso';
 
@@ -166,7 +167,23 @@ export interface OperacionDetalle {
   documentos: DocumentoExpediente[];
   eventos: EventoBitacora[];
   cargos: CargoCuenta[];
+  /** Pagos a proveedores (pestaña «Pagos a terceros»). */
+  gastos: GastoVista[];
   agencia: { honorariosBase: number; ivaHonorarios: number };
+}
+
+export interface GastoVista {
+  id: string;
+  proveedor: { id: number; razonSocial: string; rfc: string; tipo: TipoProveedor };
+  pasoId: string;
+  servicio: string;
+  monto: number;
+  /** AAAA-MM-DD */
+  fecha: string;
+  nota: string | null;
+  factura: { url: string; nombre: string; tamano: number } | null;
+  /** Nació de asignar un proveedor a un paso en Proceso. */
+  deProceso: boolean;
 }
 
 export interface OpcionCliente {

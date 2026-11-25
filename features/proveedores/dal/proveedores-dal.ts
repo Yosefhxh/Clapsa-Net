@@ -35,8 +35,8 @@ export async function dalObtenerProveedores(): Promise<ProveedorVista[]> {
     orderBy: { id: 'desc' },
     include: {
       servicios: { include: { paso: { select: { clave: true, nombre: true, orden: true } } } },
-      traficoPasos: {
-        select: { createdAt: true, updatedAt: true, costo: true, traficoId: true, paso: { select: { nombre: true } }, trafico: { select: { cerradaEn: true, referenciaAutomatica: true } } },
+      gastos: {
+        select: { createdAt: true, updatedAt: true, fecha: true, monto: true, traficoId: true, paso: { select: { nombre: true } }, trafico: { select: { cerradaEn: true, referenciaAutomatica: true } } },
       },
     },
   });
@@ -56,23 +56,23 @@ export async function dalObtenerProveedores(): Promise<ProveedorVista[]> {
     servicios: p.servicios
       .sort((a, b) => a.paso.orden - b.paso.orden)
       .map((s) => ({ pasoId: s.pasoId, clave: s.paso.clave, nombre: s.paso.nombre, tarifa: s.tarifaBase == null ? null : Number(s.tarifaBase) })),
-    operacionesActivas: p.traficoPasos.filter((tp) => !tp.trafico.cerradaEn).length,
-    serviciosEsteAnio: p.traficoPasos.filter((tp) => tp.createdAt >= inicioAnio).length,
+    operacionesActivas: new Set(p.gastos.filter((g) => !g.trafico.cerradaEn).map((g) => g.traficoId)).size,
+    serviciosEsteAnio: p.gastos.filter((g) => g.fecha >= inicioAnio).length,
     uso: {
-      pagado: Math.round(p.traficoPasos.reduce((a, tp) => a + (tp.costo == null ? 0 : Number(tp.costo)), 0) * 100) / 100,
-      operaciones: new Set(p.traficoPasos.map((tp) => tp.traficoId)).size,
+      pagado: Math.round(p.gastos.reduce((a, g) => a + Number(g.monto), 0) * 100) / 100,
+      operaciones: new Set(p.gastos.map((g) => g.traficoId)).size,
     },
     ultimaAsignacion: (() => {
-      const u = p.traficoPasos.filter((tp) => tp.costo != null).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0];
-      return u ? { folio: u.trafico.referenciaAutomatica, servicio: u.paso.nombre, monto: Number(u.costo), fecha: u.updatedAt.toISOString() } : null;
+      const u = [...p.gastos].sort((a, b) => b.fecha.getTime() - a.fecha.getTime() || b.updatedAt.getTime() - a.updatedAt.getTime())[0];
+      return u ? { folio: u.trafico.referenciaAutomatica, servicio: u.paso.nombre, monto: Number(u.monto), fecha: u.fecha.toISOString() } : null;
     })(),
     usoPorServicio: (() => {
       const uso: Record<string, { ops: Set<string>; total: number; ultimo: Date | null }> = {};
-      for (const tp of p.traficoPasos) {
-        const u = (uso[tp.paso.nombre] ??= { ops: new Set(), total: 0, ultimo: null });
-        u.ops.add(tp.traficoId);
-        u.total += tp.costo == null ? 0 : Number(tp.costo);
-        if (!u.ultimo || tp.updatedAt > u.ultimo) u.ultimo = tp.updatedAt;
+      for (const g of p.gastos) {
+        const u = (uso[g.paso.nombre] ??= { ops: new Set(), total: 0, ultimo: null });
+        u.ops.add(g.traficoId);
+        u.total += Number(g.monto);
+        if (!u.ultimo || g.fecha > u.ultimo) u.ultimo = g.fecha;
       }
       return Object.fromEntries(Object.entries(uso).map(([k, u]) => [k, { operaciones: u.ops.size, total: Math.round(u.total * 100) / 100, ultimo: u.ultimo?.toISOString() ?? null }]));
     })(),
@@ -102,4 +102,33 @@ export async function dalProveedoresPorServicio(): Promise<Partial<Record<HitoOp
     });
   }
   return mapa;
+}
+
+/** Proveedor que se puede elegir al registrar un gasto, con sus servicios y tarifas. */
+export interface ProveedorParaGasto {
+  id: number;
+  razonSocial: string;
+  rfc: string;
+  tipo: TipoProveedor;
+  aduanas: string[];
+  fechaAlta: string;
+  servicios: { pasoId: string; nombre: string; tarifa: number | null }[];
+}
+
+/** Proveedores activos con al menos un servicio, para «Pagos a terceros». */
+export async function dalProveedoresParaGasto(): Promise<ProveedorParaGasto[]> {
+  const ps = await prisma.proveedores.findMany({
+    where: { estado: 'ACTIVO', servicios: { some: {} } },
+    orderBy: { fechaAlta: 'desc' },
+    include: { servicios: { include: { paso: { select: { nombre: true, orden: true } } } } },
+  });
+  return ps.map((p) => ({
+    id: p.id,
+    razonSocial: p.razonSocial,
+    rfc: p.rfc,
+    tipo: p.tipoProveedor,
+    aduanas: p.aduanas,
+    fechaAlta: p.fechaAlta.toISOString(),
+    servicios: p.servicios.sort((a, b) => a.paso.orden - b.paso.orden).map((s) => ({ pasoId: s.pasoId, nombre: s.paso.nombre, tarifa: s.tarifaBase == null ? null : Number(s.tarifaBase) })),
+  }));
 }
