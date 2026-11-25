@@ -64,3 +64,9 @@ export async function dalActividadUsuarios(porUsuario = 2): Promise<Record<numbe
   return res;
 }
 
+
+/** Cuántos movimientos ha registrado cada usuario en las operaciones (para su ficha). */
+export async function dalConteoMovimientos(): Promise<Record<number, number>> {
+  const grupos = await prisma.eventoOperacion.groupBy({ by: ['usuarioId'], where: { usuarioId: { not: null } }, _count: { _all: true } });
+  return Object.fromEntries(grupos.map((g) => [g.usuarioId!, g._count._all]));
+}

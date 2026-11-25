@@ -58,6 +58,8 @@ interface DataTableProps<T> {
   /** Nombre del filtro externo activo y cómo quitarlo (para «Limpiar Filtros»). */
   filtroExternoEtiqueta?: string | null;
   alLimpiarExterno?: () => void;
+  /** Texto con el que arranca el buscador (por ejemplo, al llegar desde la ficha de un cliente). */
+  busquedaInicial?: string;
   /** Orden por omisión mientras no se ordena por una columna. */
   prioridad?: (a: T, b: T) => number;
   /** Vista de tarjetas (u otra) que se alterna con la tabla. Arranca en esta vista. */
@@ -94,9 +96,9 @@ const ESPERA_CIERRE = 260;
 export function DataTable<T>({
   filas, columnas, idFila, textoBusqueda, placeholderBusqueda, nombreRegistros, filtros = [], etiquetaTodos = "Todos", ordenInicial,
   porPagina = 25, seleccionable, accionesLote, exportarComo, titulo, extraToolbar, vacio, alPicarFila, filtroExterno, filtroExternoEtiqueta, alLimpiarExterno, prioridad,
-  vistaAlterna, expandir, flotante, className,
+  vistaAlterna, expandir, flotante, className, busquedaInicial,
 }: DataTableProps<T>) {
-  const [busqueda, setBusqueda] = useState("");
+  const [busqueda, setBusqueda] = useState(busquedaInicial ?? "");
   const [filtro, setFiltro] = useState<string | null>(null);
   const [orden, setOrden] = useState(ordenInicial ?? null);
   const [pagina, setPagina] = useState(0);

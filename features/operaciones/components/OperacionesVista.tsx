@@ -12,7 +12,7 @@ import { DataTable, descargarCsv, type Columna, type FiltroRapido } from "@/shar
 import { formatoFecha, formatoMoneda, tituloPalabras } from "@/shared/utils/formato";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { CeldaDetalle, CeldaIdentidad, FranjaDetalle } from "@/shared/components/ui/FranjaDetalle";
-import { COLUMNAS_TABLERO, columnaTablero, FASES, type ColumnaTablero } from "../domain/proceso";
+import { COLUMNAS_TABLERO, columnaTablero, FASES, segmentosFase, type ColumnaTablero } from "../domain/proceso";
 import { ETIQUETA_MEDIO, type OpcionCliente, type OperacionResumen } from "../types/vistas";
 import { PillSituacion, Semaforo, TipoOperacionTag } from "./etiquetas";
 import { RegistroOperacion, type DocumentoCatalogo } from "./RegistroOperacion";
@@ -27,6 +27,8 @@ interface Props {
   siguienteFolio: string;
   /** Desde Clientes se llega con ?nueva=1&cliente=ID para abrir el registro con el cliente elegido. */
   nueva: { cliente: number | null } | null;
+  /** Búsqueda con la que llega la vista (desde «Ver Todas» en la ficha de un cliente). */
+  busqueda?: string;
   conteos?: { clientes: number; proveedores: number; abiertas: number };
 }
 
@@ -66,12 +68,7 @@ function urgencia(o: OperacionResumen): number {
   return 4;
 }
 
-/** Estado de cada una de las 8 fases para la barra y la lista de etapas. */
-function segmentos(o: OperacionResumen): ("ok" | "act" | "rec" | "")[] {
-  const cerrada = o.estado === "CERRADA";
-  const rec = columnaTablero(o) === "reconocimiento";
-  return Array.from({ length: 8 }, (_, i) => (cerrada || i < o.fase - 1 ? "ok" : i === o.fase - 1 ? (rec ? "rec" : "act") : ""));
-}
+const segmentos = segmentosFase;
 
 function TarjetaOperacion({ o, n, i, nueva, abrir }: { o: OperacionResumen; n: number; i: number; nueva: boolean; abrir: () => void }) {
   const col = columnaTablero(o);
@@ -241,7 +238,7 @@ function FichaOperacion({ o, n, i, ahora, abrir }: { o: OperacionResumen; n: 1 |
 
 type Modo = { tipo: "lista" } | { tipo: "saliendo"; cliente: number | null } | { tipo: "registro"; cliente: number | null };
 
-export function OperacionesVista({ operaciones, opciones, aduanas, claves, documentos, patente, siguienteFolio, nueva, conteos }: Props) {
+export function OperacionesVista({ operaciones, opciones, aduanas, claves, documentos, patente, siguienteFolio, nueva, conteos, busqueda }: Props) {
   const router = useRouter();
   const { puede } = useSession();
   const puedeOperar = puede("operaciones.operar");
@@ -439,6 +436,7 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
         idFila={(o) => o.id}
         textoBusqueda={(o) => [o.folio, o.folioManual, o.clienteNombre, o.importadorNombre, o.numeroPedimento, o.aduana, ...o.contenedores].filter(Boolean).join(" ")}
         placeholderBusqueda="Folio, cliente, pedimento o contenedor"
+        busquedaInicial={busqueda}
         nombreRegistros="operaciones"
         filtros={filtros}
         etiquetaTodos="Todas"

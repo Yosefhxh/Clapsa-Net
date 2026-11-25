@@ -4,11 +4,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BriefcaseBusiness, Check, Plus, Power } from "lucide-react";
-import { Building2, Download, FileText, LayoutGrid, Pencil, ShieldCheck, Trash2, TriangleAlert } from "@/shared/components/ui/iconos";
+import { Building2, Clock, Download, ExternalLink, FileText, LayoutGrid, Pencil, ShieldCheck, Trash2, TriangleAlert } from "@/shared/components/ui/iconos";
 import { VacioInicio } from "@/shared/components/ui/EstadoVacio";
 import type { TipoCliente } from "@prisma/client";
 import { useSession } from "@/features/session";
-import { PillSituacion } from "@/features/operaciones/components/etiquetas";
+import { PillSituacion, Semaforo, TipoOperacionTag } from "@/features/operaciones/components/etiquetas";
+import { segmentosFase } from "@/features/operaciones/domain/proceso";
+import type { OperacionResumen } from "@/features/operaciones/types/vistas";
+import { CuadriculaFichas, Ficha, FichaCabeza, formatoFicha, FxCheck, FxDoc, FxFila, FxMiniChk, FxRen, FxResumen, FxStat, IcoCasa, type FormatoFicha } from "@/shared/components/ui/Fichas";
 import { SectionTabs, CLIENTES_TABS } from "@/shared/components/layout/SectionTabs";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { useConfirmar } from "@/shared/components/ui/Confirmar";
@@ -57,6 +60,14 @@ const activo = (c: ClienteVista) => c.estado === "ACTIVO";
 const PillEstado = ({ c }: { c: ClienteVista }) => <Pill tono={activo(c) ? "ok" : "neutro"}>{activo(c) ? "Activo" : "Inactivo"}</Pill>;
 const PillPadron = ({ v }: { v: boolean | null }) => v === true ? <Pill tono="ok">Activo</Pill> : v === false ? <Pill tono="riesgo">Inactivo</Pill> : <Pill tono="neutro">Sin verificar</Pill>;
 
+const codigoPostal = (dom: string) => /\b\d{5}\b/.exec(dom ?? "")?.[0] ?? null;
+const domicilioCompleto = (dom: string) => !!dom && dom !== "No especificado" && !!codigoPostal(dom);
+const etaCorta = (iso: string | null) => (iso ? formatoFecha(iso).slice(0, 5) : null);
+
+/** Avance de una operación en 8 segmentos. */
+const Segmentos = ({ o, mini }: { o: OperacionResumen; mini?: boolean }) => (
+  <span className={`clp-opc-segs ${mini ? "clp-fx-mini" : ""}`}>{segmentosFase(o).map((st, k) => <i key={k} className={st} style={{ "--k": k } as React.CSSProperties} />)}</span>
+);
 
 type Modo = { tipo: "lista" } | { tipo: "saliendo"; editando: ClienteVista | null } | { tipo: "registro"; editando: ClienteVista | null };
 
@@ -172,8 +183,193 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
     acciones: (cerrar) => botonesDetalle(c, () => cerrar({ inmediato: true })),
   });
 
-  const tarjetas = (filas: ClienteVista[]) => (
-    <div className="clp-mgrid">
+
+  const abrirOp = (o: OperacionResumen) => router.push(`/operaciones/${o.id}`);
+  const teclaAbrir = (o: OperacionResumen) => (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirOp(o); } };
+
+  /** Cliente sin operaciones: qué tan listo está para su primera operación. */
+  const preparacion = (c: ClienteVista) => {
+    const e = estadoEncargo(c, hoyMs);
+    const req: [string, boolean][] = [
+      ["Constancia fiscal registrada", !!c.pdfConstanciaUrl],
+      [directo ? "Padrón de importadores activo" : "Estado activo", directo ? c.padronImportadores === true : activo(c)],
+      ...(directo ? [["Encargo conferido vigente", e === "vigente" || e === "por-vencer"] as [string, boolean]] : []),
+      ["Domicilio fiscal completo", domicilioCompleto(c.domicilio)],
+    ];
+    const ok = req.filter((x) => x[1]).length;
+    const completo = ok === req.length;
+    const contenido = (
+      <>
+        <div className="clp-fx-prep-h">
+          <span className="clp-fx-prep-ico"><BriefcaseBusiness aria-hidden /></span>
+          <span><b>Sin operaciones todavía</b><small>Folio {c.folio}</small></span>
+          {completo ? <span className="clp-fx-prep-listo">Listo para operar</span> : null}
+        </div>
+        <div className="clp-fx-prep-t"><span>Preparación para operar</span><b className={completo ? "" : "pen"}>{ok} de {req.length}</b></div>
+        <span className={`clp-fx-prep-barra ${completo ? "" : "pen"}`}><i style={{ width: `${(ok / req.length) * 100}%` }} /></span>
+        <div className="clp-fx-prep-lista">{req.map(([t, v]) => <FxCheck key={t} estado={v ? "neu" : "pen"} texto={t} />)}</div>
+        {puedeOperar && activo(c) ? <span className="clp-fx-prep-cta"><Plus aria-hidden />Registrar su primera operación</span> : null}
+      </>
+    );
+    return puedeOperar && activo(c)
+      ? <button type="button" className="clp-fx-prep clp-fx-prep-ir" onClick={() => nuevaOperacion(c)} title="Registrar una operación para este cliente">{contenido}</button>
+      : <div className="clp-fx-prep">{contenido}</div>;
+  };
+
+  /** Operaciones recientes: la forma cambia según cuántas hay para llenar el recuadro. */
+  const opsBloque = (c: ClienteVista, ops: OperacionResumen[], lista = false) => {
+    if (!ops.length) return preparacion(c);
+    const cab = (o: OperacionResumen) => (
+      <div className="clp-fxo-h"><b className="clp-mono">{o.folio}</b><TipoOperacionTag tipo={o.tipo} /><PillSituacion situacion={o.situacion} /></div>
+    );
+    const av = (o: OperacionResumen) => <div className="clp-fxo-av"><Segmentos o={o} /><small><b>{o.faseNombre}</b> · {o.estado === "CERRADA" ? 8 : o.fase} de 8</small></div>;
+    if (ops.length === 1 && !lista) {
+      const o = ops[0];
+      return (
+        <div className="clp-fxo clp-fxo-1" role="link" tabIndex={0} title="Abrir expediente" onClick={() => abrirOp(o)} onKeyDown={teclaAbrir(o)}>
+          {cab(o)}
+          <small className="clp-fxo-sub">{o.aduana}{o.contenedores[0] ? <> · <span className="clp-mono">{o.contenedores[0]}</span></> : null}</small>
+          {av(o)}
+          <div className="clp-fxo-pie"><Semaforo valor={o.semaforo} /><span className="clp-fxo-fecha"><Clock aria-hidden />{etaCorta(o.eta) ? `ETA ${etaCorta(o.eta)}` : "Sin fecha"}</span><span className="sp" /><span className="clp-fxo-ir"><ExternalLink aria-hidden /></span></div>
+        </div>
+      );
+    }
+    if (ops.length === 2 && !lista) {
+      return <div className="clp-fxo-2">{ops.map((o) => <div key={o.id} className="clp-fxo clp-fxo-c" role="link" tabIndex={0} title="Abrir expediente" onClick={() => abrirOp(o)} onKeyDown={teclaAbrir(o)}>{cab(o)}{av(o)}</div>)}</div>;
+    }
+    return (
+      <ul className="clp-fx-ops clp-fx-llena">
+        {ops.slice(0, 5).map((o) => (
+          <li key={o.id} className="abre" role="link" tabIndex={0} title="Abrir expediente" onClick={() => abrirOp(o)} onKeyDown={teclaAbrir(o)}>
+            <span className="clp-mono fuerte">{o.folio}</span><Segmentos o={o} mini /><PillSituacion situacion={o.situacion} />
+          </li>
+        ))}
+      </ul>
+    );
+  };
+
+  const fichaCliente = (c: ClienteVista, formato: Exclude<FormatoFicha, "chica">) => {
+    const ops = c.fichaOps;
+    const e = estadoEncargo(c, hoyMs);
+    const padronOk = c.padronImportadores === true;
+    const encargoOk = e === "vigente" || e === "por-vencer";
+    const cp = codigoPostal(c.domicilio);
+    const tituloOps = (texto: string) => (
+      <div className="clp-mm-t clp-fx-t-link"><span>Operaciones Recientes</span>{c.operaciones ? <Link className="clp-fx-link" href={`/operaciones?q=${encodeURIComponent(c.razonSocial)}`}>{texto} ({c.operaciones})</Link> : null}</div>
+    );
+    const cumplimiento = directo
+      ? <>
+          <FxCheck estado={padronOk ? "ok" : "pen"} texto={formato === "completa" ? "Padrón de importadores" : "Padrón"} valor={padronOk ? "Activo" : c.padronImportadores === false ? "Inactivo" : "Sin verificar"} />
+          <FxCheck estado={encargoOk ? "ok" : "pen"} texto={formato === "completa" ? "Encargo conferido" : "Encargo"} valor={formato === "completa" ? textoEncargo(c, hoyMs) : e === "sin" ? "Sin encargo" : e === "vencido" ? "Vencido" : "Vigente"} />
+        </>
+      : <>
+          <FxCheck estado={activo(c) ? "ok" : "pen"} texto="Estado" valor={activo(c) ? "Activo" : "Inactivo"} />
+          {formato === "completa" ? <FxCheck estado="ok" texto="Importadores" valor="Se elige en cada operación" /> : null}
+        </>;
+    const miniChk = ops.length ? (
+      <div className="clp-fx-ren clp-fx-ren-chk">
+        {directo
+          ? <><FxMiniChk ok={padronOk}>{padronOk ? "Padrón activo" : "Padrón sin verificar"}</FxMiniChk><FxMiniChk ok={encargoOk}>{encargoOk ? "Encargo vigente" : "Sin encargo"}</FxMiniChk></>
+          : <FxMiniChk ok={activo(c)}>{activo(c) ? "Activo" : "Inactivo"}</FxMiniChk>}
+      </div>
+    ) : null;
+    const doc = <FxDoc href={c.pdfConstanciaUrl} estado={c.pdfConstanciaUrl ? "Registrada · ver documento" : "Sin constancia registrada"} aviso={!c.pdfConstanciaUrl} />;
+    const cabeza = (
+      <FichaCabeza
+        avatar={<Avatar texto={c.razonSocial} />}
+        ceja={<>Cliente {directo ? "directo" : "forwarder"} · <span className="clp-mono">{c.folio}</span></>}
+        titulo={c.razonSocial}
+        sub={formato === "completa" ? undefined : <><span className="clp-mono">{c.rfc}</span> · {persona(c.rfc)}</>}
+        pills={<PillEstado c={c} />}
+      />
+    );
+    const stats3 = (
+      <div className="clp-fx-stats s3">
+        <FxStat valor={c.operaciones} etiqueta="Operaciones" />
+        <FxStat valor={c.operacionesAbiertas} etiqueta="Activas" />
+        <FxStat valor={formatoMoneda(c.facturado)} etiqueta="Facturado" />
+      </div>
+    );
+    const pie = botonesDetalle(c);
+    if (formato === "completa") {
+      return (
+        <Ficha key={c.id} formato="completa" cabeza={cabeza} pie={pie} apagada={!activo(c)}>
+          <div className="clp-fx-stats">
+            <FxStat valor={c.operaciones} etiqueta="Operaciones" />
+            <FxStat valor={c.operacionesAbiertas} etiqueta="Activas" />
+            <FxStat valor={formatoMoneda(c.facturado)} etiqueta="Facturado" />
+            <FxStat valor={c.ultima ? <span className="clp-mono">{c.ultima.folio}</span> : "—"} etiqueta="Última operación" />
+          </div>
+          <div className="clp-fx-cols clp-fx-3">
+            <div className="clp-fx-col">
+              <section className="clp-fx-crece"><div className="clp-mm-t">Identificación Fiscal</div>
+                <div className="clp-fx-box">
+                  <FxFila etiqueta="RFC" mono>{c.rfc}</FxFila>
+                  <FxFila etiqueta="Persona">{persona(c.rfc)}</FxFila>
+                  <FxFila etiqueta="Domicilio fiscal">{c.domicilio || "—"}</FxFila>
+                  <FxFila etiqueta="C.P.">{cp ?? "—"}</FxFila>
+                </div>
+              </section>
+            </div>
+            <div className="clp-fx-col">
+              <section className="clp-fx-crece">{tituloOps("Ver Todas las Operaciones")}{opsBloque(c, ops)}</section>
+            </div>
+            <div className="clp-fx-col">
+              {ops.length ? <section className="clp-fx-crece"><div className="clp-mm-t">Cumplimiento</div><div className="clp-fx-box">{cumplimiento}</div></section> : null}
+              <section className={ops.length ? "" : "clp-fx-crece"}><div className="clp-mm-t">Constancia Fiscal</div>{doc}</section>
+            </div>
+          </div>
+        </Ficha>
+      );
+    }
+    if (formato === "media") {
+      return (
+        <Ficha key={c.id} formato="media" cabeza={cabeza} pie={pie} apagada={!activo(c)}>
+          {stats3}
+          <div className="clp-fx-cols clp-fx-2m">
+            <div className="clp-fx-col"><section className="clp-fx-crece">{tituloOps("Ver Todas")}{opsBloque(c, ops.slice(0, 4))}</section></div>
+            <div className="clp-fx-col">
+              <section className="clp-fx-crece"><div className="clp-mm-t">Identificación Fiscal</div>
+                <div className="clp-fx-box"><FxFila etiqueta="Domicilio">{c.domicilio || "—"}</FxFila><FxFila etiqueta="C.P.">{cp ?? "—"}</FxFila></div>
+              </section>
+              {ops.length ? <section><div className="clp-mm-t">Cumplimiento</div><div className="clp-fx-box">{cumplimiento}</div></section> : null}
+            </div>
+          </div>
+        </Ficha>
+      );
+    }
+    const abajo = <>{<FxRen icono={<IcoCasa />}>{c.domicilio || "—"}</FxRen>}{miniChk}{doc}</>;
+    if (formato === "columna") {
+      return (
+        <Ficha key={c.id} formato="columna" cabeza={cabeza} pie={pie} apagada={!activo(c)}>
+          {stats3}
+          <section className="clp-fx-crece clp-fx-centro">{tituloOps("Ver Todas")}{opsBloque(c, ops.slice(0, 4))}</section>
+          <div className="clp-fx-abajo">{abajo}</div>
+        </Ficha>
+      );
+    }
+    return (
+      <Ficha
+        key={c.id}
+        formato="horizontal"
+        cabeza={cabeza}
+        pie={pie}
+        apagada={!activo(c)}
+        resumen={<FxResumen partes={[[c.operaciones, c.operaciones === 1 ? "operación" : "operaciones"], [c.operacionesAbiertas, c.operacionesAbiertas === 1 ? "activa" : "activas"], [formatoMoneda(c.facturado), "facturado"]]} />}
+      >
+        <div className="clp-fx-hor">
+          <section className="clp-fx-crece clp-fx-centro">{tituloOps("Ver Todas")}{opsBloque(c, ops.slice(0, 3), true)}</section>
+          <div className="clp-fx-abajo clp-fx-hor-der">{abajo}</div>
+        </div>
+      </Ficha>
+    );
+  };
+
+  const tarjetas = (filas: ClienteVista[]) => {
+    const formato = formatoFicha(filas.length);
+    if (formato !== "chica") return <CuadriculaFichas n={filas.length}>{filas.map((c) => fichaCliente(c, formato))}</CuadriculaFichas>;
+    return (
+    <CuadriculaFichas n={filas.length}>
       {filas.map((c, i) => (
         <article
           key={c.id}
@@ -200,8 +396,9 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
           </div>
         </article>
       ))}
-    </div>
-  );
+    </CuadriculaFichas>
+    );
+  };
 
   const columnas = useMemo<Columna<ClienteVista>[]>(() => [
     { id: "folio", encabezado: "Folio", celda: (c) => <span className="clp-mono font-semibold">{c.folio}</span>, orden: (c) => c.folio, csv: (c) => c.folio },

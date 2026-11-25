@@ -223,6 +223,15 @@ export function columnaTablero(o: {
   return COLUMNA_POR_FASE[o.tipo][Math.min(8, Math.max(1, o.fase)) - 1]
 }
 
+export type EstadoSegmento = 'ok' | 'act' | 'rec' | ''
+
+/** Estado de cada una de las 8 fases, para las barras de avance y las listas de etapas. */
+export function segmentosFase(o: Parameters<typeof columnaTablero>[0]): EstadoSegmento[] {
+  const cerrada = o.estado === 'CERRADA'
+  const rec = columnaTablero(o) === 'reconocimiento'
+  return Array.from({ length: 8 }, (_, i) => (cerrada || i < o.fase - 1 ? 'ok' : i === o.fase - 1 ? (rec ? 'rec' : 'act') : ''))
+}
+
 /**
  * Lo siguiente que hay que hacer en la operación: primero cliente y documentos; después el
  * paso en curso (o en reconocimiento) más temprano; si no hay, el primer pendiente que ya se pueda iniciar.

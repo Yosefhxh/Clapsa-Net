@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, Power, UserRound, UserX } from "lucide-react";
+import { Check, Plus, Power, UserRound, UserX } from "lucide-react";
 import { Download, LayoutGrid, Lock, Pencil, ShieldCheck } from "@/shared/components/ui/iconos";
 import { VacioInicio } from "@/shared/components/ui/EstadoVacio";
 import { useSession } from "@/features/session";
@@ -14,6 +14,7 @@ import { Pill } from "@/shared/components/ui/Pill";
 import { useAccion } from "@/shared/hooks/useAccion";
 import { esHoy, formatoAcceso, formatoFecha } from "@/shared/utils/formato";
 import { CeldaDetalle, CeldaIdentidad, FranjaDetalle } from "@/shared/components/ui/FranjaDetalle";
+import { CuadriculaFichas, Ficha, FichaCabeza, formatoFicha, FxCheck, FxFila, FxStat } from "@/shared/components/ui/Fichas";
 import { cambiarEstadoUsuario } from "../actions/usuarios";
 import { permisosDeRol, ROLES, type MatrizPermisos, type UsuarioFila } from "../roles";
 import { RegistroUsuario } from "./RegistroUsuario";
@@ -32,13 +33,25 @@ const activo = (u: UsuarioFila) => u.estado === "ACTIVO";
 const PillEstado = ({ u }: { u: UsuarioFila }) => <Pill tono={activo(u) ? "ok" : "neutro"}>{activo(u) ? "Activo" : "Inactivo"}</Pill>;
 const PillRol = ({ u }: { u: UsuarioFila }) => <Pill tono={ROLES[u.tipoUsuario].tono}>{ROLES[u.tipoUsuario].nombre}</Pill>;
 
+/** Hace cuánto: «hace 5 min», «hace 3 h», «ayer», «hace 4 días» o la fecha. */
+function hace(fecha: string, ahora: string) {
+  const ts = new Date(fecha).getTime();
+  const m = Math.round((new Date(ahora).getTime() - ts) / 6e4);
+  if (m < 1) return "hace un momento";
+  if (m < 60) return `hace ${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `hace ${h} h`;
+  const d = Math.round(h / 24);
+  return d === 1 ? "ayer" : d < 30 ? `hace ${d} días` : formatoFecha(fecha);
+}
+
 
 type Modo =
   | { tipo: "lista" }
   | { tipo: "saliendo"; editando: UsuarioFila | null; password: boolean }
   | { tipo: "registro"; editando: UsuarioFila | null; password: boolean; n: number };
 
-export function UsuariosVista({ usuarios, ahora, matriz, actividad = {} }: { usuarios: UsuarioFila[]; ahora: string; matriz: MatrizPermisos; actividad?: Record<number, MovimientoUsuario[]> }) {
+export function UsuariosVista({ usuarios, ahora, matriz, actividad = {}, movimientos = {} }: { usuarios: UsuarioFila[]; ahora: string; matriz: MatrizPermisos; actividad?: Record<number, MovimientoUsuario[]>; movimientos?: Record<number, number> }) {
   const { user } = useSession();
   const yo = user?.id ?? null;
   const confirmar = useConfirmar();
@@ -131,8 +144,96 @@ export function UsuariosVista({ usuarios, ahora, matriz, actividad = {} }: { usu
 
   const abrirDetalle = (el: HTMLElement, u: UsuarioFila) => setMorph({ origen: el, usuario: u });
 
-  const tarjetas = (filas: UsuarioFila[]) => (
-    <div className="clp-mgrid">
+
+  /** Todos los permisos que existen en algún rol, y los del rol del usuario. */
+  const todosPermisos = useMemo(() => [...new Set((Object.keys(ROLES) as UsuarioFila["tipoUsuario"][]).flatMap((r) => permisosDeRol(r, matriz)))], [matriz]);
+
+  /** Un solo usuario: ficha completa con permisos, cuenta y actividad. */
+  const fichaCompleta = (u: UsuarioFila) => {
+    const mios = permisosDeRol(u.tipoUsuario, matriz);
+    const movs = actividad[u.id] ?? [];
+    return (
+      <Ficha
+        key={u.id}
+        formato="completa"
+        apagada={!activo(u)}
+        cabeza={<FichaCabeza avatar={<Avatar texto={u.nombre} className="clp-av-redondo" />} ceja={`Usuario · ${ROLES[u.tipoUsuario].nombre}${u.id === yo ? " · Tú" : ""}`} titulo={u.nombre} pills={<PillEstado u={u} />} />}
+        pie={botonesDetalle(u, undefined, true)}
+      >
+        <div className="clp-fx-stats">
+          <FxStat valor={ROLES[u.tipoUsuario].nombre} etiqueta="Rol" />
+          <FxStat valor={acceso(u)} etiqueta="Último acceso" />
+          <FxStat valor={`${mios.length} de ${todosPermisos.length}`} etiqueta="Permisos" />
+          <FxStat valor={movimientos[u.id] ?? 0} etiqueta="Movimientos" />
+        </div>
+        <div className="clp-fx-cols">
+          <div className="clp-fx-col">
+            <section><div className="clp-mm-t">Permisos</div>
+              <div className="clp-fx-box">{todosPermisos.map((t) => { const si = mios.includes(t); return <FxCheck key={t} estado={si ? "ok" : "no"} texto={t} valor={si ? "Permitido" : "Sin acceso"} />; })}</div>
+            </section>
+          </div>
+          <div className="clp-fx-col">
+            <section><div className="clp-mm-t">Cuenta</div>
+              <div className="clp-fx-box"><FxFila etiqueta="Correo">{u.correo}</FxFila><FxFila etiqueta="Estado"><PillEstado u={u} /></FxFila></div>
+            </section>
+            <section><div className="clp-mm-t">Actividad Reciente</div>
+              {movs.length ? (
+                <ul className="clp-fx-act">{movs.slice(0, 5).map((m, i) => <li key={i}><small className="clp-mono">{formatoFecha(m.fecha)}</small><span><b>{m.accion}</b> · <span className="clp-mono">{m.folio}</span></span></li>)}</ul>
+              ) : <div className="clp-fx-vacio"><b>Sin movimientos</b><small>Aún no registra actividad en las operaciones.</small></div>}
+            </section>
+          </div>
+        </div>
+      </Ficha>
+    );
+  };
+
+  /** De 2 a 4 usuarios: tarjeta limpia con rol, permisos, último acceso y movimientos. */
+  const fichaLimpia = (u: UsuarioFila, nMovs: number, conLista: boolean) => {
+    const mios = permisosDeRol(u.tipoUsuario, matriz);
+    const total = Math.max(todosPermisos.length, mios.length, 1);
+    const movs = (actividad[u.id] ?? []).slice(0, nMovs);
+    return (
+      <article key={u.id} className={`clp-mcard clp-mc-full clp-mc-media clp-mc-usr ${activo(u) ? "" : "apagada"} ${resaltar === u.id ? "nueva" : ""}`}>
+        <div className="clp-mm-head clp-mcf-head">
+          <Avatar texto={u.nombre} className="clp-av-redondo" />
+          <div className="clp-mm-tit"><h3>{u.nombre}{u.id === yo ? <span className="clp-mu-tu">Tú</span> : null}</h3><div className="clp-fx-cab-sub">{u.correo}</div></div>
+          <div className="clp-mm-pills"><PillEstado u={u} /></div>
+        </div>
+        <div className="clp-mm-body clp-mcf-body">
+          <div className="clp-usr-cuerpo">
+            <section className="clp-usr-rol">
+              <span className="clp-usr-pill"><PillRol u={u} /></span>
+              <p>{FRASE_ROL[u.tipoUsuario]}</p>
+              <div className="clp-usr-barra"><span><i style={{ width: `${(mios.length / total) * 100}%` }} /></span><small><b>{mios.length} de {total}</b> permisos</small></div>
+              {conLista ? <div className="clp-usr-lista">{mios.map((t) => <span key={t}><Check aria-hidden />{t}</span>)}</div> : null}
+            </section>
+            <section className="clp-usr-act">
+              <small className="clp-usr-t">Último acceso</small>
+              <b className="clp-usr-hora">{acceso(u)}</b>
+              {movs.length ? (
+                <div className="clp-usr-movs">{movs.map((m, i) => <div key={i} className="clp-usr-mov"><b>{m.accion}</b><small><span className="clp-mono">{m.folio}</span> · {hace(m.fecha, ahora)}</small></div>)}</div>
+              ) : <div className="clp-usr-mov clp-usr-sin">Aún no registra actividad</div>}
+            </section>
+          </div>
+        </div>
+        <div className="clp-mm-acc clp-mcf-acc clp-usr-pie">
+          <button type="button" className="clp-fx-link clp-usr-ver" onClick={(e) => abrirDetalle(e.currentTarget.closest("article")!, u)}>Ver permisos ›</button>
+          <span className="sp" />
+          <button type="button" className="clp-usr-ico" title="Restablecer contraseña" aria-label="Restablecer contraseña" onClick={() => abrirRegistro(u, true)}><Lock aria-hidden /></button>
+          {activo(u) || u.id === yo
+            ? <button type="button" className="clp-usr-ico" title="Editar" aria-label="Editar usuario" onClick={() => abrirRegistro(u)}><Pencil aria-hidden /></button>
+            : <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm clp-usr-react" onClick={() => alternarEstado(u)}>Reactivar</button>}
+        </div>
+      </article>
+    );
+  };
+
+  const tarjetas = (filas: UsuarioFila[]) => {
+    const n = filas.length;
+    if (n === 1) return <CuadriculaFichas n={1}>{fichaCompleta(filas[0])}</CuadriculaFichas>;
+    if (formatoFicha(n) !== "chica") return <CuadriculaFichas n={n} className="clp-usr-grid">{filas.map((u) => fichaLimpia(u, n === 4 ? 1 : 3, n === 2))}</CuadriculaFichas>;
+    return (
+    <CuadriculaFichas n={n}>
       {filas.map((u, i) => (
         <article
           key={u.id}
@@ -156,8 +257,9 @@ export function UsuariosVista({ usuarios, ahora, matriz, actividad = {} }: { usu
           <div className="clp-mu-pie"><b>{acceso(u)}</b><small>Último acceso</small></div>
         </article>
       ))}
-    </div>
-  );
+    </CuadriculaFichas>
+    );
+  };
 
   const columnas = useMemo<Columna<UsuarioFila>[]>(() => [
     { id: "nombre", encabezado: "Nombre", celda: (u) => <span className="font-semibold">{u.nombre}{u.id === yo ? <span className="ml-2 text-xs font-normal text-texto-tenue">(tú)</span> : null}</span>, orden: (u) => u.nombre, csv: (u) => u.nombre },
@@ -181,7 +283,7 @@ export function UsuariosVista({ usuarios, ahora, matriz, actividad = {} }: { usu
   const expandir = (u: UsuarioFila) => {
     const n = permisosDeRol(u.tipoUsuario, matriz).length;
     const total = Math.max(totalPermisos, n, 1);
-    const movs = actividad[u.id] ?? [];
+    const movs = (actividad[u.id] ?? []).slice(0, 2);
     return (
       <FranjaDetalle>
         <CeldaIdentidad titulo="Usuario" avatar={<Avatar texto={u.nombre} />} nombre={u.nombre} sub={u.correo} extra={<PillRol u={u} />} />

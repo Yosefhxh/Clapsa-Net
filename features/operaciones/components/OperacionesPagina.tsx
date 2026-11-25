@@ -5,7 +5,7 @@ import { dalCatalogosOperacion, dalConteosInicio, dalListarOperaciones, dalOpcio
 import { OperacionesEsqueleto } from "./OperacionesEsqueleto";
 import { OperacionesVista } from "./OperacionesVista";
 
-type Params = Promise<{ nueva?: string; cliente?: string }>;
+type Params = Promise<{ nueva?: string; cliente?: string; q?: string }>;
 
 async function Datos({ params }: { params: Params }) {
   if (!(await usuarioConPermiso("operaciones.ver"))) return <SinPermiso />;
@@ -22,6 +22,7 @@ async function Datos({ params }: { params: Params }) {
         siguienteFolio={catalogos.siguienteFolio}
         conteos={conteos}
         nueva={p.nueva === "1" ? { cliente: Number(p.cliente) || null } : null}
+        busqueda={p.q?.slice(0, 120)}
       />
     </TrasEsqueleto>
   );

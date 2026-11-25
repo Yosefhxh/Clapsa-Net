@@ -16,6 +16,7 @@ import { useAccion } from "@/shared/hooks/useAccion";
 import { formatoFecha, formatoMoneda } from "@/shared/utils/formato";
 import { CeldaDetalle, CeldaIdentidad, FranjaDetalle } from "@/shared/components/ui/FranjaDetalle";
 import { validarRfc } from "@/shared/utils/validaciones";
+import { CuadriculaFichas, Ficha, FichaCabeza, formatoFicha, FxDoc, FxFila, FxRen, FxResumen, FxStat, type FormatoFicha } from "@/shared/components/ui/Fichas";
 import { cambiarEstadoProveedores } from "../actions/proveedores";
 import type { ProveedorVista } from "../dal/proveedores-dal";
 import { CLASE_TIPO_PROVEEDOR, ETIQUETA_TIPO_PROVEEDOR, type PasoServicio } from "../types";
@@ -35,6 +36,75 @@ const tarifaDesde = (p: ProveedorVista) => {
   return t.length ? Math.min(...t) : null;
 };
 const textoAduanas = (p: ProveedorVista) => (p.aduanas.length ? p.aduanas.join(", ") : "Todas");
+const codigoPostal = (dir: string) => /\b\d{5}\b/.exec(dir ?? "")?.[0] ?? null;
+const telefonoFmt = (t: string) => (t ?? "").replace(/^(\d{3})(\d{3})(\d{4})$/, "$1 $2 $3");
+
+/** Ícono y color de cada servicio según su nombre (marítimo, aéreo, terrestre, almacén, normativa u otros). */
+const SICO: Record<string, { color: string; trazo: React.ReactNode }> = {
+  barco: { color: "#2A48A6", trazo: <><path d="M3 17c2 2 4 2 6 0s4-2 6 0 4 2 6 0" /><path d="M5 14l-1-5h16l-1 5" /><path d="M12 4v5" /><path d="M8 9V6h8v3" /></> },
+  avion: { color: "#4F9FC9", trazo: <path d="M10 3.5a2 2 0 0 1 4 0V9l7 4v2l-7-2v4l2 2v1.5l-4-1-4 1V19l2-2v-4l-7 2v-2l7-4z" /> },
+  camion: { color: "#E0A33A", trazo: <><path d="M3 6h11v10H3z" /><path d="M14 9h4l3 3v4h-7" /><circle cx="7" cy="17.5" r="1.8" /><circle cx="17" cy="17.5" r="1.8" /></> },
+  almacen: { color: "#8C6FD1", trazo: <><path d="M3 10 12 4l9 6v10H3z" /><path d="M7 20v-6h10v6" /><path d="M7 17h10" /></> },
+  escudo: { color: "#2E9E7A", trazo: <><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" /><path d="m9 12 2 2 4-4" /></> },
+  doc: { color: "#7B8BA8", trazo: <><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5" /><path d="M10 13h6M10 17h6" /></> },
+};
+function IcoServicio({ nombre }: { nombre: string }) {
+  const t = nombre.toLowerCase();
+  const k = /mar[ií]timo|naviera/.test(t) ? "barco" : /a[ée]reo/.test(t) ? "avion" : /f\.?t\.?|flete|intermodal|nacional|transporte/.test(t) ? "camion" : /almac|maniobra/.test(t) ? "almacen" : /uva|norma/.test(t) ? "escudo" : "doc";
+  const { color, trazo } = SICO[k];
+  return <span className="clp-fxs-ico" style={{ "--sc": color } as React.CSSProperties}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{trazo}</svg></span>;
+}
+
+/** Servicios y tarifas como mini tarjetas: 1 grande, 2 apiladas y 3 o más en lista. */
+function Servicios({ p }: { p: ProveedorVista }) {
+  const serv = p.servicios;
+  if (!serv.length) return <div className="clp-fx-vacio clp-fx-llena"><b>Sin servicios</b><small>No aparece al asignar proveedor en una operación.</small></div>;
+  const tarifas = serv.map((s) => s.tarifa).filter((x): x is number => x != null);
+  const minT = tarifas.length ? Math.min(...tarifas) : null;
+  const uso = (n: string) => { const u = p.usoPorServicio[n]; return u ? `Usado en ${u.operaciones} ${u.operaciones === 1 ? "operación" : "operaciones"}` : "Sin uso todavía"; };
+  const precio = (t: number | null) => (t != null ? formatoMoneda(t) : "Sin tarifa");
+  const n = serv.length;
+  if (n >= 3) {
+    return (
+      <ul className="clp-fxs-lista">
+        {serv.map((s, i) => (
+          <li key={s.pasoId} style={{ "--k": i } as React.CSSProperties}>
+            <IcoServicio nombre={s.nombre} />
+            <span className="clp-fxs-ln"><b>{s.nombre}</b><small>{uso(s.nombre)}</small></span>
+            <span className="clp-fxs-lt"><b className="clp-mono">{precio(s.tarifa)}</b>{s.tarifa != null && s.tarifa === minT ? <em>Tarifa desde</em> : null}</span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <div className={`clp-fxs ${n === 1 ? "s1" : "s2"}`}>
+      {serv.map((s, i) => {
+        const u = p.usoPorServicio[s.nombre];
+        if (n === 1) {
+          return (
+            <div key={s.pasoId} className="clp-fxs-t" style={{ "--k": i } as React.CSSProperties}>
+              <div className="clp-fxs-cab"><IcoServicio nombre={s.nombre} /><b>{s.nombre}</b></div>
+              <div className="clp-fxs-precio"><b className="clp-mono">{precio(s.tarifa)}</b><small>tarifa por servicio</small></div>
+              <div className="clp-fxs-datos">
+                <span><b>{u?.operaciones ?? 0}</b><small>Operaciones</small></span>
+                <span><b className="clp-mono">{formatoMoneda(u?.total ?? 0)}</b><small>Total pagado</small></span>
+                <span><b>{u?.ultimo ? formatoFecha(u.ultimo) : "—"}</b><small>Último uso</small></span>
+              </div>
+            </div>
+          );
+        }
+        return (
+          <div key={s.pasoId} className="clp-fxs-t" style={{ "--k": i } as React.CSSProperties}>
+            <IcoServicio nombre={s.nombre} />
+            <div className="clp-fxs-txt"><b>{s.nombre}</b><small>{uso(s.nombre)}{u ? ` · ${formatoMoneda(u.total)}` : ""}</small></div>
+            <div className="clp-fxs-tar"><b className="clp-mono">{precio(s.tarifa)}</b>{s.tarifa != null && s.tarifa === minT ? <em>Tarifa desde</em> : null}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export const Categoria = ({ tipo }: { tipo: TipoProveedor }) => <span className={`clp-cat clp-cat-${CLASE_TIPO_PROVEEDOR[tipo]}`}>{ETIQUETA_TIPO_PROVEEDOR[tipo]}</span>;
 const PillEstado = ({ p }: { p: ProveedorVista }) => <Pill tono={activo(p) ? "ok" : "neutro"}>{activo(p) ? "Activo" : "Inactivo"}</Pill>;
@@ -168,8 +238,117 @@ export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbier
 
   const abrirDetalle = (el: HTMLElement, p: ProveedorVista) => setMorph({ origen: el, proveedor: p });
 
-  const tarjetas = (filas: ProveedorVista[]) => (
-    <div className="clp-mgrid">
+
+  const fichaProveedor = (p: ProveedorVista, formato: Exclude<FormatoFicha, "chica">) => {
+    const desde = tarifaDesde(p);
+    const correo = <FxRen icono={<Mail aria-hidden />}><b>{p.correo || "—"}</b></FxRen>;
+    const tel = <FxRen icono={<Phone aria-hidden />}><b className="clp-mono">{telefonoFmt(p.telefono) || "—"}</b></FxRen>;
+    const chips = <div className="clp-fx-chips">{(p.aduanas.length ? p.aduanas : ["Todas las aduanas"]).map((a) => <span key={a}>{a}</span>)}</div>;
+    const doc = <FxDoc href={p.pdfConstanciaUrl} estado={p.pdfConstanciaUrl ? "Registrada · ver documento" : "Sin constancia registrada"} aviso={!p.pdfConstanciaUrl} alAbrir={(el) => verConstancia(p, el.closest("article"))} />;
+    const cabeza = (
+      <FichaCabeza
+        avatar={<Avatar texto={p.razonSocial} />}
+        ceja={`Proveedor · ${ETIQUETA_TIPO_PROVEEDOR[p.tipoProveedor]}`}
+        titulo={p.razonSocial}
+        sub={formato === "completa" ? undefined : <span className="clp-mono">{p.rfc}</span>}
+        pills={formato === "completa" ? <PillEstado p={p} /> : <Categoria tipo={p.tipoProveedor} />}
+      />
+    );
+    const stats3 = (
+      <div className="clp-fx-stats s3">
+        <FxStat valor={p.servicios.length} etiqueta="Servicios" />
+        <FxStat valor={desde != null ? formatoMoneda(desde) : "—"} etiqueta="Tarifa desde" />
+        <FxStat valor={formatoMoneda(p.uso.pagado)} etiqueta="Total pagado" />
+      </div>
+    );
+    const pie = botonesDetalle(p, undefined, true);
+    const props = { cabeza, pie, apagada: !activo(p), className: `clp-mp-full` };
+    if (formato === "completa") {
+      return (
+        <Ficha key={p.id} {...props} formato="completa">
+          <div className="clp-fx-stats">
+            <FxStat valor={p.servicios.length} etiqueta="Servicios" />
+            <FxStat valor={desde != null ? formatoMoneda(desde) : "—"} etiqueta="Tarifa desde" />
+            <FxStat valor={p.uso.operaciones} etiqueta="Operaciones" />
+            <FxStat valor={formatoMoneda(p.uso.pagado)} etiqueta="Total pagado" />
+          </div>
+          <div className="clp-fx-cols clp-fx-3">
+            <div className="clp-fx-col">
+              <section className="clp-fx-crece"><div className="clp-mm-t">Identificación Fiscal</div>
+                <div className="clp-fx-box">
+                  <FxFila etiqueta="RFC" mono>{p.rfc}</FxFila>
+                  <FxFila etiqueta="Persona">{persona(p.rfc)}</FxFila>
+                  <FxFila etiqueta="Domicilio">{p.direccion || "—"}</FxFila>
+                  <FxFila etiqueta="C.P.">{codigoPostal(p.direccion) ?? "—"}</FxFila>
+                  <FxFila etiqueta="Alta">{formatoFecha(p.fechaAlta)}</FxFila>
+                </div>
+              </section>
+            </div>
+            <div className="clp-fx-col"><section className="clp-fx-crece"><div className="clp-mm-t">Servicios y Tarifas</div><Servicios p={p} /></section></div>
+            <div className="clp-fx-col">
+              <section><div className="clp-mm-t">Contacto</div>
+                <div className="clp-fx-box clp-fx-contacto">
+                  <div className="clp-fx-ct"><Mail aria-hidden /><b>{p.correo || "—"}</b></div>
+                  <div className="clp-fx-ct"><Phone aria-hidden /><b className="clp-mono">{telefonoFmt(p.telefono) || "—"}</b></div>
+                </div>
+              </section>
+              <section className="clp-fx-crece"><div className="clp-mm-t">Cobertura</div>{chips}</section>
+              <section><div className="clp-mm-t">Constancia Fiscal</div>{doc}</section>
+            </div>
+          </div>
+        </Ficha>
+      );
+    }
+    if (formato === "media") {
+      return (
+        <Ficha key={p.id} {...props} formato="media">
+          {stats3}
+          <div className="clp-fx-cols clp-fx-2m">
+            <div className="clp-fx-col"><section className="clp-fx-crece"><div className="clp-mm-t">Servicios y Tarifas</div><Servicios p={p} /></section></div>
+            <div className="clp-fx-col">
+              <section className="clp-fx-crece"><div className="clp-mm-t">Contacto</div>
+                <div className="clp-fx-box clp-fx-contacto">
+                  <div className="clp-fx-ct"><Mail aria-hidden /><b>{p.correo || "—"}</b></div>
+                  <div className="clp-fx-ct"><Phone aria-hidden /><b className="clp-mono">{telefonoFmt(p.telefono) || "—"}</b></div>
+                </div>
+              </section>
+              <section><div className="clp-mm-t">Cobertura</div>{chips}</section>
+              <section><div className="clp-mm-t">Constancia Fiscal</div>{doc}</section>
+            </div>
+          </div>
+        </Ficha>
+      );
+    }
+    if (formato === "columna") {
+      return (
+        <Ficha key={p.id} {...props} formato="columna">
+          {stats3}
+          <section className="clp-fx-crece clp-fx-centro"><div className="clp-mm-t">Servicios y Tarifas</div><Servicios p={p} /></section>
+          <div className="clp-fx-abajo">{correo}{tel}{chips}{doc}</div>
+        </Ficha>
+      );
+    }
+    const primeros = { ...p, servicios: p.servicios.slice(0, 3) };
+    return (
+      <Ficha
+        key={p.id}
+        {...props}
+        formato="horizontal"
+        resumen={<FxResumen partes={[[desde != null ? formatoMoneda(desde) : "—", "tarifa desde"], [formatoMoneda(p.uso.pagado), "pagado"], [p.uso.operaciones, p.uso.operaciones === 1 ? "operación" : "operaciones"]]} />}
+      >
+        <div className="clp-fx-hor">
+          <section className="clp-fx-crece clp-fx-centro"><div className="clp-mm-t">Servicios y Tarifas</div><Servicios p={primeros} />{p.servicios.length > 3 ? <small className="clp-fx-hor-mas">+{p.servicios.length - 3} más</small> : null}</section>
+          <div className="clp-fx-abajo clp-fx-hor-der">{correo}{tel}{chips}{doc}</div>
+        </div>
+      </Ficha>
+    );
+  };
+
+  const tarjetas = (filas: ProveedorVista[]) => {
+    const formato = formatoFicha(filas.length);
+    if (formato !== "chica") return <CuadriculaFichas n={filas.length}>{filas.map((p) => fichaProveedor(p, formato))}</CuadriculaFichas>;
+    return (
+    <CuadriculaFichas n={filas.length}>
       {filas.map((p, i) => {
         const desde = tarifaDesde(p);
         return (
@@ -212,8 +391,9 @@ export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbier
           </article>
         );
       })}
-    </div>
-  );
+    </CuadriculaFichas>
+    );
+  };
 
   const columnas = useMemo<Columna<ProveedorVista>[]>(() => [
     { id: "razon", encabezado: "Razón social", celda: (p) => <span className="inline-block max-w-[280px] truncate align-middle font-semibold">{p.razonSocial}</span>, orden: (p) => p.razonSocial, csv: (p) => p.razonSocial },

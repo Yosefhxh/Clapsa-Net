@@ -24,6 +24,8 @@ export interface ProveedorVista {
   uso: { pagado: number; operaciones: number };
   /** Su asignación más reciente con costo. */
   ultimaAsignacion: { folio: string; servicio: string; monto: number; fecha: string } | null;
+  /** Uso de cada servicio (por nombre): en cuántas operaciones, cuánto se ha pagado y cuándo fue el último. */
+  usoPorServicio: Record<string, { operaciones: number; total: number; ultimo: string | null }>;
 }
 
 /** Proveedores con sus servicios y uso en operaciones. */
@@ -63,6 +65,16 @@ export async function dalObtenerProveedores(): Promise<ProveedorVista[]> {
     ultimaAsignacion: (() => {
       const u = p.traficoPasos.filter((tp) => tp.costo != null).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0];
       return u ? { folio: u.trafico.referenciaAutomatica, servicio: u.paso.nombre, monto: Number(u.costo), fecha: u.updatedAt.toISOString() } : null;
+    })(),
+    usoPorServicio: (() => {
+      const uso: Record<string, { ops: Set<string>; total: number; ultimo: Date | null }> = {};
+      for (const tp of p.traficoPasos) {
+        const u = (uso[tp.paso.nombre] ??= { ops: new Set(), total: 0, ultimo: null });
+        u.ops.add(tp.traficoId);
+        u.total += tp.costo == null ? 0 : Number(tp.costo);
+        if (!u.ultimo || tp.updatedAt > u.ultimo) u.ultimo = tp.updatedAt;
+      }
+      return Object.fromEntries(Object.entries(uso).map(([k, u]) => [k, { operaciones: u.ops.size, total: Math.round(u.total * 100) / 100, ultimo: u.ultimo?.toISOString() ?? null }]));
     })(),
   }));
 }
