@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Loader2, MessageSquare, Plus, Send } from "lucide-react";
+import { Check, ChevronDown, Loader2, MessageSquare, Plus, Send } from "lucide-react";
 import { Lock, Pencil, Trash2 } from "@/shared/components/ui/iconos";
 import { Pill } from "@/shared/components/ui/Pill";
 import type { HitoOperativo } from "@prisma/client";
@@ -207,6 +207,18 @@ export function TabEtapas({ op, proveedores, fase: faseSel, alElegirFase }: Prop
   return (
     <div className="clp-pe">
       <nav className="clp-card clp-pe-nav" aria-label="Etapas del Proceso">
+        {/* Celular: selector «Etapa N de 8» en lugar de la lista. */}
+        <label className="clp-pe-sel">
+          <span className="sr-only">Etapa del Proceso</span>
+          <select value={sel.fase} onChange={(e) => elegir(Number(e.target.value))}>
+            {resumen.map((r) => (
+              <option key={r.fase} value={r.fase}>
+                Etapa {r.fase} de {resumen.length} · {tituloPalabras(r.nombre)}{r.completa ? " ✓" : r.fase === op.fase && !cerrada ? " (actual)" : ""}
+              </option>
+            ))}
+          </select>
+          <ChevronDown aria-hidden />
+        </label>
         <div ref={etapasRef} className="clp-pe-etapas" style={{ "--clp-pe-avance": `${(linea / resumen.length) * 100}%` } as React.CSSProperties}>
           {resumen.map((r) => (
             <button key={r.fase} type="button" aria-current={r.fase === sel.fase} title={r.estado} onClick={() => elegir(r.fase)}>

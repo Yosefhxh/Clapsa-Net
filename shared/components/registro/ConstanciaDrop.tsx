@@ -47,7 +47,8 @@ export function ConstanciaDrop({ estado, info, encima, ayuda, campos, urlGuardad
       {estado === "vacio" ? (
         <>
           <div className="clp-rd-ico"><Upload aria-hidden /></div>
-          <b>Arrastra aquí la Constancia de Situación Fiscal (PDF) o haz clic para explorar</b>
+          <b className="max-sm:hidden">Arrastra aquí la Constancia de Situación Fiscal (PDF) o haz clic para explorar</b>
+          <b className="sm:hidden">Toca para subir la Constancia de Situación Fiscal (PDF)</b>
           <small>{ayuda} · Solo PDF, máximo 5 MB</small>
           <span className="clp-btn clp-btn-secondary clp-btn-sm clp-rd-btn"><FileText className="h-4 w-4" aria-hidden />Explorar Archivos</span>
         </>

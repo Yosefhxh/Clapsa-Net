@@ -3785,3 +3785,85 @@
     .clp-opf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 }
+
+/* =====================================================================
+   Celular (<640 px): una columna compacta, barra de menú abajo, cápsula
+   mínima, selector de etapa y «Completar» fijo al pie.
+   ===================================================================== */
+@layer components {
+  /* Barra inferior con 5 accesos: los 4 módulos y «Más», que abre Usuarios y Configuración. */
+  .clp-tabbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-linea); background: #fff; box-shadow: 0 -6px 18px -12px rgb(17 40 105 / 0.35); }
+  .clp-tabbar-i { all: unset; box-sizing: border-box; display: flex; min-width: 0; min-height: 52px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 12px; font-size: 11px; font-weight: 600; color: var(--color-texto-suave); cursor: pointer; }
+  .clp-tabbar-i svg { width: 22px; height: 22px; }
+  .clp-tabbar-i span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .clp-tabbar-i.activa { background: var(--color-cielo); color: var(--color-aduanaBlue); }
+  .clp-tabbar-i:focus-visible { outline: 2px solid var(--color-aduanaBlue); outline-offset: -2px; }
+  .clp-tabbar-fondo { position: fixed; inset: 0; z-index: 44; background: rgb(15 23 42 / 0.3); }
+  .clp-tabbar-mas { position: fixed; right: 10px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 45; display: flex; min-width: 200px; flex-direction: column; gap: 2px; margin: 0; padding: 6px; border: 1px solid var(--color-linea); border-radius: 14px; background: #fff; box-shadow: 0 16px 32px -14px rgb(17 40 105 / 0.45); list-style: none; animation: clp-esq-aparece 0.2s cubic-bezier(.22, 1, .36, 1); }
+  .clp-tabbar-mas a { display: flex; min-height: 44px; align-items: center; gap: 10px; padding: 0 12px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--color-texto); }
+  .clp-tabbar-mas a.activa { background: var(--color-cielo); color: var(--color-aduanaBlue); }
+  .clp-tabbar-mas svg { width: 18px; height: 18px; }
+
+  /* Selector de etapa: solo en celular. */
+  .clp-pe-sel { position: relative; display: none; }
+  .clp-pe-sel select { width: 100%; min-height: 46px; padding: 0 40px 0 14px; appearance: none; border: 1px solid var(--color-linea); border-radius: 12px; background: #fff; font-size: 16px; font-weight: 600; color: var(--color-aduanaBlue); }
+  .clp-pe-sel svg { position: absolute; top: 50%; right: 14px; width: 18px; height: 18px; color: var(--color-aduanaBlue); pointer-events: none; transform: translateY(-50%); }
+
+  @media (max-width: 639px) {
+    /* Una columna compacta. */
+    .clp-dt-altcont > .clp-mgrid, .clp-opg, .clp-opg:is(.g1, .g2, .g3, .g4, .g6, .gmas) { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: 12px; }
+    .clp-mcard { padding: 16px; }
+    .clp-opf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* Panel de control apilado en una columna. */
+    .clp-hm { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: none !important; grid-template-areas: none !important; }
+    .clp-hm > .clp-hm-wg { grid-area: auto !important; }
+    .clp-hm-etapas { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; }
+    .clp-hm-et .clp-hm-flecha { display: none; }
+    .clp-hm-head > div:last-child { flex-wrap: wrap; flex-shrink: 1; }
+    .clp-hm-dias { gap: 2px; }
+    /* Ficha completa en una columna. */
+    :where(.clp-mc-full) .clp-fx-cols, :where(.clp-mc-full) .clp-fx-cols:is(.clp-fx-3, .clp-fx-2m) { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    :where(.clp-mc-full) .clp-fx-cols > .clp-fx-col { grid-column: auto; }
+    :where(.clp-mc-full) .clp-fx-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .clp-mgrid.ad1 .clp-mcard.clp-mc-full .clp-mcf-body { grid-template-columns: minmax(0, 1fr); }
+    .clp-mc-full .clp-mcf-head, .clp-mc-full .clp-mcf-body, .clp-mc-full .clp-mcf-acc { padding-inline: 16px; }
+    /* Cápsula mínima: folio y tipo arriba; cliente y etapa abajo. El fijo de «Completar» compensa el margen del contenido (24 px). */
+    .clp-ob3 > .clp-ob3-suave { display: none; }
+    .clp-ob3 > .clp-ob2-etapa { order: 2; margin-top: 8px; margin-left: 8px; }
+    .clp-ob3 > .clp-ob3-i.clp-ob3-cli { order: 2; flex: 1 1 0; margin-top: 8px; padding-left: 4px; border-left: 0; font-size: 0.9375rem; }
+    .clp-op-barra.clp-ob3 { padding: 10px 12px; }
+    .clp-ob3-ref b { font-size: 1.0625rem; }
+    /* Proceso: selector de etapa y «Completar» fijo al pie. */
+    .clp-pe-sel { display: block; }
+    .clp-pe-etapas { display: none; }
+    .clp-pe-nav { gap: 10px; }
+    .clp-pe-etapa > .clp-ox-acc { position: sticky; bottom: -24px; z-index: 6; margin: 0 -20px -20px; padding: 12px 20px; border-top: 1px solid var(--color-linea); border-radius: 0 0 14px 14px; background: #fff; box-shadow: 0 -8px 16px -14px rgb(17 40 105 / 0.4); }
+    /* Pasos de la etapa: el estado y las acciones bajan debajo del nombre. */
+    .clp-pe-pasos li { grid-template-columns: 10px minmax(0, 1fr); row-gap: 8px; }
+    .clp-pe-pasos li > .clp-pe-paso-der { grid-column: 2; justify-content: flex-start; flex-wrap: wrap; }
+    /* Datos generales en una columna. */
+    .clp-ox-datos { grid-template-columns: minmax(0, 1fr); }
+    /* Paneles laterales a pantalla completa. */
+    .clp-drawer, .clp-drawer-lg { max-width: none; }
+    /* La barra de etapas del costado no cabe: la cápsula ya dice la etapa. */
+    .clp-ox-cuerpo.con-barra { grid-template-columns: minmax(0, 1fr); }
+    .clp-ox-etbar { display: none; }
+    /* Evita el zoom automático al escribir. */
+    input, select, textarea { font-size: 16px !important; }
+  }
+
+  /* Pantallas táctiles: las acciones que aparecían al pasar el cursor quedan visibles y los objetivos miden 44 px. */
+  @media (hover: none) and (pointer: coarse) {
+    .clp-ox-cont-x, .clp-ox-gc-acc, .clp-ox-cg-f.det .clp-ib, .clp-bd-ver { opacity: 1; transform: none; }
+    .clp-btn, .clp-ord-btn, .clp-tabs2 button, .clp-pe-etapas button, .clp-dt-chip { min-height: 44px; }
+    .clp-ib, .clp-ox-cont-x, .clp-ap-btn, .clp-op-ir, .clp-icon-btn, .clp-ox-servs-ir, .clp-hm-ocultar, .clp-ox-cg-f.det .clp-ib { min-width: 44px; min-height: 44px; }
+    .clp-input, .clp-rc-input, .clp-dt-buscar input { min-height: 44px; }
+  }
+}
+
+/* Celular: el encabezado de cada página queda alineado a la izquierda y los botones bajan si no caben. */
+@layer utilities {
+  @media (max-width: 639px) {
+    .clp-page-head { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  }
+}

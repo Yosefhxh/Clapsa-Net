@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ChevronUp, Download, List, Search } from "@/shared/components/ui/iconos";
 import { VacioFiltro } from "./EstadoVacio";
+import { usePantalla } from "@/shared/hooks/usePantalla";
 
 export interface Columna<T> {
   id: string;
@@ -137,7 +138,9 @@ export function DataTable<T>({
   const enPaginaAlt = visibles.slice(paginaAltActual * porPaginaAlt, (paginaAltActual + 1) * porPaginaAlt);
   const seleccionadas = filas.filter((f) => seleccion.has(idFila(f)));
   const todasMarcadas = enPagina.length > 0 && enPagina.every((f) => seleccion.has(idFila(f)));
-  const enAlt = vistaAlterna != null && modo === "alt";
+  // En celular la tabla no cabe: si hay vista de tarjetas, se usa siempre esa.
+  const celular = usePantalla() === "celular";
+  const enAlt = vistaAlterna != null && (modo === "alt" || celular);
 
   // El detalle se abre deslizando hacia abajo una vez montado.
   useEffect(() => {
@@ -248,7 +251,7 @@ export function DataTable<T>({
             <Download className="h-4 w-4" /> Exportar
           </button>
         ) : null}
-        {vistaAlterna ? (
+        {vistaAlterna && !celular ? (
           <div className="clp-vista-sw" role="group" aria-label="Tipo de Vista">
             <button type="button" title={vistaAlterna.etiqueta} aria-label={vistaAlterna.etiqueta} aria-pressed={modo === "alt"} onClick={() => cambiarModo("alt")}>{vistaAlterna.icono}</button>
             <button type="button" title="Tabla" aria-label="Tabla" aria-pressed={modo === "tabla"} onClick={() => cambiarModo("tabla")}><List aria-hidden /></button>

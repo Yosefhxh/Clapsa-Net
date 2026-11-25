@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Truck, BriefcaseBusiness, UserRound, type LucideIcon } from "lucide-react";
+import { Truck, BriefcaseBusiness, UserRound, Ellipsis, type LucideIcon } from "lucide-react";
 import { Home, Building2, Settings } from "@/shared/components/ui/iconos";
 import { MenuItem } from "./MenuItem";
 
@@ -27,11 +29,57 @@ const MENU_CUENTA: MenuLink[] = [
   { id: "configuracion", label: "Configuración", icon: Settings, href: "/configuracion", match: "/configuracion" },
 ];
 
+const activo = (pathname: string, match: string) =>
+  match === "/" ? pathname === "/" : pathname === match || pathname.startsWith(`${match}/`);
+
+/**
+ * Celular: barra fija abajo con 5 accesos (los 4 módulos y «Más», que abre Usuarios y Configuración).
+ */
+export function BarraInferior() {
+  const pathname = usePathname();
+  // «Más» recuerda en qué ruta se abrió: al navegar a otra, queda cerrado solo.
+  const [abiertoEn, setAbiertoEn] = useState<string | null>(null);
+  const mas = abiertoEn === pathname;
+  const setMas = (v: boolean | ((x: boolean) => boolean)) => setAbiertoEn((typeof v === "function" ? v(mas) : v) ? pathname : null);
+  const enCuenta = MENU_CUENTA.some((m) => activo(pathname, m.match));
+  useEffect(() => {
+    if (!mas) return;
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") setAbiertoEn(null); };
+    document.addEventListener("keydown", tecla);
+    return () => document.removeEventListener("keydown", tecla);
+  }, [mas]);
+  return (
+    <>
+      {mas ? <div className="clp-tabbar-fondo" onClick={() => setMas(false)} aria-hidden="true" /> : null}
+      {mas ? (
+        <ul id="clp-tabbar-mas" className="clp-tabbar-mas" aria-label="Más opciones">
+          {MENU_CUENTA.map((m) => (
+            <li key={m.id}>
+              <Link href={m.href} className={activo(pathname, m.match) ? "activa" : ""} aria-current={activo(pathname, m.match) ? "page" : undefined}>
+                <m.icon aria-hidden />{m.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <nav className="clp-tabbar" aria-label="Menú principal">
+        {MENU_PRINCIPAL.map((m) => (
+          <Link key={m.id} href={m.href} className={`clp-tabbar-i ${activo(pathname, m.match) ? "activa" : ""}`} aria-current={activo(pathname, m.match) ? "page" : undefined}>
+            <m.icon aria-hidden /><span>{m.id === "home" ? "Inicio" : m.label}</span>
+          </Link>
+        ))}
+        <button type="button" className={`clp-tabbar-i ${enCuenta || mas ? "activa" : ""}`} aria-expanded={mas} aria-controls="clp-tabbar-mas" onClick={() => setMas((v) => !v)}>
+          <Ellipsis aria-hidden /><span>Más</span>
+        </button>
+      </nav>
+    </>
+  );
+}
+
 export function SidebarMenuContent() {
   const pathname = usePathname();
 
-  const isActive = (match: string) =>
-    match === "/" ? pathname === "/" : pathname === match || pathname.startsWith(`${match}/`);
+  const isActive = (match: string) => activo(pathname, match);
 
   const renderItem = (item: MenuLink) => (
     <MenuItem
