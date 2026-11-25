@@ -2697,7 +2697,7 @@
   :where(.clp-mc-full) .clp-fx-doc-ico svg { width: 20px; height: 20px; }
   :where(.clp-mc-full) .clp-fx-doc b { display: block; font-size: 15px; font-weight: 600; color: var(--color-titulo); }
   :where(.clp-mc-full) .clp-fx-doc small { font-size: 13px; color: #23805F; font-weight: 600; }
-  :where(.clp-mc-full) .clp-fx-doc small.clp-aviso { color: #B26A12; }
+  :where(.clp-mc-full) .clp-fx-doc small.aviso { color: #B26A12; }
   :where(.clp-mc-full) .clp-fx-doc-ir { color: #8F9AB3; }
   :where(.clp-mc-full) .clp-fx-doc-ir svg { width: 16px; height: 16px; }
   :where(.clp-mc-full) .clp-fx-doc:hover .clp-fx-doc-ir { color: var(--color-aduanaBlue); }
@@ -2762,8 +2762,8 @@
   .clp-mc-full .clp-fx-stat b { font-size: 24px; }
   .clp-mc-full .clp-fx-col { gap: 16px; }
   :where(.clp-mc-full) .clp-fxo-pie .sp { flex: 1; }
-  :where(.clp-mc-full) .clp-fx-stat.clp-aviso { background: #FDF8EE; border-color: #F2DDB4; }
-  :where(.clp-mc-full) .clp-fx-stat.clp-aviso b { color: #8F5A0A; }
+  :where(.clp-mc-full) .clp-fx-stat.aviso { background: #FDF8EE; border-color: #F2DDB4; }
+  :where(.clp-mc-full) .clp-fx-stat.aviso b { color: #8F5A0A; }
   :where(.clp-mc-full) .clp-fx-tenue { font-style: normal; font-weight: 500; color: var(--color-texto-tenue); font-family: inherit; }
   :where(.clp-mc-full) ul.clp-fx-serv.clp-fx-llena li { flex: 1 1 auto; align-items: center; }
   :where(.clp-mc-full) .clp-fx-serv-n { display: flex; flex-direction: column; gap: 3px; }
@@ -3051,6 +3051,9 @@
 /* Ficha completa: si los datos reales no caben, el cuerpo se desplaza por dentro (el pie queda fijo). */
 @layer components {
   .clp-mgrid.ad1 .clp-mcard.clp-mc-full .clp-mcf-body { overflow-y: auto; }
+
+  /* Ficha horizontal: los requisitos pendientes no se enciman sobre el enlace; el avance queda en el contador y la barra. */
+  .clp-mc-hor .clp-fx-prep-lista { overflow: hidden; }
 
   /* Operaciones con 5 en la página: 3 arriba y 2 abajo, sin dejar hueco. */
   @media (min-width: 1280px) {
