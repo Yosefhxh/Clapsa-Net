@@ -29,6 +29,8 @@ interface Props {
   nueva: { cliente: number | null } | null;
   /** Búsqueda con la que llega la vista (desde «Ver Todas» en la ficha de un cliente). */
   busqueda?: string;
+  /** Columna del tablero con la que se abre filtrada (desde el Panel de Control). */
+  estado?: string;
   conteos?: { clientes: number; proveedores: number; abiertas: number };
 }
 
@@ -240,7 +242,7 @@ function FichaOperacion({ o, n, i, ahora, abrir }: { o: OperacionResumen; n: 1 |
 
 type Modo = { tipo: "lista" } | { tipo: "saliendo"; cliente: number | null } | { tipo: "registro"; cliente: number | null };
 
-export function OperacionesVista({ operaciones, opciones, aduanas, claves, documentos, patente, siguienteFolio, nueva, conteos, busqueda }: Props) {
+export function OperacionesVista({ operaciones, opciones, aduanas, claves, documentos, patente, siguienteFolio, nueva, conteos, busqueda, estado }: Props) {
   const router = useRouter();
   const { puede } = useSession();
   const puedeOperar = puede("operaciones.operar");
@@ -248,7 +250,7 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
   const [volviendo, setVolviendo] = useState(false);
   const [resaltar, setResaltar] = useState<string | null>(null);
   /** Estado elegido en la franja de la cuadrícula y página de tarjetas. */
-  const [estadoSel, setEstadoSel] = useState<ColumnaTablero | null>(null);
+  const [estadoSel, setEstadoSel] = useState<ColumnaTablero | null>(() => (COLUMNAS_TABLERO.find((c) => c.id === estado)?.id ?? null));
   const [pagina, setPagina] = useState(0);
   /** Momento de la carga, para calcular días en proceso sin leer el reloj en cada render. */
   const [ahora] = useState(() => Date.now());

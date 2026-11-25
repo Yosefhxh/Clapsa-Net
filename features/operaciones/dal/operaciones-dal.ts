@@ -113,6 +113,7 @@ function aResumen(t: TraficoResumen, requisitos: Map<string, { requisito: Requis
     cerradaEn: iso(t.cerradaEn),
     pagosTerceros: { total: sumaServicios, cuantos: servicios.length, porServicio: [...porServicio].map(([nombre, monto]) => ({ nombre, monto })) },
     cuentaTotal,
+    impuestos: t.cargos.filter((c) => c.tipo === 'CONTRIBUCION').reduce((a, c) => a + Number(c.monto), 0),
     documentos: {
       aprobados: obligatorios.filter(([tipo]) => aprobado(tipo)).length,
       requeridos: obligatorios.length,
