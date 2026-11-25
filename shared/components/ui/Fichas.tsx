@@ -8,15 +8,17 @@ import { ExternalLink, FileText } from "@/shared/components/ui/iconos";
  */
 export type FormatoFicha = "completa" | "media" | "columna" | "horizontal" | "chica";
 
-export const formatoFicha = (n: number): FormatoFicha =>
-  n === 1 ? "completa" : n === 2 ? "media" : n === 3 ? "columna" : n === 4 ? "horizontal" : "chica";
+/** En tableta y celular, con 2 o más registros, siempre tarjeta chica: las fichas detalladas no caben a lo ancho. */
+export const formatoFicha = (n: number, angosta = false): FormatoFicha =>
+  n === 1 ? "completa" : angosta ? "chica" : n === 2 ? "media" : n === 3 ? "columna" : n === 4 ? "horizontal" : "chica";
 
 /** Clases de la cuadrícula: columnas y filas según la cantidad, siempre a todo el alto. */
 export const claseCuadricula = (n: number) =>
   n === 1 ? "ad1" : n === 2 ? "ad2 ad-media" : n === 3 ? "ad3 ad-media" : n === 4 ? "ad4 ad-media" : n === 5 ? "ad5" : n === 6 ? "ad6" : n === 7 ? "ad7" : "ad8";
 
-export function CuadriculaFichas({ n, className = "", children }: { n: number; className?: string; children: ReactNode }) {
-  return <div className={`clp-mgrid ${claseCuadricula(n)} ${className}`}>{children}</div>;
+/** `chica`: tarjetas chicas aunque sean menos de 5 (tableta y celular), sin los ajustes de las fichas detalladas. */
+export function CuadriculaFichas({ n, chica = false, className = "", children }: { n: number; chica?: boolean; className?: string; children: ReactNode }) {
+  return <div className={`clp-mgrid ${claseCuadricula(chica ? Math.max(n, 5) : n)} ${className}`}>{children}</div>;
 }
 
 const CLASE_FORMATO: Record<Exclude<FormatoFicha, "chica">, string> = {

@@ -20,6 +20,8 @@ type Riel = { x: number; y: number; w: number; h: number; pct: number };
 function medirRiel(): Riel | null {
   const menu = document.querySelector<HTMLElement>(".clp-pe-etapas");
   if (menu) {
+    // En tableta las etapas son chips en una fila: no hay riel vertical que animar.
+    if (getComputedStyle(menu).flexDirection === "row") return null;
     const q = menu.getBoundingClientRect();
     const pct = parseFloat(getComputedStyle(menu).getPropertyValue("--clp-pe-avance")) || 0;
     return { x: q.left, y: q.top + 4, w: 3, h: q.height - 8, pct };
@@ -27,6 +29,7 @@ function medirRiel(): Riel | null {
   const segs = [...document.querySelectorAll<HTMLElement>(".clp-ox-etbar-s")];
   if (!segs.length) return null;
   const a = segs[0].getBoundingClientRect(), z = segs[segs.length - 1].getBoundingClientRect();
+  if (!a.height) return null;
   const ok = segs.findIndex((x) => !x.classList.contains("ok"));
   return { x: a.left + 7, y: a.top, w: 6, h: z.bottom - a.top, pct: ((ok < 0 ? segs.length : ok) / segs.length) * 100 };
 }

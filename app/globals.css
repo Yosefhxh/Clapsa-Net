@@ -140,7 +140,7 @@
    * El nav ya tiene 12px de margen (my-3), así que el desfase completa el
    * padding superior del <main>: py-6 (24px) en tablet y pt-12 (48px) en escritorio.
    */
-  @media (min-width: 48rem) {
+  @media (min-width: 40rem) {
     .clp-nav {
       --clp-capsula-arriba: 12px;
       --clp-capsula-abajo: 12px;
@@ -177,7 +177,7 @@
     }
   }
 
-  @media (min-width: 48rem) {
+  @media (min-width: 40rem) {
 
     .clp-nav-item {
       position: relative;
@@ -962,8 +962,8 @@
   }
   @keyframes clp-gira { to { transform: rotate(360deg); } }
 
-  /* ===== Menú lateral (desde tablet): cápsulas blancas como en la maqueta ===== */
-  @media (min-width: 48rem) {
+  /* ===== Menú lateral (desde tableta, 640 px): cápsulas blancas como en la maqueta ===== */
+  @media (min-width: 40rem) {
     .clp-capsula {
       background: #fff;
       border: 1px solid var(--color-linea);
@@ -1034,7 +1034,7 @@
   .clp-perfil-x { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 50%; color: var(--color-texto-tenue); }
   .clp-perfil-x svg { width: 15px; height: 15px; }
   .clp-perfil-x:hover, .clp-perfil-x:focus-visible { background: var(--color-tinte); color: var(--color-aduanaBlue); outline: none; }
-  @media (max-width: 47.99rem) {
+  @media (max-width: 39.99rem) {
     /* En celular la cápsula no cabe en una línea: se muestra solo nombre y salir. */
     .clp-perfil-ing, .clp-perfil-ing + .clp-perfil-sep { display: none; }
   }
@@ -3211,7 +3211,7 @@
   .clp-ox-barra-viaje { position: fixed; z-index: 40; border-radius: 6px; pointer-events: none; }
   .clp-riel-oculto.clp-pe-etapas::before, .clp-riel-oculto.clp-pe-etapas::after { opacity: 0; }
   @media (prefers-reduced-motion: reduce) { .clp-ox-cuerpo > .clp-op-panel { animation: none; } }
-  @media (max-width: 767px) { .clp-ox-cuerpo.con-barra { grid-template-columns: minmax(0, 1fr); } .clp-ox-etbar { display: none; } }
+  @media (max-width: 639px) { .clp-ox-cuerpo.con-barra { grid-template-columns: minmax(0, 1fr); } .clp-ox-etbar { display: none; } }
 }
 
 /* Pagos a terceros: gastos como tarjetas, resumen por servicio y un panel para agregar o editar. */
@@ -3692,4 +3692,96 @@
 @media (prefers-reduced-motion: reduce) {
   .clp-pe-obs, .clp-pe-obs.cerrando, .clp-pe-obs.borrando textarea, .clp-pe-obs-btn.entra, .clp-btn.clp-ox-completando::before, .clp-ox-pill-ok, .clp-pe-etapa.clp-ox-brillo, .clp-pe-etapa.clp-ox-brillo::after, .clp-ox-sacude, .clp-de-t.aparece { animation: none; }
   .clp-de-zona.cargando::before, .clp-de-t.cargando::before { animation: none; transform: scaleY(1); }
+}
+
+/* =====================================================================
+   Laptop chica (1024–1279 px) y tableta (640–1023 px)
+   Máximo 3 columnas en laptop chica y 2 en tableta; en tableta, con un
+   número impar, el último ocupa la fila completa. Debajo de escritorio
+   las fichas toman su altura natural y la página se desplaza.
+   ===================================================================== */
+@layer components {
+  @media (max-width: 1279px) {
+    .clp-dt-altcont > .clp-mgrid { grid-auto-rows: minmax(190px, auto); }
+    .clp-dt-altcont > .clp-mgrid > * { grid-column: auto; }
+    .clp-opg-cont { flex: 0 0 auto; }
+    .clp-opg, .clp-opg:is(.g1, .g2, .g3, .g4, .g6, .gmas) { grid-template-rows: none; grid-auto-rows: auto; }
+    .clp-opg > * { grid-column: auto; }
+    .clp-opf { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .clp-opc-h > b, .clp-opf-head .clp-mono { white-space: nowrap; }
+    /* Ficha completa (1 registro): las 3 columnas internas pasan a 2 y la última baja a todo el ancho. */
+    :where(.clp-mc-full) .clp-fx-cols.clp-fx-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    :where(.clp-mc-full) .clp-fx-3 > .clp-fx-col:last-child { grid-column: 1 / -1; }
+    :where(.clp-mc-full) .clp-fx-3 .clp-fx-fila { grid-template-columns: 96px minmax(0, 1fr); }
+    /* Panel de control: cada widget toma la altura de su contenido y los botones del encabezado no se parten. */
+    .clp-hm-lista li { flex: 0 0 auto; min-height: 72px; }
+    .clp-hm-head > div:last-child { flex-wrap: nowrap; flex-shrink: 0; }
+    /* Cápsula del expediente en 2 renglones: folio y cliente arriba; RFC, aduana, pedimento y etapa abajo. */
+    .clp-op-barra.clp-ob3 { flex-wrap: wrap; row-gap: 0; }
+    .clp-op-barra.clp-ob3::before { content: ""; order: 1; flex-basis: 100%; height: 0; }
+    .clp-ob3 > .clp-ob3-suave, .clp-ob3 > .clp-ob2-etapa { order: 2; margin-top: 10px; }
+    .clp-ob3 > .clp-ob3-i.clp-ob3-cli { flex: 1 1 0; min-width: 0; justify-content: flex-start; text-align: left; }
+    .clp-ob3 > .clp-ob3-cli + .clp-ob3-i.clp-ob3-suave { flex-grow: 1.5; border-left: 0; padding-left: 4px; }
+    .clp-ob3 > .clp-ob3-i:not(.clp-ob3-ref, .clp-ob3-cli) { flex: 1 1 0; min-width: 0; padding: 2px 12px; overflow: hidden; font-size: 0.9375rem; }
+    .clp-ob3 > .clp-ob3-suave > span { overflow: hidden; text-overflow: ellipsis; }
+    .clp-ob3 > .clp-ob2-etapa { margin-left: auto; }
+    /* Las pestañas del expediente se desplazan a lo ancho cuando no caben. */
+    .clp-op-tabs { overflow-x: auto; scrollbar-width: none; }
+    .clp-op-tabs [role="tab"] { flex-shrink: 0; white-space: nowrap; }
+    /* Cuenta de gastos: las cajas toman la altura de sus renglones. */
+    .clp-ox-cg-box, .clp-ox-cg-box .clp-ox-cg-f { flex: 0 0 auto; }
+    /* Pagos a terceros y cuenta de gastos: el panel derecho baja debajo del principal. */
+    .clp-ox-dos { grid-template-columns: minmax(0, 1fr); }
+    /* Si el estado no cabe junto al folio, baja a su propio renglón. */
+    .clp-opc-h { flex-wrap: wrap; row-gap: 6px; }
+    /* Barra de la tabla en dos renglones: el buscador arriba; filtros, exportar y vista abajo. */
+    .clp-dt-toolbar { row-gap: 0; padding-top: 12px; }
+    .clp-dt-toolbar > .clp-dt-buscar { flex: 1 1 100%; max-width: none; }
+    .clp-dt-toolbar > .clp-dt-chips { min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
+    .clp-dt-chip { white-space: nowrap; }
+  }
+  @media (min-width: 1024px) and (max-width: 1279px) {
+    /* Proceso: la lista de etapas sigue al costado, un poco más angosta. */
+    .clp-pe { grid-template-columns: 240px minmax(0, 1fr); }
+    /* Las fichas detalladas (de 1 a 4 registros; de 1 a 3 operaciones) no caben en varias columnas: se apilan a todo el ancho. */
+    .clp-dt-altcont > .clp-mgrid:is(.ad1, .ad2, .ad3, .ad4), .clp-opg:is(.g1, .g2, .g3) { grid-template-columns: minmax(0, 1fr); }
+    .clp-opg.g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .clp-dt-altcont > .clp-mgrid.ad6, .clp-opg:is(.g6, .gmas) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    /* Con 5: 3 arriba y 2 abajo. */
+    .clp-dt-altcont > .clp-mgrid.ad5, .clp-opg.g6:has(> :nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .clp-dt-altcont > .clp-mgrid.ad5 > :nth-child(-n + 3), .clp-opg.g6:has(> :nth-child(5):last-child) > :nth-child(-n + 3) { grid-column: span 2; }
+    .clp-dt-altcont > .clp-mgrid.ad5 > :nth-child(n + 4), .clp-opg.g6:has(> :nth-child(5):last-child) > :nth-child(n + 4) { grid-column: span 3; }
+  }
+  @media (min-width: 640px) and (max-width: 1023px) {
+    /* Cápsula en tableta: sin las etiquetas «RFC» y «Ped.» para que el segundo renglón quepa entero. */
+    .clp-ob3 > .clp-ob3-suave > em { display: none; }
+    /* Proceso: las etapas se vuelven chips en una fila que se desplaza a lo ancho. */
+    .clp-pe-nav { padding: 10px; }
+    .clp-pe-etapas { flex-direction: row; gap: 6px; padding: 2px 0 4px; overflow-x: auto; scrollbar-width: none; }
+    .clp-pe-etapas::before, .clp-pe-etapas::after { display: none; }
+    .clp-pe-etapas button { flex-shrink: 0; grid-template-columns: auto auto auto; gap: 6px; min-height: 38px; padding: 6px 12px; border: 1px solid var(--color-linea); border-radius: 999px; background: #fff; }
+    .clp-pe-etapas button[aria-current="true"] { border-color: #BFCCEB; }
+    .clp-pe-etapas .clp-pe-nom { max-width: 200px; }
+    .clp-pe-etapas .clp-pe-ico:empty { display: none; }
+    /* Panel de control: los widgets se apilan en una columna y conservan el orden de sus lugares. */
+    .clp-hm { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: none !important; grid-template-areas: none !important; }
+    .clp-hm > .clp-hm-wg { grid-area: auto !important; }
+    /* Ficha completa en tableta: una columna interna y los indicadores en pares. */
+    :where(.clp-mc-full) .clp-fx-cols, :where(.clp-mc-full) .clp-fx-cols:is(.clp-fx-3, .clp-fx-2m) { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    :where(.clp-mc-full) .clp-fx-cols > .clp-fx-col { grid-column: auto; }
+    :where(.clp-mc-full) .clp-fx-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .clp-mgrid.ad1 .clp-mcard.clp-mc-full .clp-mcf-body { grid-template-columns: minmax(0, 1fr); }
+    .clp-dt-altcont > .clp-mgrid.ad1, .clp-opg.g1 { grid-template-columns: minmax(0, 1fr); }
+    .clp-dt-altcont > .clp-mgrid:not(.ad1), .clp-opg:not(.g1) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .clp-dt-altcont > .clp-mgrid:not(.ad1) > :last-child:nth-child(odd), .clp-opg:not(.g1) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  }
+}
+
+/* Tableta angosta (640–767 px): el encabezado de cada página sigue en renglón (con salto si no cabe)
+   y la franja de estados de Operaciones pasa a 2 columnas, así los nombres no se enciman. */
+@layer utilities {
+  @media (min-width: 640px) and (max-width: 767px) {
+    .clp-page-head { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+    .clp-opf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
 }

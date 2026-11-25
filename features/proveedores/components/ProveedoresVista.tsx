@@ -1,5 +1,6 @@
 "use client";
 
+import { usePantalla, usePorPagina } from "@/shared/hooks/usePantalla";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BriefcaseBusiness, Plus, Power, Truck } from "lucide-react";
 import { Download, ExternalLink, FileText, LayoutGrid, Mail, Pencil, Phone, Trash2 } from "@/shared/components/ui/iconos";
@@ -113,6 +114,9 @@ const PillEstado = ({ p }: { p: ProveedorVista }) => <Pill tono={activo(p) ? "ok
 type Modo = { tipo: "lista" } | { tipo: "saliendo"; editando: ProveedorVista | null } | { tipo: "registro"; editando: ProveedorVista | null; n: number };
 
 export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbiertas = 0 }: Props) {
+  const porPaginaFichas = usePorPagina(8);
+  const pantalla = usePantalla();
+  const angosta = pantalla === "tableta" || pantalla === "celular";
   const { puede } = useSession();
   const confirmar = useConfirmar();
   const { ejecutar } = useAccion();
@@ -345,10 +349,10 @@ export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbier
   };
 
   const tarjetas = (filas: ProveedorVista[]) => {
-    const formato = formatoFicha(filas.length);
+    const formato = formatoFicha(filas.length, angosta);
     if (formato !== "chica") return <CuadriculaFichas n={filas.length}>{filas.map((p) => fichaProveedor(p, formato))}</CuadriculaFichas>;
     return (
-    <CuadriculaFichas n={filas.length}>
+    <CuadriculaFichas n={filas.length} chica>
       {filas.map((p, i) => {
         const desde = tarifaDesde(p);
         return (
@@ -494,7 +498,7 @@ export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbier
         nombreRegistros="proveedores"
         filtros={filtros}
         ordenInicial={{ columna: "fecha", dir: "desc" }}
-        vistaAlterna={{ etiqueta: "Tarjetas", icono: <LayoutGrid aria-hidden />, porPagina: 8, render: tarjetas }}
+        vistaAlterna={{ etiqueta: "Tarjetas", icono: <LayoutGrid aria-hidden />, porPagina: porPaginaFichas, render: tarjetas }}
         flotante
         expandir={expandir}
         vacio={

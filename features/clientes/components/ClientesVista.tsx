@@ -1,5 +1,6 @@
 "use client";
 
+import { usePantalla, usePorPagina } from "@/shared/hooks/usePantalla";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -72,6 +73,9 @@ const Segmentos = ({ o, mini }: { o: OperacionResumen; mini?: boolean }) => (
 type Modo = { tipo: "lista" } | { tipo: "saliendo"; editando: ClienteVista | null } | { tipo: "registro"; editando: ClienteVista | null };
 
 export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, hoy, operacionesAbiertas = 0 }: Props) {
+  const porPaginaFichas = usePorPagina(8);
+  const pantalla = usePantalla();
+  const angosta = pantalla === "tableta" || pantalla === "celular";
   const router = useRouter();
   const { puede } = useSession();
   const confirmar = useConfirmar();
@@ -366,10 +370,10 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
   };
 
   const tarjetas = (filas: ClienteVista[]) => {
-    const formato = formatoFicha(filas.length);
+    const formato = formatoFicha(filas.length, angosta);
     if (formato !== "chica") return <CuadriculaFichas n={filas.length}>{filas.map((c) => fichaCliente(c, formato))}</CuadriculaFichas>;
     return (
-    <CuadriculaFichas n={filas.length}>
+    <CuadriculaFichas n={filas.length} chica>
       {filas.map((c, i) => (
         <article
           key={c.id}
@@ -536,7 +540,7 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
         ordenInicial={{ columna: "folio", dir: "asc" }}
         seleccionable={puedeBaja}
         accionesLote={puedeBaja ? (sel, limpiar) => sel.some(activo) ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => marcarInactivos(sel, limpiar)}>Marcar Inactivos</button> : null : undefined}
-        vistaAlterna={{ etiqueta: "Tarjetas", icono: <LayoutGrid aria-hidden />, porPagina: 8, render: tarjetas }}
+        vistaAlterna={{ etiqueta: "Tarjetas", icono: <LayoutGrid aria-hidden />, porPagina: porPaginaFichas, render: tarjetas }}
         flotante
         expandir={expandir}
         vacio={

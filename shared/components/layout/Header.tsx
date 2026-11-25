@@ -25,7 +25,7 @@ export function Header({ className = "" }: HeaderProps) {
 
   return (
     <header
-      className={`clp-header sticky top-0 z-40 flex h-[4.5rem] w-full shrink-0 items-center justify-between px-4 sm:h-20 sm:px-6 md:px-[50px] ${className}`}
+      className={`clp-header sticky top-0 z-40 flex h-[4.5rem] w-full shrink-0 items-center justify-between px-4 sm:h-20 sm:px-[50px] ${className}`}
     >
       {/* Zona izquierda: Contenedor estilizado del logotipo institucional (CLAPSA | LMT del Pacífico) */}
       <div className="flex items-center">

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePantalla, usePorPagina } from "@/shared/hooks/usePantalla";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Plus, Power, UserRound, UserX } from "lucide-react";
 import { Download, LayoutGrid, Lock, Pencil, ShieldCheck } from "@/shared/components/ui/iconos";
@@ -52,6 +53,9 @@ type Modo =
   | { tipo: "registro"; editando: UsuarioFila | null; password: boolean; n: number };
 
 export function UsuariosVista({ usuarios, ahora, matriz, actividad = {}, movimientos = {} }: { usuarios: UsuarioFila[]; ahora: string; matriz: MatrizPermisos; actividad?: Record<number, MovimientoUsuario[]>; movimientos?: Record<number, number> }) {
+  const porPaginaFichas = usePorPagina(8);
+  const pantalla = usePantalla();
+  const angosta = pantalla === "tableta" || pantalla === "celular";
   const { user } = useSession();
   const yo = user?.id ?? null;
   const confirmar = useConfirmar();
@@ -231,9 +235,9 @@ export function UsuariosVista({ usuarios, ahora, matriz, actividad = {}, movimie
   const tarjetas = (filas: UsuarioFila[]) => {
     const n = filas.length;
     if (n === 1) return <CuadriculaFichas n={1}>{fichaCompleta(filas[0])}</CuadriculaFichas>;
-    if (formatoFicha(n) !== "chica") return <CuadriculaFichas n={n} className="clp-usr-grid">{filas.map((u) => fichaLimpia(u, n === 4 ? 1 : 3, n === 2))}</CuadriculaFichas>;
+    if (formatoFicha(n, angosta) !== "chica") return <CuadriculaFichas n={n} className="clp-usr-grid">{filas.map((u) => fichaLimpia(u, n === 4 ? 1 : 3, n === 2))}</CuadriculaFichas>;
     return (
-    <CuadriculaFichas n={n}>
+    <CuadriculaFichas n={n} chica>
       {filas.map((u, i) => (
         <article
           key={u.id}
@@ -348,7 +352,7 @@ export function UsuariosVista({ usuarios, ahora, matriz, actividad = {}, movimie
         nombreRegistros="usuarios"
         filtros={filtros}
         ordenInicial={{ columna: "nombre", dir: "asc" }}
-        vistaAlterna={{ etiqueta: "Tarjetas", icono: <LayoutGrid aria-hidden />, porPagina: 8, render: tarjetas }}
+        vistaAlterna={{ etiqueta: "Tarjetas", icono: <LayoutGrid aria-hidden />, porPagina: porPaginaFichas, render: tarjetas }}
         flotante
         expandir={expandir}
       />

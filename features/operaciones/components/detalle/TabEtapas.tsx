@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Loader2, MessageSquare, Plus, Send } from "lucide-react";
 import { Lock, Pencil, Trash2 } from "@/shared/components/ui/iconos";
@@ -102,6 +102,12 @@ export function TabEtapas({ op, proveedores, fase: faseSel, alElegirFase }: Prop
   const [completando, setCompletando] = useState(false);
   const [brillo, setBrillo] = useState<number | null>(null);
   const botonCompletar = useRef<HTMLButtonElement>(null);
+  const etapasRef = useRef<HTMLDivElement>(null);
+  // En tableta las etapas son chips en una fila: la elegida se centra si la fila se desplaza.
+  useEffect(() => {
+    const c = etapasRef.current, b = c?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (c && b && c.scrollWidth > c.clientWidth) c.scrollTo({ left: b.offsetLeft - (c.clientWidth - b.offsetWidth) / 2, behavior: "smooth" });
+  }, [faseSel]);
   const [pedimento, setPedimento] = useState(op.numeroPedimento ?? "");
   const [semaforo, setSemaforo] = useState<"VERDE" | "ROJO" | null>(null);
   const [provPara, setProvPara] = useState<PasoOperacion | null>(null);
@@ -201,7 +207,7 @@ export function TabEtapas({ op, proveedores, fase: faseSel, alElegirFase }: Prop
   return (
     <div className="clp-pe">
       <nav className="clp-card clp-pe-nav" aria-label="Etapas del Proceso">
-        <div className="clp-pe-etapas" style={{ "--clp-pe-avance": `${(linea / resumen.length) * 100}%` } as React.CSSProperties}>
+        <div ref={etapasRef} className="clp-pe-etapas" style={{ "--clp-pe-avance": `${(linea / resumen.length) * 100}%` } as React.CSSProperties}>
           {resumen.map((r) => (
             <button key={r.fase} type="button" aria-current={r.fase === sel.fase} title={r.estado} onClick={() => elegir(r.fase)}>
               <span className="clp-pe-n">{r.fase}</span>

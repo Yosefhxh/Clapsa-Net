@@ -46,11 +46,11 @@ export function SidebarMenuContent() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Celular: una sola fila horizontal. Desde tablet: dos cápsulas, arriba y abajo. */}
-      <div className="flex min-h-0 flex-1 gap-1 overflow-x-auto px-4 py-2 md:flex-col md:justify-between md:gap-3 md:overflow-visible md:px-0 md:pt-(--clp-capsula-arriba) md:pb-(--clp-capsula-abajo)">
-        <ul className="clp-capsula clp-capsula-principal flex max-md:shrink-0 max-md:gap-1" aria-label="Módulos">
+      <div className="flex min-h-0 flex-1 gap-1 overflow-x-auto px-4 py-2 sm:flex-col sm:justify-between sm:gap-3 sm:overflow-visible sm:px-0 sm:pt-(--clp-capsula-arriba) sm:pb-(--clp-capsula-abajo)">
+        <ul className="clp-capsula clp-capsula-principal flex max-sm:shrink-0 max-sm:gap-1" aria-label="Módulos">
           {MENU_PRINCIPAL.map(renderItem)}
         </ul>
-        <ul className="clp-capsula clp-capsula-cuenta flex shrink-0 max-md:gap-1" aria-label="Cuenta">
+        <ul className="clp-capsula clp-capsula-cuenta flex shrink-0 max-sm:gap-1" aria-label="Cuenta">
           {MENU_CUENTA.map(renderItem)}
         </ul>
       </div>

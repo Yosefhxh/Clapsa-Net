@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { usePantalla, usePorPagina } from "@/shared/hooks/usePantalla";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BriefcaseBusiness, Check, Plus, Truck } from "lucide-react";
@@ -252,6 +253,10 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
   /** Estado elegido en la franja de la cuadrícula y página de tarjetas. */
   const [estadoSel, setEstadoSel] = useState<ColumnaTablero | null>(() => (COLUMNAS_TABLERO.find((c) => c.id === estado)?.id ?? null));
   const [pagina, setPagina] = useState(0);
+  const porPagina = usePorPagina(POR_PAGINA);
+  const pantalla = usePantalla();
+  // En tableta y celular, con 2 o más operaciones, tarjetas chicas: las fichas detalladas no caben a lo ancho.
+  const angosta = pantalla === "tableta" || pantalla === "celular";
   /** Momento de la carga, para calcular días en proceso sin leer el reloj en cada render. */
   const [ahora] = useState(() => Date.now());
 
@@ -280,11 +285,12 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
     const lista = filas
       .filter((o) => !estadoSel || columnaTablero(o) === estadoSel)
       .sort((a, b) => urgencia(a) - urgencia(b) || (a.eta ?? "9999").localeCompare(b.eta ?? "9999"));
-    const paginas = Math.max(1, Math.ceil(lista.length / POR_PAGINA));
+    const paginas = Math.max(1, Math.ceil(lista.length / porPagina));
     const pag = Math.min(pagina, paginas - 1);
-    const visibles = lista.slice(pag * POR_PAGINA, (pag + 1) * POR_PAGINA);
+    const visibles = lista.slice(pag * porPagina, (pag + 1) * porPagina);
     const n = visibles.length;
-    const clase = n === 1 ? "g1" : n === 2 ? "g2" : n === 3 ? "g3" : n <= 4 ? "g4" : n <= 6 ? "g6" : "gmas";
+    const detallada = n === 1 || (n <= 3 && !angosta);
+    const clase = n === 1 ? "g1" : detallada ? (n === 2 ? "g2" : "g3") : n <= 4 ? "g4" : n <= 6 ? "g6" : "gmas";
     const franja = (
       <div className="clp-opf" role="group" aria-label="Filtrar por estado">
         {COLUMNAS_TABLERO.map((col) => {
@@ -303,7 +309,7 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
       <div className="clp-opg-cont">
         {filas.length === 1 && !estadoSel ? null : franja}
         <div key={visibles.map((o) => o.id).join(",") + (estadoSel ?? "")} className={`clp-opg ${clase} animar`}>
-          {n ? visibles.map((o, i) => n <= 3
+          {n ? visibles.map((o, i) => detallada
             ? <FichaOperacion key={o.id} o={o} n={n as 1 | 2 | 3} i={i} ahora={ahora} abrir={() => router.push(`/operaciones/${o.id}`)} />
             : <TarjetaOperacion key={o.id} o={o} n={n} i={i} nueva={resaltar === o.id} abrir={() => router.push(`/operaciones/${o.id}`)} />) : (
             <div className="clp-opg-vacio"><BriefcaseBusiness aria-hidden /><b>Sin operaciones</b><small>No hay operaciones en este estado.</small></div>
