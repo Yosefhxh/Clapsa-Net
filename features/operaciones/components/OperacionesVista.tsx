@@ -140,7 +140,7 @@ function FichaOperacion({ o, n, i, ahora, abrir }: { o: OperacionResumen; n: 1 |
     <ol className="clp-opc-lista clp-opf-etapas">
       {nombres.map((nm, k) => (
         <li key={k} className={segs[k]} style={{ "--k": k } as React.CSSProperties}>
-          <i>{segs[k] === "ok" ? <Check aria-hidden /> : null}</i><span>{nm}</span><small>{segs[k] === "act" ? "Actual" : ""}</small>
+          <i>{segs[k] === "ok" ? <Check aria-hidden /> : null}</i><span>{nm}</span><small className={segs[k] === "ok" ? "clp-mono" : ""}>{segs[k] === "ok" ? (o.finFase[k] ? etaCorta(o.finFase[k]) : "") : segs[k] === "act" ? "Actual" : ""}</small>
         </li>
       ))}
     </ol>
@@ -182,14 +182,16 @@ function FichaOperacion({ o, n, i, ahora, abrir }: { o: OperacionResumen; n: 1 |
         {stat(`${o.documentos.aprobados} de ${o.documentos.requeridos}`, "Documentos", faltan.length > 0)}
       </div>
       {n === 1 ? (
-        <div className="clp-fx-cols clp-fx-3">
+        <div className="clp-fx-cols clp-fx-3 clp-opf-cols">
           <div className="clp-fx-col">
             <section className="clp-fx-crece"><div className="clp-mm-t">Embarque</div>
               <div className="clp-fx-box">
                 {fila("Pedimento", o.numeroPedimento ?? tenue("Por asignar"), !!o.numeroPedimento)}
                 {fila("Contenedor", o.contenedores[0] ?? tenue("Sin contenedor"), !!o.contenedores[0])}
                 {fila("Aduana", o.aduana)}
+                {fila("Medio", ETIQUETA_MEDIO[o.medio])}
                 {fila("ETA", o.eta ? formatoFecha(o.eta) : tenue("Sin fecha"))}
+                {fila("Semáforo", <Semaforo valor={o.semaforo} />)}
               </div>
             </section>
           </div>
@@ -203,7 +205,7 @@ function FichaOperacion({ o, n, i, ahora, abrir }: { o: OperacionResumen; n: 1 |
           </div>
         </div>
       ) : n === 2 ? (
-        <div className="clp-fx-cols clp-fx-2m">
+        <div className="clp-fx-cols clp-fx-2m clp-opf-cols">
           <div className="clp-fx-col"><section className="clp-fx-crece"><div className="clp-mm-t">Etapas</div>{etapas}</section></div>
           <div className="clp-fx-col">
             <section><div className="clp-mm-t">Embarque</div>
@@ -230,7 +232,7 @@ function FichaOperacion({ o, n, i, ahora, abrir }: { o: OperacionResumen; n: 1 |
       <div className="clp-opc-pie">
         <Semaforo valor={o.semaforo} />
         <span className="flex-1" />
-        <Link href={`/operaciones/${o.id}`} className="clp-btn clp-btn-primary clp-btn-sm clp-opf-abrir">Abrir Expediente <ExternalLink aria-hidden /></Link>
+        <Link href={`/operaciones/${o.id}`} className="clp-btn clp-btn-primary clp-opf-abrir">Abrir Expediente <ExternalLink aria-hidden /></Link>
       </div>
     </article>
   );

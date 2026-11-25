@@ -42,6 +42,8 @@ export interface OperacionResumen {
   faseNombre: string;
   avance: Avance;
   estadosPasos: Partial<Record<HitoOperativo, EstadoPaso>>;
+  /** Fecha en que terminó cada una de las 8 etapas (null si no ha terminado). */
+  finFase: (string | null)[];
   /** Lo siguiente que hay que hacer, para el tablero y la fila desplegable. */
   proximoPaso: string;
   documentosRechazados: number;

@@ -29,7 +29,7 @@ export interface VistaAlterna<T> {
   icono: ReactNode;
   porPagina: number;
   render: (filas: T[]) => ReactNode;
-  /** false = muestra todas las filas sin paginar (p. ej. un tablero por columnas), aun sin resultados. */
+  /** false = la vista recibe todas las filas y pagina por su cuenta; sin resultados se muestra el estado vacío común. */
   paginar?: boolean;
 }
 
@@ -271,7 +271,7 @@ export function DataTable<T>({
 
       {enAlt ? (
         <div className="clp-dt-altcont" ref={vistaRef}>
-          {vistaAlterna!.paginar === false ? vistaAlterna!.render(visibles) : visibles.length ? vistaAlterna!.render(enPaginaAlt) : <div className="clp-dt-alt-vacia">{sinResultados}</div>}
+          {!visibles.length ? <div className="clp-dt-alt-vacia">{sinResultados}</div> : vistaAlterna!.paginar === false ? vistaAlterna!.render(visibles) : vistaAlterna!.render(enPaginaAlt)}
           {vistaAlterna!.paginar !== false && visibles.length && (flotante || totalAlt > 1) ? (
             <nav className="clp-alt-pag" aria-label="Paginación">
               <button type="button" className="clp-ap-btn" disabled={paginaAltActual === 0} onClick={() => setPaginaAlt(paginaAltActual - 1)} aria-label="Página Anterior"><span aria-hidden>‹</span></button>

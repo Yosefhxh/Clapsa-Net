@@ -29,7 +29,7 @@ export async function dalRequisitosDocumentos(tipo: TipoOperacion) {
 const incluirResumen = {
   cliente: { select: { folio: true, razonSocial: true, tipo: true, rfc: true } },
   importador: { select: { razonSocial: true } },
-  pasos: { select: { estado: true, costo: true, proveedorId: true, paso: { select: { clave: true, nombre: true, faseImpo: true, faseExpo: true, orden: true, ordenExpo: true } } } },
+  pasos: { select: { estado: true, costo: true, proveedorId: true, fechaFin: true, paso: { select: { clave: true, nombre: true, faseImpo: true, faseExpo: true, orden: true, ordenExpo: true } } } },
   eventos: { select: { descripcion: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 1 },
   documentos: { select: { tipo: true, estado: true } },
   contenedores: { select: { numeroContenedor: true } },
@@ -99,6 +99,12 @@ function aResumen(t: TraficoResumen, requisitos: Map<string, { requisito: Requis
     faseNombre: FASES[t.tipoOperacion][fase - 1],
     avance: avance(pasos),
     estadosPasos: estados,
+    finFase: Array.from({ length: 8 }, (_, i) => {
+      const deFase = t.pasos.filter((p) => faseDelPaso(p.paso, t.tipoOperacion) === i + 1 && p.estado !== 'NO_APLICA');
+      if (!deFase.length || deFase.some((p) => p.estado !== 'COMPLETADO')) return null;
+      const fin = deFase.reduce<Date | null>((max, p) => (p.fechaFin && (!max || p.fechaFin > max) ? p.fechaFin : max), null);
+      return iso(fin);
+    }),
     proximoPaso: proximoPaso(pasos.filter((p) => p.estado !== 'NO_APLICA').map((p) => ({ ...p, nombre: nombres.get(p.clave) ?? p.clave })), { ...ctx, estados }),
     documentosRechazados: t.documentos.filter((d) => d.estado === 'RECHAZADO').length,
     contenedores: t.contenedores.map((c) => c.numeroContenedor),
