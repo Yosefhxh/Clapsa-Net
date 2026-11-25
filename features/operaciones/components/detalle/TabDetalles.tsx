@@ -136,7 +136,8 @@ function Contenedores({ op }: { op: OperacionDetalle }) {
   const [agregando, setAgregando] = useState(false);
   const editable = puede("operaciones.operar") && op.estado !== "CERRADA";
   const n = op.contenedores.length;
-  const clase = n === 1 ? "n1" : n === 2 ? "n2" : n === 3 ? "n3" : n <= 4 ? "n4" : n <= 6 ? "n6" : n <= 8 ? "n8" : "nmas";
+  // Filas parejas: 5 = 3+2, 7 = 4+3, hasta 12 en 4×3; con más, la zona se desplaza.
+  const clase = n <= 4 ? `n${n}` : n <= 6 ? "n6" : n <= 8 ? "n8" : n <= 12 ? "n12" : "nmas";
 
   return (
     <div className="clp-ox-grupo clp-ox-grupo-cont">
@@ -164,13 +165,12 @@ function Contenedores({ op }: { op: OperacionDetalle }) {
           <p className="clp-ayuda w-full">Se valida el dígito verificador (ISO 6346).</p>
         </form>
       ) : n ? (
-        <div className="clp-ox-cont-zona">
+        <div className={`clp-ox-cont-zona ${n > 12 ? "desplaza" : ""}`}>
           <div className={`clp-ox-cont-grid ${clase}`}>
             {op.contenedores.map((c) => (
               <div key={c.id} className="clp-ox-cont-t">
                 <Contenedor aria-hidden className="clp-ox-cont-ico" />
-                <b className="clp-mono">{c.numero}</b>
-                {c.tipo ? <small>{c.tipo}</small> : null}
+                <span className="clp-ox-cont-txt"><b className="clp-mono">{c.numero}</b><small>{c.tipo ?? "—"}</small></span>
                 {editable ? (
                   <button type="button" className="clp-ox-cont-x" aria-label={`Quitar ${c.numero}`} title="Quitar" onClick={() => ejecutar(() => quitarContenedorAction(op.id, c.id))}><Trash2 aria-hidden /></button>
                 ) : null}

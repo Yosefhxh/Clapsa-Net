@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Loader2, MessageSquare, Plus, Send } from "lucide-react";
 import { Lock, Pencil, Trash2 } from "@/shared/components/ui/iconos";
@@ -9,6 +9,8 @@ import type { HitoOperativo } from "@prisma/client";
 import { useSession } from "@/features/session";
 import { Drawer } from "@/shared/components/ui/Drawer";
 import { useAccion } from "@/shared/hooks/useAccion";
+import { useToast } from "@/shared/components/ui/Toast";
+import { duracionMinima, movimientoReducido } from "@/shared/utils/animacion";
 import { useAhora } from "@/shared/hooks/useAhora";
 import { formatoFechaHora, formatoMoneda, tituloPalabras } from "@/shared/utils/formato";
 import type { ProveedorParaPaso } from "@/features/proveedores/types";
@@ -53,20 +55,29 @@ function Sla({ p }: { p: PasoOperacion }) {
 function Observaciones({ op, fase, valor, editable }: { op: OperacionDetalle; fase: number; valor: string | null; editable: boolean }) {
   const { pendiente, ejecutar } = useAccion();
   const [abierta, setAbierta] = useState(false);
+  const [cierre, setCierre] = useState<null | "cerrando" | "borrando">(null);
+  const [entra, setEntra] = useState(false);
   const [texto, setTexto] = useState(valor ?? "");
   if (!editable) return valor ? <span className="clp-pe-obs-leer"><MessageSquare aria-hidden /><span>Observaciones: <em>{valor}</em></span></span> : null;
-  const guardar = (t: string) => ejecutar(() => guardarObservacionesEtapaAction(op.id, fase, t), (ok) => ok && setAbierta(false));
+  /** La caja se recoge hacia la izquierda (al borrar, primero se desvanece el texto) y vuelve el botón. */
+  const cerrar = (borrando = false) => {
+    if (cierre) return;
+    if (movimientoReducido()) { setAbierta(false); return; }
+    setCierre(borrando ? "borrando" : "cerrando");
+    setTimeout(() => { setAbierta(false); setCierre(null); setEntra(true); }, borrando ? 680 : 460);
+  };
+  const guardar = (t: string) => ejecutar(() => guardarObservacionesEtapaAction(op.id, fase, t), (ok) => ok && cerrar(t.trim() === "" && !!valor));
   if (!abierta) return (
-    <button type="button" className="clp-pe-obs-btn" onClick={() => setAbierta(true)}>
+    <button type="button" className={`clp-pe-obs-btn ${entra ? "entra" : ""}`} onAnimationEnd={() => setEntra(false)} onClick={() => setAbierta(true)}>
       <Pencil aria-hidden /><span>{valor ? <>Observaciones: <em>{valor}</em></> : "Agregar Observaciones"}</span>
     </button>
   );
   return (
-    <div className="clp-pe-obs">
+    <div className={`clp-pe-obs ${cierre ? "cerrando" : ""} ${cierre === "borrando" ? "borrando" : ""}`}>
       <textarea
         className="clp-input" autoFocus maxLength={1000} placeholder="Escribe una observación de esta etapa…" value={texto}
         onChange={(e) => setTexto(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Escape") { setTexto(valor ?? ""); setAbierta(false); } if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); guardar(texto); } }}
+        onKeyDown={(e) => { if (e.key === "Escape") { setTexto(valor ?? ""); cerrar(); } if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); guardar(texto); } }}
       />
       <div className="clp-pe-obs-accs">
         {valor ? <button type="button" className="borrar" aria-label="Borrar observaciones" disabled={pendiente} onClick={() => guardar("")}><Trash2 aria-hidden /></button> : null}
@@ -86,7 +97,11 @@ interface PropsEtapas {
 
 export function TabEtapas({ op, proveedores, fase: faseSel, alElegirFase }: PropsEtapas) {
   const { puede } = useSession();
+  const avisar = useToast();
   const { pendiente, ejecutar } = useAccion();
+  const [completando, setCompletando] = useState(false);
+  const [brillo, setBrillo] = useState<number | null>(null);
+  const botonCompletar = useRef<HTMLButtonElement>(null);
   const [pedimento, setPedimento] = useState(op.numeroPedimento ?? "");
   const [semaforo, setSemaforo] = useState<"VERDE" | "ROJO" | null>(null);
   const [provPara, setProvPara] = useState<PasoOperacion | null>(null);
@@ -150,10 +165,34 @@ export function TabEtapas({ op, proveedores, fase: faseSel, alElegirFase }: Prop
   const pedLimpio = pedimento.replace(/\D/g, "");
   const listo = puedeCompletar && !bloqueo && (!pidePedimento || pedLimpio.length === 15) && (!pideSemaforo || semaforo != null);
   const etiquetaBoton = cierra ? "Emitir Cuenta y Cerrar" : modulacion?.estado === "RECONOCIMIENTO" ? "Liberar Mercancía" : "Completar Etapa";
-  const completar = () => ejecutar(
-    () => completarEtapaAction(op.id, sel.fase, { numeroPedimento: pidePedimento ? pedimento : undefined, semaforo: pideSemaforo ? semaforo ?? undefined : undefined }),
-    (ok) => { if (ok) setSemaforo(null); },
-  );
+  const falta = bloqueo
+    ?? (pidePedimento && pedLimpio.length !== 15 ? "captura el número de pedimento (15 dígitos)" : null)
+    ?? (pideSemaforo && semaforo == null ? "registra el resultado del semáforo" : null);
+  /** Si falta algo, el botón se sacude y avisa qué; si no, se llena de verde mientras se guarda y la etapa se ilumina. */
+  const sacudir = () => {
+    const b = botonCompletar.current;
+    if (!b) return;
+    b.classList.remove("clp-ox-sacude");
+    void b.offsetWidth;
+    b.classList.add("clp-ox-sacude");
+  };
+  const completar = () => {
+    if (completando) return;
+    if (falta) { sacudir(); avisar(`No se puede completar: ${falta.charAt(0).toLowerCase()}${falta.slice(1).replace(/\.$/, "")}.`, "error"); return; }
+    const fase = sel.fase, animar = !movimientoReducido(), resto = duracionMinima(animar ? 1250 : 0);
+    if (animar) setCompletando(true);
+    ejecutar(
+      () => completarEtapaAction(op.id, fase, { numeroPedimento: pidePedimento ? pedimento : undefined, semaforo: pideSemaforo ? semaforo ?? undefined : undefined }),
+      (ok) => {
+        setTimeout(() => {
+          setCompletando(false);
+          if (!ok) { sacudir(); return; }
+          setSemaforo(null);
+          if (animar) { setBrillo(fase); setTimeout(() => setBrillo(null), 2300); }
+        }, resto());
+      },
+    );
+  };
 
   const elegir = (fase: number) => { setSemaforo(null); alElegirFase(fase); };
   const pct = sel.total ? sel.hechos / sel.total : 1;
@@ -189,13 +228,13 @@ export function TabEtapas({ op, proveedores, fase: faseSel, alElegirFase }: Prop
         </div>
       </nav>
 
-      <section className="clp-card clp-pe-etapa" aria-label={`Etapa ${sel.fase}`}>
+      <section className={`clp-card clp-pe-etapa ${brillo === sel.fase ? "clp-ox-brillo" : ""}`} aria-label={`Etapa ${sel.fase}`}>
         <div className="clp-pe-h">
           <div>
             <h3>{tituloPalabras(sel.nombre)}</h3>
             <small>{info.hace}</small>
           </div>
-          <Pill tono={sel.completa ? "ok" : sel.estado === "En Proceso" ? "alerta" : sel.bloqueada ? "neutro" : "info"}>{sel.estado}</Pill>
+          <span className={brillo === sel.fase ? "clp-ox-pill-ok" : undefined}><Pill tono={sel.completa ? "ok" : sel.estado === "En Proceso" ? "alerta" : sel.bloqueada ? "neutro" : "info"}>{sel.estado}</Pill></span>
         </div>
 
         <div className="clp-pe-cuerpo">
@@ -292,11 +331,12 @@ export function TabEtapas({ op, proveedores, fase: faseSel, alElegirFase }: Prop
         <div className="clp-ox-acc">
           <Observaciones key={`${sel.fase}-${sel.pasos[0]?.observaciones ?? ""}`} op={op} fase={sel.fase} valor={sel.pasos[0]?.observaciones ?? null} editable={!cerrada && puede("operaciones.operar") && sel.pasos.length > 0} />
           <span className="flex-1" />
-          {sel.completa ? (
-            <span className="clp-pe-hecha"><Check aria-hidden />Etapa Completada</span>
-          ) : puedeCompletar ? (
-            <button type="button" className="clp-btn clp-btn-primary" disabled={!listo || pendiente} title={bloqueo ?? undefined} onClick={completar}>
-              {pendiente ? <Loader2 className="h-4 w-4 animate-spin" /> : bloqueo ? <Lock className="h-4 w-4" /> : <Check className="h-4 w-4" />}{etiquetaBoton}
+          {sel.completa && !completando ? (
+            <span className={`clp-pe-hecha ${brillo === sel.fase ? "clp-ox-pill-ok" : ""}`}><Check aria-hidden />Etapa Completada</span>
+          ) : puedeCompletar || completando ? (
+            <button ref={botonCompletar} type="button" className={`clp-btn clp-btn-primary ${completando ? "clp-ox-completando" : ""} ${listo || completando ? "" : "clp-ox-no-listo"}`} disabled={pendiente && !completando} aria-disabled={!listo || undefined} title={bloqueo ?? undefined}
+              onClick={completar} onAnimationEnd={(e) => e.currentTarget.classList.remove("clp-ox-sacude")}>
+              {completando ? <Loader2 className="h-4 w-4 animate-spin" /> : pendiente ? <Loader2 className="h-4 w-4 animate-spin" /> : bloqueo ? <Lock className="h-4 w-4" /> : <Check className="h-4 w-4" />}<span>{completando ? "Completando…" : etiquetaBoton}</span>
             </button>
           ) : sel.fase === 1 && !abiertos.length ? <span className="clp-pe-nota">Se completa con cliente y documentos aprobados.</span> : null}
         </div>

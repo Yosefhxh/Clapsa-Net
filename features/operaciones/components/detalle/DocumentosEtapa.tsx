@@ -9,45 +9,53 @@ import { useAccion } from "@/shared/hooks/useAccion";
 import { revisarDocumentoAction, subirDocumentoAction } from "../../actions/operaciones-actions";
 import type { DocumentoExpediente, OperacionDetalle } from "../../types/vistas";
 import { PillDocumento } from "../etiquetas";
+import { duracionMinima, movimientoReducido } from "@/shared/utils/animacion";
 
 /** Mosaico de un documento: zona para soltar el PDF o, si ya hay archivo, verlo y revisarlo. */
 function MosaicoDocumento({ op, d, editable, alRechazar }: { op: OperacionDetalle; d: DocumentoExpediente; editable: boolean; alRechazar: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const { pendiente, ejecutar } = useAccion();
   const [encima, setEncima] = useState(false);
+  // El archivo que había al abrir: si cambia (se subió o se reemplazó), el mosaico aparece con suavidad.
+  const [urlInicial] = useState(d.url);
+  // La barra de carga dura al menos lo que tarda en llenarse (1.2 s), aunque el archivo suba antes.
+  const [cargando, setCargando] = useState(false);
   const subir = (file: File | undefined) => {
     if (!file) return;
     const fd = new FormData();
     fd.set("file", file);
-    ejecutar(() => subirDocumentoAction(op.id, d.id, fd));
+    const animar = !movimientoReducido(), resto = duracionMinima(animar ? 1250 : 0);
+    if (animar) setCargando(true);
+    ejecutar(() => subirDocumentoAction(op.id, d.id, fd), () => setTimeout(() => setCargando(false), resto()));
   };
+  const subiendo = pendiente || cargando;
   const obligatorio = d.requisito === "OBLIGATORIO";
   const archivo = (
     <input ref={input} type="file" accept="application/pdf,.pdf" className="sr-only" tabIndex={-1} aria-label={`Archivo para ${d.nombre}`} onChange={(e) => { subir(e.target.files?.[0]); e.target.value = ""; }} />
   );
 
-  if (!d.url) {
+  if (!d.url || (cargando && urlInicial == null)) {
     return (
       <button
         type="button"
-        className={`clp-de-zona ${encima ? "encima" : ""}`}
-        disabled={!editable || pendiente}
+        className={`clp-de-zona ${encima ? "encima" : ""} ${subiendo ? "cargando" : ""}`}
+        disabled={!editable || subiendo}
         onClick={() => input.current?.click()}
         onDragOver={(e) => { e.preventDefault(); if (editable) setEncima(true); }}
         onDragLeave={() => setEncima(false)}
         onDrop={(e) => { e.preventDefault(); setEncima(false); if (editable) subir(e.dataTransfer.files[0]); }}
       >
         {archivo}
-        {pendiente ? <Loader2 className="animate-spin" aria-hidden /> : <Upload aria-hidden />}
+        {subiendo ? <Loader2 className="animate-spin" aria-hidden /> : <Upload aria-hidden />}
         <b>{d.nombre}{obligatorio ? <em aria-label="obligatorio">*</em> : null}</b>
-        <span className="clp-de-sub">{pendiente ? "Subiendo…" : editable ? "Subir Archivo" : "Sin archivo"}</span>
+        <span className="clp-de-sub">{subiendo ? "Subiendo…" : editable ? "Subir Archivo" : "Sin archivo"}</span>
         <small>PDF · 5 MB</small>
       </button>
     );
   }
 
   return (
-    <div className={`clp-de-t ${d.estado === "APROBADO" ? "ok" : d.estado === "RECHAZADO" ? "mal" : ""}`}>
+    <div key={d.url} className={`clp-de-t ${d.estado === "APROBADO" ? "ok" : d.estado === "RECHAZADO" ? "mal" : ""} ${subiendo ? "cargando" : ""} ${d.url !== urlInicial ? "aparece" : ""}`}>
       {archivo}
       <div className="clp-de-h"><b>{d.nombre}{obligatorio ? <em>*</em> : null}</b><PillDocumento estado={d.estado} /></div>
       <a href={d.url} target="_blank" rel="noreferrer" className="clp-de-arch" title={d.nombreArchivo ?? d.nombre}>
