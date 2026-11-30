@@ -1,7 +1,6 @@
-import { Suspense } from "react";
 import { SinPermiso, usuarioConPermiso } from "@/shared/auth/paginas";
 import { obtenerMatrizPermisos } from "@/shared/auth/matriz";
-import { MarcaEsqueleto, TrasEsqueleto } from "@/shared/components/ui/Esqueleto";
+import { TrasEsqueleto } from "@/shared/components/ui/Esqueleto";
 import { dalActividadUsuarios, dalConteoMovimientos, dalObtenerUsuarios } from "../dal/usuarios-dal";
 import { UsuariosEsqueleto } from "./UsuariosEsqueleto";
 import { UsuariosVista } from "./UsuariosVista";
@@ -22,11 +21,7 @@ async function Datos() {
   );
 }
 
-/** Página de usuarios (solo administradores), con esqueleto mientras llegan los datos. */
+/** Página de usuarios (solo administradores). El esqueleto lo muestra `loading.tsx` de la ruta mientras llegan los datos. */
 export function UsuariosPagina() {
-  return (
-    <Suspense fallback={<MarcaEsqueleto><UsuariosEsqueleto /></MarcaEsqueleto>}>
-      <Datos />
-    </Suspense>
-  );
+  return <Datos />;
 }

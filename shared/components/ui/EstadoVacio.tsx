@@ -48,6 +48,33 @@ export function VacioInicio({ icono, titulo, texto, pasos }: { icono: ReactNode;
   );
 }
 
+/** Esqueleto de «Cómo empezar»: misma forma y medidas que `VacioInicio`, para que al llegar los datos solo se llene. */
+export function EsqueletoVacioInicio() {
+  return (
+    <div className="clp-dt-alt-vacia">
+      <div className="clp-vac-inicio clp-vac-esq clp-esq">
+        <div className="clp-vac-cab">
+          <i className="ico" />
+          <i className="ti" />
+          <i className="tx" />
+          <i className="tx2" />
+        </div>
+        <div className="clp-vac-pasos">
+          {[0, 1, 2].map((k) => (
+            <div key={k} className="clp-vac-paso">
+              <i className="num" />
+              <i className="pico" />
+              <i className="ti" />
+              <div className="tx"><i /><i className="c" /></div>
+              <i className="est" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Filtro o búsqueda sin resultados, con botón para limpiar. */
 export function VacioFiltro({ busqueda, etiquetas = [], alLimpiar }: { busqueda: string; etiquetas?: string[]; alLimpiar: () => void }) {
   return (

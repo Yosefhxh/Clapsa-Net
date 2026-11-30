@@ -1,21 +1,26 @@
 "use client";
 
+import { SALIDA_LISTA_MS, salirRegistro } from "@/shared/utils/viajeRegistro";
 import { usePantalla, usePorPagina } from "@/shared/hooks/usePantalla";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BriefcaseBusiness, Check, Plus, Power } from "lucide-react";
-import { Building2, Clock, Download, ExternalLink, FileText, LayoutGrid, Pencil, ShieldCheck, Trash2, TriangleAlert } from "@/shared/components/ui/iconos";
+import { Building2, Clock, Download, ExternalLink, LayoutGrid, Pencil, ShieldCheck, Trash2, TriangleAlert } from "@/shared/components/ui/iconos";
 import { VacioInicio } from "@/shared/components/ui/EstadoVacio";
+import { IdCard } from "@/shared/components/ui/iconos";
 import type { TipoCliente } from "@prisma/client";
 import { useSession } from "@/features/session";
 import { PillSituacion, Semaforo, TipoOperacionTag } from "@/features/operaciones/components/etiquetas";
 import { segmentosFase } from "@/features/operaciones/domain/proceso";
 import type { OperacionResumen } from "@/features/operaciones/types/vistas";
-import { CuadriculaFichas, Ficha, FichaCabeza, formatoFicha, FxCheck, FxDoc, FxFila, FxMiniChk, FxRen, FxResumen, FxStat, IcoCasa, type FormatoFicha } from "@/shared/components/ui/Fichas";
+import { CuadriculaFichas, Ficha, FichaCabeza, formatoFicha, FxCheck, FxDoc, FxFila, FxRen, FxResumen, FxStat, IcoCasa, type FormatoFicha } from "@/shared/components/ui/Fichas";
 import { SectionTabs, CLIENTES_TABS } from "@/shared/components/layout/SectionTabs";
+import { irANuevaOperacion } from "@/features/operaciones/utils/nuevaOperacion";
+import { claveClientes } from "./ClientesEsqueleto";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { useConfirmar } from "@/shared/components/ui/Confirmar";
+import { useEliminar } from "@/shared/components/ui/ConfirmarEliminar";
 import { DataTable, descargarCsv, type Columna, type FiltroRapido } from "@/shared/components/ui/DataTable";
 import { Kebab, type AccionKebab } from "@/shared/components/ui/Kebab";
 import { MorphModal, type DatosMorph } from "@/shared/components/ui/MorphModal";
@@ -24,7 +29,7 @@ import { useAccion } from "@/shared/hooks/useAccion";
 import { formatoFecha, formatoMoneda } from "@/shared/utils/formato";
 import { CeldaDetalle, CeldaIdentidad, FranjaDetalle } from "@/shared/components/ui/FranjaDetalle";
 import { validarRfc } from "@/shared/utils/validaciones";
-import { cambiarEstadoClientes } from "../actions/clientes-actions";
+import { cambiarEstadoClientes, eliminarCliente } from "../actions/clientes-actions";
 import type { ClienteVista } from "../dal/clientes-dal";
 import { obtenerEstadoDomicilio } from "../utils/clientes-utils";
 import { RegistroCliente, type ForwarderOpcion } from "./RegistroCliente";
@@ -77,7 +82,9 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
   const pantalla = usePantalla();
   const angosta = pantalla === "tableta" || pantalla === "celular";
   const router = useRouter();
-  const { puede } = useSession();
+  const { puede, user } = useSession();
+  const esAdmin = user?.tipoUsuario === "ADMIN";
+  const pedirEliminar = useEliminar();
   const confirmar = useConfirmar();
   const { ejecutar } = useAccion();
   const [modo, setModo] = useState<Modo>({ tipo: "lista" });
@@ -93,7 +100,7 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
 
   useEffect(() => {
     if (!resaltar) return;
-    const t = setTimeout(() => setResaltar(null), 2200);
+    const t = setTimeout(() => setResaltar(null), 2900);
     return () => clearTimeout(t);
   }, [resaltar]);
 
@@ -101,16 +108,18 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
   const abrirRegistro = useCallback((editando: ClienteVista | null) => {
     setMorph(null);
     setModo({ tipo: "saliendo", editando });
-    setTimeout(() => setModo({ tipo: "registro", editando }), 300);
+    setTimeout(() => setModo({ tipo: "registro", editando }), SALIDA_LISTA_MS);
   }, []);
-  const volver = (guardado?: { folio: string }) => {
+  // Salida como en la maqueta: la barra viaja de regreso a la ficha de origen o a la nueva.
+  const volver = (guardado?: { folio: string }) => salirRegistro(() => {
     setModo({ tipo: "lista" });
     setVolviendo(true);
     setTimeout(() => setVolviendo(false), 700);
     if (guardado) setResaltar(guardado.folio);
-  };
+  }, guardado ? "nueva" : "origen");
 
-  const nuevaOperacion = (c: ClienteVista) => router.push(`/operaciones?nueva=1&cliente=${c.id}`);
+  const pagina = useRef<HTMLDivElement>(null);
+  const nuevaOperacion = (c: ClienteVista) => { setMorph(null); irANuevaOperacion(router.push, pagina.current, c.id); };
 
   const alternarEstado = async (c: ClienteVista) => {
     const baja = activo(c);
@@ -127,14 +136,26 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
     }, (bien) => bien && setResaltar(c.folio));
   };
 
+  /** Solo el administrador. Sus operaciones, si tiene, quedan sin cliente asignado. */
+  const eliminar = (c: ClienteVista, ancla: HTMLElement | null, antes?: () => void) => pedirEliminar({
+    ancla,
+    titulo: `¿Eliminar ${c.razonSocial}?`,
+    texto: `Se borra el cliente con su constancia y documentos.${c.operaciones ? ` Sus ${c.operaciones === 1 ? "operación queda" : `${c.operaciones} operaciones quedan`} sin cliente asignado.` : ""} No se puede deshacer.`,
+    accion: () => eliminarCliente(c.id),
+    mensaje: `${c.razonSocial} se eliminó correctamente.`,
+    antes,
+  });
+
   const acciones = (c: ClienteVista): AccionKebab[] => [
     ...(puedeEditar ? [{ icono: <Pencil aria-hidden />, texto: "Editar", alElegir: () => abrirRegistro(c) }] : []),
     ...(puedeOperar && activo(c) ? [{ icono: <Plus aria-hidden />, texto: "Nueva operación", alElegir: () => nuevaOperacion(c) }] : []),
-    ...(puedeBaja ? [{ icono: activo(c) ? <Trash2 aria-hidden /> : <Power aria-hidden />, texto: activo(c) ? "Marcar inactivo" : "Reactivar", peligro: activo(c), alElegir: () => alternarEstado(c) }] : []),
+    ...(puedeBaja ? [{ icono: <Power aria-hidden />, texto: activo(c) ? "Marcar inactivo" : "Reactivar", alElegir: () => alternarEstado(c) }] : []),
+    ...(esAdmin ? [{ icono: <Trash2 aria-hidden />, texto: "Eliminar", peligro: true, separar: true, alElegir: (ancla: HTMLElement | null) => eliminar(c, ancla) }] : []),
   ];
 
   const botonesDetalle = (c: ClienteVista, antes?: () => void) => (
     <>
+      {esAdmin ? <button type="button" className="clp-btn-eliminar" title="Eliminar cliente" aria-label={`Eliminar ${c.razonSocial}`} onClick={(e) => { e.stopPropagation(); eliminar(c, e.currentTarget, antes); }}><Trash2 aria-hidden /></button> : null}
       {puedeEditar ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => { antes?.(); abrirRegistro(c); }}><Pencil className="h-4 w-4" />Editar</button> : null}
       {puedeOperar && activo(c) ? <button type="button" className="clp-btn clp-btn-primary clp-btn-sm" onClick={() => { antes?.(); nuevaOperacion(c); }}><Plus className="h-4 w-4" />Nueva Operación</button> : null}
     </>
@@ -191,28 +212,34 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
   const abrirOp = (o: OperacionResumen) => router.push(`/operaciones/${o.id}`);
   const teclaAbrir = (o: OperacionResumen) => (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirOp(o); } };
 
-  /** Cliente sin operaciones: qué tan listo está para su primera operación. */
-  const preparacion = (c: ClienteVista) => {
+  /** Cliente sin operaciones: qué tan listo está para su primera operación y qué le falta. */
+  const preparacion = (c: ClienteVista, sinCumplimiento = false) => {
     const e = estadoEncargo(c, hoyMs);
-    const req: [string, boolean][] = [
-      ["Constancia fiscal registrada", !!c.pdfConstanciaUrl],
-      [directo ? "Padrón de importadores activo" : "Estado activo", directo ? c.padronImportadores === true : activo(c)],
-      ...(directo ? [["Encargo conferido vigente", e === "vigente" || e === "por-vencer"] as [string, boolean]] : []),
-      ["Domicilio fiscal completo", domicilioCompleto(c.domicilio)],
+    // [requisito, cumplido, lo que dice a la derecha]
+    const todos: [string, boolean, string][] = [
+      ["Constancia Fiscal", !!c.pdfConstanciaUrl, c.pdfConstanciaUrl ? "Registrada" : "Falta subir la constancia"],
+      directo
+        ? ["Padrón de Importadores", c.padronImportadores === true, c.padronImportadores === true ? "Activo" : c.padronImportadores === false ? "Inactivo" : "Sin verificar"]
+        : ["Estado", activo(c), activo(c) ? "Activo" : "Inactivo"],
+      ...(directo ? [["Encargo Conferido", e === "vigente" || e === "por-vencer", e === "vigente" ? "Vigente" : e === "por-vencer" ? "Por vencer" : e === "vencido" ? "Vencido" : "Falta subir el encargo"] as [string, boolean, string]] : []),
+      ["Domicilio Fiscal", domicilioCompleto(c.domicilio), domicilioCompleto(c.domicilio) ? "Completo" : "Falta completarlo"],
     ];
+    // «Listo para Operar» solo si cumple todo, aunque Padrón y Encargo se muestren aparte (en «Cumplimiento»).
+    const todoListo = todos.every((x) => x[1]);
+    const req = todos.filter((r) => !sinCumplimiento || !["Padrón de Importadores", "Estado", "Encargo Conferido"].includes(r[0]));
     const ok = req.filter((x) => x[1]).length;
-    const completo = ok === req.length;
+    const completo = todoListo;
     const contenido = (
       <>
         <div className="clp-fx-prep-h">
           <span className="clp-fx-prep-ico"><BriefcaseBusiness aria-hidden /></span>
-          <span><b>Sin operaciones todavía</b><small>Folio {c.folio}</small></span>
-          {completo ? <span className="clp-fx-prep-listo">Listo para operar</span> : null}
+          <span><b>Sin Operaciones Todavía</b><small>Folio {c.folio}</small></span>
+          {completo ? <span className="clp-fx-prep-listo">Listo para Operar</span> : null}
         </div>
         <div className="clp-fx-prep-t"><span>Preparación para operar</span><b className={completo ? "" : "pen"}>{ok} de {req.length}</b></div>
         <span className={`clp-fx-prep-barra ${completo ? "" : "pen"}`}><i style={{ width: `${(ok / req.length) * 100}%` }} /></span>
-        <div className="clp-fx-prep-lista">{req.map(([t, v]) => <FxCheck key={t} estado={v ? "neu" : "pen"} texto={t} />)}</div>
-        {puedeOperar && activo(c) ? <span className="clp-fx-prep-cta"><Plus aria-hidden />Registrar su primera operación</span> : null}
+        <div className="clp-fx-prep-lista">{req.map(([t, v, dice]) => <div key={t} className={`clp-fx-check clp-fx-req ${v ? "si" : "falta"}`}><i /><span>{t}</span><b>{dice}</b></div>)}</div>
+        {puedeOperar && activo(c) ? <span className="clp-fx-prep-cta"><Plus aria-hidden />Registrar su Primera Operación</span> : null}
       </>
     );
     return puedeOperar && activo(c)
@@ -221,19 +248,31 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
   };
 
   /** Operaciones recientes: la forma cambia según cuántas hay para llenar el recuadro. */
-  const opsBloque = (c: ClienteVista, ops: OperacionResumen[], lista = false) => {
-    if (!ops.length) return preparacion(c);
+  const opsBloque = (c: ClienteVista, ops: OperacionResumen[], lista = false, sinCumplimiento = false) => {
+    if (!ops.length) return preparacion(c, sinCumplimiento);
     const cab = (o: OperacionResumen) => (
       <div className="clp-fxo-h"><b className="clp-mono">{o.folio}</b><TipoOperacionTag tipo={o.tipo} /><PillSituacion situacion={o.situacion} /></div>
     );
-    const av = (o: OperacionResumen) => <div className="clp-fxo-av"><Segmentos o={o} /><small><b>{o.faseNombre}</b> · {o.estado === "CERRADA" ? 8 : o.fase} de 8</small></div>;
+    const av = (o: OperacionResumen) => <div className="clp-fxo-av"><Segmentos o={o} /><small><b>{o.faseNombre}</b> · {o.estado === "CERRADA" ? o.totalEtapas : o.fase} de {o.totalEtapas}</small></div>;
     if (ops.length === 1 && !lista) {
       const o = ops[0];
       return (
         <div className="clp-fxo clp-fxo-1" role="link" tabIndex={0} title="Abrir expediente" onClick={() => abrirOp(o)} onKeyDown={teclaAbrir(o)}>
-          {cab(o)}
-          <small className="clp-fxo-sub">{o.aduana}{o.contenedores[0] ? <> · <span className="clp-mono">{o.contenedores[0]}</span></> : null}</small>
-          {av(o)}
+          <div className="clp-fxo-arriba">
+            <div className="clp-fxo-h"><b className="clp-mono">{o.folio}</b><TipoOperacionTag tipo={o.tipo} /></div>
+            <small className="clp-fxo-sub">{o.aduana} · {o.contenedores[0] ? <span className="clp-mono">{o.contenedores[0]}</span> : "Sin contenedor"}</small>
+            <span className="clp-fxo-etapa"><PillSituacion situacion={o.situacion} /></span>
+          </div>
+          <div className="clp-fxo-bloque">
+            <div className="clp-fxo-t"><span>Avance</span><b>{o.estado === "CERRADA" ? o.totalEtapas : o.fase} de {o.totalEtapas}</b></div>
+            <Segmentos o={o} />
+            <small className="clp-fxo-fase">{o.faseNombre}</small>
+          </div>
+          <div className="clp-fxo-bloque">
+            <div className="clp-fxo-t"><span>Próximo Paso</span></div>
+            <b className="clp-fxo-sig">{o.proximoPaso}</b>
+            {o.documentos.faltantes.length ? <span className="clp-opc-falta"><TriangleAlert aria-hidden />Falta: {o.documentos.faltantes[0]}</span> : null}
+          </div>
           <div className="clp-fxo-pie"><Semaforo valor={o.semaforo} /><span className="clp-fxo-fecha"><Clock aria-hidden />{etaCorta(o.eta) ? `ETA ${etaCorta(o.eta)}` : "Sin fecha"}</span><span className="sp" /><span className="clp-fxo-ir"><ExternalLink aria-hidden /></span></div>
         </div>
       );
@@ -270,14 +309,7 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
           <FxCheck estado={activo(c) ? "ok" : "pen"} texto="Estado" valor={activo(c) ? "Activo" : "Inactivo"} />
           {formato === "completa" ? <FxCheck estado="ok" texto="Importadores" valor="Se elige en cada operación" /> : null}
         </>;
-    const miniChk = ops.length ? (
-      <div className="clp-fx-ren clp-fx-ren-chk">
-        {directo
-          ? <><FxMiniChk ok={padronOk}>{padronOk ? "Padrón activo" : "Padrón sin verificar"}</FxMiniChk><FxMiniChk ok={encargoOk}>{encargoOk ? "Encargo vigente" : "Sin encargo"}</FxMiniChk></>
-          : <FxMiniChk ok={activo(c)}>{activo(c) ? "Activo" : "Inactivo"}</FxMiniChk>}
-      </div>
-    ) : null;
-    const doc = <FxDoc href={c.pdfConstanciaUrl} estado={c.pdfConstanciaUrl ? "Registrada · ver documento" : "Sin constancia registrada"} aviso={!c.pdfConstanciaUrl} />;
+    const doc = <FxDoc href={c.pdfConstanciaUrl} estado={c.pdfConstanciaUrl ? "Registrada · Ver Documento" : "Sin Constancia Registrada"} aviso={!c.pdfConstanciaUrl} />;
     const cabeza = (
       <FichaCabeza
         avatar={<Avatar texto={c.razonSocial} />}
@@ -331,24 +363,28 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
         <Ficha key={c.id} formato="media" cabeza={cabeza} pie={pie} apagada={!activo(c)}>
           {stats3}
           <div className="clp-fx-cols clp-fx-2m">
-            <div className="clp-fx-col"><section className="clp-fx-crece">{tituloOps("Ver Todas")}{opsBloque(c, ops.slice(0, 4))}</section></div>
+            <div className="clp-fx-col"><section className="clp-fx-crece">{tituloOps("Ver Todas")}{opsBloque(c, ops.slice(0, 4), false, true)}</section></div>
             <div className="clp-fx-col">
               <section className="clp-fx-crece"><div className="clp-mm-t">Identificación Fiscal</div>
                 <div className="clp-fx-box"><FxFila etiqueta="Domicilio">{c.domicilio || "—"}</FxFila><FxFila etiqueta="C.P.">{cp ?? "—"}</FxFila></div>
               </section>
-              {ops.length ? <section><div className="clp-mm-t">Cumplimiento</div><div className="clp-fx-box">{cumplimiento}</div></section> : null}
+              {/* Siempre, para que todas las fichas de 2 tengan la misma forma (la preparación ya no repite estos datos). */}
+              <section><div className="clp-mm-t">Cumplimiento</div><div className="clp-fx-box">{cumplimiento}</div></section>
             </div>
           </div>
         </Ficha>
       );
     }
-    const abajo = <>{<FxRen icono={<IcoCasa />}>{c.domicilio || "—"}</FxRen>}{miniChk}{doc}</>;
+    // Ficha de 4 (horizontal): domicilio, cumplimiento y constancia, iguales para todos los clientes.
+    const abajoHor = <>{<FxRen icono={<IcoCasa />}>{c.domicilio || "—"}</FxRen>}<section className="clp-fx-hor-cump"><div className="clp-mm-t">Cumplimiento</div><div className="clp-fx-box">{cumplimiento}</div></section>{doc}</>;
+    // Ficha de 3 (columna): sin las marcas de padrón y encargo, solo domicilio y constancia.
+    const abajoColumna = <>{<FxRen icono={<IcoCasa />}>{c.domicilio || "—"}</FxRen>}{doc}</>;
     if (formato === "columna") {
       return (
         <Ficha key={c.id} formato="columna" cabeza={cabeza} pie={pie} apagada={!activo(c)}>
           {stats3}
           <section className="clp-fx-crece clp-fx-centro">{tituloOps("Ver Todas")}{opsBloque(c, ops.slice(0, 4))}</section>
-          <div className="clp-fx-abajo">{abajo}</div>
+          <div className="clp-fx-abajo">{abajoColumna}</div>
         </Ficha>
       );
     }
@@ -362,8 +398,8 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
         resumen={<FxResumen partes={[[c.operaciones, c.operaciones === 1 ? "operación" : "operaciones"], [c.operacionesAbiertas, c.operacionesAbiertas === 1 ? "activa" : "activas"], [formatoMoneda(c.facturado), "facturado"]]} />}
       >
         <div className="clp-fx-hor">
-          <section className="clp-fx-crece clp-fx-centro">{tituloOps("Ver Todas")}{opsBloque(c, ops.slice(0, 3), true)}</section>
-          <div className="clp-fx-abajo clp-fx-hor-der">{abajo}</div>
+          <section className="clp-fx-crece clp-fx-centro">{tituloOps("Ver Todas")}{opsBloque(c, ops.slice(0, 3), ops.length > 1, true)}</section>
+          <div className="clp-fx-abajo clp-fx-hor-der">{abajoHor}</div>
         </div>
       </Ficha>
     );
@@ -377,7 +413,7 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
       {filas.map((c, i) => (
         <article
           key={c.id}
-          className={`clp-mcard ${activo(c) ? "" : "apagada"} ${resaltar === c.folio ? "nueva" : ""}`}
+          className={`clp-mcard clp-mc5 ${activo(c) ? "" : "apagada"} ${resaltar === c.folio ? "nueva" : ""}`}
           style={{ "--i": i } as React.CSSProperties}
           tabIndex={0}
           role="button"
@@ -386,17 +422,67 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
           onClick={(e) => setMorph({ origen: e.currentTarget, cliente: c })}
           onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); setMorph({ origen: e.currentTarget, cliente: c }); } }}
         >
-          <div className="clp-mc-top">
+          {/* 5 o más: encabezado con avatar y nombre, domicilio, última operación, cumplimiento y pie con 3 datos. */}
+          <div className="clp-mc5-h">
             <Avatar texto={c.razonSocial} />
+            <div className="clp-mc5-id"><h4 className="clp-mc-nom" title={c.razonSocial}>{c.razonSocial}</h4><small><span className="clp-mono">{c.rfc}</span> · {persona(c.rfc)}</small></div>
             <span className="clp-mc-der"><PillEstado c={c} /><Kebab acciones={acciones(c)} etiqueta={`Acciones de ${c.razonSocial}`} /></span>
           </div>
-          <div className="clp-mc-cuerpo">
-            <h4 className="clp-mc-nom">{c.razonSocial}</h4>
-            <div className="clp-mc-rfc clp-mono">{c.rfc}</div>
+          <div className="clp-mc5-cuerpo">
+            <div className="clp-mc5-ren" title={c.domicilio || ""}><IcoCasa /><span>{c.domicilio || "Sin domicilio"}</span></div>
+            <div className="clp-mc5-bloque">
+              <div className="clp-mc5-t">Última Operación</div>
+              {c.fichaOps[0] ? (() => {
+                const o = c.fichaOps[0];
+                return (
+                  <div className="clp-mc5-op" role="link" tabIndex={0} title="Abrir expediente" onClick={(e) => { e.stopPropagation(); abrirOp(o); }} onKeyDown={(e) => { e.stopPropagation(); teclaAbrir(o)(e); }}>
+                    <div className="clp-mc5-op-h"><b className="clp-mono">{o.folio}</b><TipoOperacionTag tipo={o.tipo} /><PillSituacion situacion={o.situacion} /></div>
+                    <div className="clp-mc5-op-av"><Segmentos o={o} /><small>{o.estado === "CERRADA" ? o.totalEtapas : o.fase} de {o.totalEtapas}</small></div>
+                  </div>
+                );
+              })() : (
+                (() => {
+                  // Preparación: los mismos requisitos que las pastillas de abajo (Constancia, Padrón y Encargo, o Estado si es forwarder).
+                  const e = estadoEncargo(c, hoyMs);
+                  const req = directo ? [!!c.pdfConstanciaUrl, c.padronImportadores === true, e === "vigente" || e === "por-vencer"] : [!!c.pdfConstanciaUrl, activo(c)];
+                  const ok = req.filter(Boolean).length;
+                  const listo = ok === req.length;
+                  const puedeAbrir = puedeOperar && activo(c);
+                  // Como el recuadro de la operación: todo el recuadro responde al cursor y abre el registro de una operación nueva.
+                  return (
+                    <div
+                      className={`clp-mc5-vacio clp-mc5-sinop ${puedeAbrir ? "ir" : ""}`}
+                      {...(puedeAbrir ? { role: "button", tabIndex: 0, title: "Registrar una operación para este cliente", onClick: (ev: React.MouseEvent) => { ev.stopPropagation(); nuevaOperacion(c); }, onKeyDown: (ev: React.KeyboardEvent) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ev.stopPropagation(); nuevaOperacion(c); } } } : {})}
+                    >
+                      <div className="clp-mc5-op-h">
+                        <span className="clp-mc5-sinop-ico"><BriefcaseBusiness aria-hidden /></span>
+                        <b>Sin operaciones todavía</b>
+                        {puedeAbrir ? <span className="clp-fx-link"><Plus aria-hidden />Registrar operación</span> : null}
+                      </div>
+                      <div className="clp-mc5-op-av">
+                        <span className="clp-mc5-sinop-t">Preparación</span>
+                        <span className="clp-mc5-sinop-barra"><i style={{ width: `${(ok / req.length) * 100}%` }} /></span>
+                        <small>{listo ? "Listo para operar" : `${ok} de ${req.length}`}</small>
+                      </div>
+                    </div>
+                  );
+                })()
+              )}
+            </div>
+            <div className="clp-mc5-chips">
+              <span className={c.pdfConstanciaUrl ? "ok" : "pen"}>{c.pdfConstanciaUrl ? <Check aria-hidden /> : <b>!</b>}Constancia</span>
+              {directo ? (
+                <>
+                  <span className={c.padronImportadores === true ? "ok" : "pen"}>{c.padronImportadores === true ? <Check aria-hidden /> : <b>!</b>}Padrón</span>
+                  {(() => { const e = estadoEncargo(c, hoyMs); const ok = e === "vigente" || e === "por-vencer"; return <span className={ok ? "ok" : "pen"}>{ok ? <Check aria-hidden /> : <b>!</b>}Encargo</span>; })()}
+                </>
+              ) : <span className={activo(c) ? "ok" : "pen"}>{activo(c) ? <Check aria-hidden /> : <b>!</b>}Estado</span>}
+            </div>
           </div>
-          <div className="clp-mc-pie">
+          <div className="clp-mc5-pie">
             <div><small>Folio</small><b className="clp-mono">{c.folio}</b></div>
-            <div className="der"><small>Operaciones activas</small><b>{c.operacionesAbiertas}</b></div>
+            <div><small>Operaciones</small><b>{c.operaciones ? `${c.operacionesAbiertas} ${c.operacionesAbiertas === 1 ? "activa" : "activas"} de ${c.operaciones}` : "0"}</b></div>
+            <div><small>Facturado</small><b>{formatoMoneda(c.facturado)}</b></div>
           </div>
         </article>
       ))}
@@ -512,7 +598,7 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
   }
 
   return (
-    <div className={`clp-cli ${modo.tipo === "saliendo" ? "clp-rc-saliendo" : ""} ${volviendo ? "clp-rc-volviendo" : ""}`}>
+    <div ref={pagina} className={`clp-cli ${modo.tipo === "saliendo" ? "clp-rc-saliendo" : ""} ${volviendo ? "clp-rc-volviendo" : ""}`}>
       <div className="clp-page-head flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <h1 className="clp-page-title">{titulo}</h1>
         <div className="flex flex-wrap gap-2">
@@ -540,6 +626,7 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
         ordenInicial={{ columna: "folio", dir: "asc" }}
         seleccionable={puedeBaja}
         accionesLote={puedeBaja ? (sel, limpiar) => sel.some(activo) ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => marcarInactivos(sel, limpiar)}>Marcar Inactivos</button> : null : undefined}
+        recordarComo={claveClientes(tipo)}
         vistaAlterna={{ etiqueta: "Tarjetas", icono: <LayoutGrid aria-hidden />, porPagina: porPaginaFichas, render: tarjetas }}
         flotante
         expandir={expandir}
@@ -547,11 +634,11 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
           <VacioInicio
             icono={<Building2 aria-hidden />}
             titulo="Aún no hay clientes"
-            texto="Registra el primero con «Registrar Cliente», arriba a la derecha."
+            texto="Registra el primero con «Registrar cliente», arriba a la derecha."
             pasos={[
-              { icono: <FileText aria-hidden />, titulo: "Carga la constancia fiscal", texto: "Razón social, RFC y domicilio se llenan solos desde el PDF." },
+              { icono: <IdCard aria-hidden />, titulo: "Carga la constancia fiscal", texto: "Razón social, RFC y domicilio se llenan solos desde el PDF." },
               { icono: <ShieldCheck aria-hidden />, titulo: "Verifica padrón y encargo", texto: "Confirma el padrón de importadores y el encargo conferido." },
-              { icono: <BriefcaseBusiness aria-hidden />, titulo: "Asígnalo a una operación", texto: "Ya registrado, aparece al abrir una nueva operación.", hecho: { n: operacionesAbiertas, uno: "operación abierta", varios: "operaciones abiertas" }, href: "/operaciones" },
+              { icono: <BriefcaseBusiness aria-hidden />, titulo: "Asígnalo a una Operación", texto: "Ya registrado, aparece al abrir una nueva operación.", hecho: { n: operacionesAbiertas, uno: "operación abierta", varios: "operaciones abiertas" }, href: "/operaciones" },
             ]}
           />
         }

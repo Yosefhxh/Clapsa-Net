@@ -53,7 +53,8 @@ export async function descargarCuentaPdf(op: OperacionDetalle, t: ReturnType<typ
   };
   const c = op.cliente, im = op.importador;
   const y1 = bloque(M, "CLIENTE", [[c ? c.razonSocial : "Sin cliente asignado", true], [c ? `RFC ${c.rfc}` : ""], [c?.domicilio ?? ""], ...(im && c && im.id !== c.id ? [[`Importador: ${im.razonSocial}`] as [string]] : [])]);
-  const despacho = op.pasos.find((p) => p.clave === "MODULACION")?.fechaFin ?? null;
+  // Fecha de despacho: cuando se completó la etapa del semáforo.
+  const despacho = op.etapasFin.modulacion ?? null;
   const y2 = bloque(M + (R - M) / 2 + 8, "OPERACIÓN", [[`${op.tipo === "IMPO" ? "Importación" : "Exportación"} · ${op.aduana}`, true], [`Pedimento ${op.numeroPedimento ?? "por asignar"}`], [`Despacho ${despacho ? formatoFecha(despacho) : "—"}`], [`Medio: ${ETIQUETA_MEDIO[op.medio]}`]]);
   y = Math.max(y1, y2) + 8; doc.line(M, y, R, y); y += 26;
 

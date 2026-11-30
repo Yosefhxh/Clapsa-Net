@@ -2,9 +2,11 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { recordar } from "@/shared/hooks/useRecordado";
 import { ChevronUp, Download, List, Search } from "@/shared/components/ui/iconos";
 import { VacioFiltro } from "./EstadoVacio";
 import { usePantalla } from "@/shared/hooks/usePantalla";
+import { claveZoom, useSinRecorte } from "@/shared/hooks/useSinRecorte";
 
 export interface Columna<T> {
   id: string;
@@ -69,6 +71,8 @@ interface DataTableProps<T> {
   expandir?: (fila: T) => ReactNode;
   /** En la vista alterna, la barra y las tarjetas flotan sobre el fondo, sin recuadro. */
   flotante?: boolean;
+  /** Clave para recordar cuántos registros hay: el esqueleto de la próxima carga dibuja esa cantidad de fichas. */
+  recordarComo?: string;
   className?: string;
 }
 
@@ -97,9 +101,10 @@ const ESPERA_CIERRE = 260;
 export function DataTable<T>({
   filas, columnas, idFila, textoBusqueda, placeholderBusqueda, nombreRegistros, filtros = [], etiquetaTodos = "Todos", ordenInicial,
   porPagina = 25, seleccionable, accionesLote, exportarComo, titulo, extraToolbar, vacio, alPicarFila, filtroExterno, filtroExternoEtiqueta, alLimpiarExterno, prioridad,
-  vistaAlterna, expandir, flotante, className, busquedaInicial,
+  vistaAlterna, expandir, flotante, recordarComo, className, busquedaInicial,
 }: DataTableProps<T>) {
   const [busqueda, setBusqueda] = useState(busquedaInicial ?? "");
+  useEffect(() => { if (recordarComo) recordar(recordarComo, filas.length); }, [recordarComo, filas.length]);
   const [filtro, setFiltro] = useState<string | null>(null);
   const [orden, setOrden] = useState(ordenInicial ?? null);
   const [pagina, setPagina] = useState(0);
@@ -178,7 +183,9 @@ export function DataTable<T>({
     if (nuevo === modo || cambiando.current) return;
     const el = vistaRef.current;
     const quieto = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!el || quieto || !el.animate) { setModo(nuevo); cerrarDetalle(); return; }
+    // Sin registros las dos vistas muestran la misma guía: se cambia sin animación.
+    const mismaGuia = filas.length === 0 && vacio != null;
+    if (!el || quieto || mismaGuia || !el.animate) { setModo(nuevo); cerrarDetalle(); return; }
     cambiando.current = true;
     const salida = el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(6px)" }], { duration: 180, easing: "ease-in", fill: "forwards" });
     const seguir = () => { salida.cancel(); entrando.current = true; setModo(nuevo); cerrarDetalle(); cambiando.current = false; };
@@ -218,8 +225,14 @@ export function DataTable<T>({
     ? (vacio ?? "No hay registros.")
     : <VacioFiltro busqueda={busqueda.trim()} etiquetas={[etiquetaFiltro, filtroExternoEtiqueta].filter((x): x is string => !!x)} alLimpiar={() => { setBusqueda(""); setFiltro(null); alLimpiarExterno?.(); reiniciar(); }} />;
 
+  /** Sección sin registros y con guía propia: aunque esté en tabla se muestra igual que en fichas (sin encabezados ni pie). */
+  const sinRegistros = filas.length === 0 && vacio != null && vistaAlterna != null;
+  const comoFichas = enAlt || sinRegistros;
+  // Las fichas nunca hacen scroll ni se recortan: si no caben, el bloque se encoge en proporción.
+  useSinRecorte(vistaRef, comoFichas, `${modo}|${paginaAltActual}|${enPaginaAlt.map(idFila).join(",")}`, recordarComo && paginaAltActual === 0 ? claveZoom(recordarComo, enPaginaAlt.length) : undefined);
+
   return (
-    <div className={`clp-card clp-dt ${enAlt ? "clp-dt-alt" : ""} ${enAlt && flotante ? "clp-dt-flotante" : ""} ${className ?? ""}`}>
+    <div className={`clp-card clp-dt ${comoFichas ? "clp-dt-alt" : ""} ${comoFichas && flotante ? "clp-dt-flotante" : ""} ${className ?? ""}`}>
       <div className="clp-dt-toolbar">
         {titulo ? <div className="clp-dt-titulo">{titulo}</div> : null}
         <label className="clp-dt-buscar">
@@ -272,7 +285,7 @@ export function DataTable<T>({
         </div>
       ) : null}
 
-      {enAlt ? (
+      {comoFichas ? (
         <div className="clp-dt-altcont" ref={vistaRef}>
           {!visibles.length ? <div className="clp-dt-alt-vacia">{sinResultados}</div> : vistaAlterna!.paginar === false ? vistaAlterna!.render(visibles) : vistaAlterna!.render(enPaginaAlt)}
           {vistaAlterna!.paginar !== false && visibles.length && (flotante || totalAlt > 1) ? (
@@ -350,7 +363,7 @@ export function DataTable<T>({
         </div>
       )}
 
-      {!enAlt ? (
+      {!comoFichas ? (
         <div className="clp-dt-pie">
           <span>{visibles.length ? `Mostrando ${paginaActual * porPagina + 1}–${paginaActual * porPagina + enPagina.length} de ${visibles.length} ${nombreRegistros}` : `0 ${nombreRegistros}`}</span>
           {totalPaginas > 1 ? (

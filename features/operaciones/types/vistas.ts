@@ -1,13 +1,9 @@
+import type { EstadoEtapa, ProcesoOp } from '../domain/etapas';
 import type {
-  EstadoDocumento,
-  EstadoPaso,
-  HitoOperativo,
   MedioTransporte,
-  RequisitoDocumento,
   Semaforo,
   TipoCargo,
   TipoCliente,
-  TipoDocumento,
   TipoEvento,
   TipoOperacion,
   TipoProveedor,
@@ -41,13 +37,17 @@ export interface OperacionResumen {
   situacion: string;
   fase: number;
   faseNombre: string;
+  /** Cuántas etapas tiene la operación: 8 en importación, 6 en exportación. */
+  totalEtapas: number;
   avance: Avance;
-  estadosPasos: Partial<Record<HitoOperativo, EstadoPaso>>;
-  /** Fecha en que terminó cada una de las 8 etapas (null si no ha terminado). */
+  /** Estado de la etapa del semáforo (reconocimiento o completada), para el tablero. */
+  modulacion: EstadoEtapa | null;
+  /** El pago de contribuciones (proforma o captura) ya está completado. */
+  pagado: boolean;
+  /** Fecha en que terminó cada etapa (8 en importación, 6 en exportación; null si no ha terminado). */
   finFase: (string | null)[];
   /** Lo siguiente que hay que hacer, para el tablero y la fila desplegable. */
   proximoPaso: string;
-  documentosRechazados: number;
   contenedores: string[];
   creadaEn: string;
   cerradaEn: string | null;
@@ -75,42 +75,6 @@ export interface ClienteOperacion {
   domicilio?: string;
 }
 
-export interface PasoOperacion {
-  id: string;
-  clave: HitoOperativo;
-  nombre: string;
-  descripcion: string | null;
-  fase: number;
-  orden: number;
-  estado: EstadoPaso;
-  fechaInicio: string | null;
-  fechaFin: string | null;
-  tiempoInvertido: number | null;
-  slaHoras: number | null;
-  esServicio: boolean;
-  proveedor: { id: number; razonSocial: string } | null;
-  costo: number | null;
-  responsable: string | null;
-  bloqueo: string | null;
-  observaciones: string | null;
-}
-
-export interface DocumentoExpediente {
-  id: string;
-  tipo: TipoDocumento;
-  nombre: string;
-  descripcion: string | null;
-  requisito: RequisitoDocumento;
-  estado: EstadoDocumento;
-  url: string | null;
-  nombreArchivo: string | null;
-  motivoRechazo: string | null;
-  subidoPor: string | null;
-  subidoEn: string | null;
-  revisadoPor: string | null;
-  revisadoEn: string | null;
-}
-
 export interface EventoBitacora {
   id: string;
   fecha: string;
@@ -129,10 +93,25 @@ export interface CargoCuenta {
   moneda: string;
 }
 
+/** Documento subido en una etapa del proceso. */
+export interface ArchivoEtapaVista {
+  id: string;
+  etapa: string;
+  categoria: string;
+  nombre: string;
+  url: string;
+  tamano: number;
+  mime: string;
+  subidoPor: string | null;
+  fecha: string;
+}
+
 export interface OperacionDetalle {
   id: string;
   folio: string;
   folioManual: string | null;
+  /** Instrucciones del cliente o datos del embarque capturados al abrirla. */
+  observaciones: string | null;
   tipo: TipoOperacion;
   medio: MedioTransporte;
   aduana: string;
@@ -140,6 +119,8 @@ export interface OperacionDetalle {
   etd: string | null;
   clavePedimento: string | null;
   numeroPedimento: string | null;
+  /** Inicio del pedimento que ya se conoce: año + aduana (4 dígitos) y, si está en Configuración, la patente (8). Null sin aduana. */
+  inicioPedimento: string | null;
   blGuia: string | null;
   naviera: string | null;
   puertoOrigen: string | null;
@@ -161,12 +142,14 @@ export interface OperacionDetalle {
   fase: number;
   fases: string[];
   avance: Avance;
+  /** Proceso por etapas (como la maqueta): estado, datos capturados y archivos de cada etapa. */
+  proceso: ProcesoOp;
+  etapasInicio: Record<string, string>;
+  etapasFin: Record<string, string>;
+  archivos: ArchivoEtapaVista[];
   /** Lo siguiente que hay que hacer (misma regla que el tablero). */
   proximoPaso: string;
-  documentosObligatoriosAprobados: boolean;
   contenedores: { id: string; numero: string; tipo: string | null }[];
-  pasos: PasoOperacion[];
-  documentos: DocumentoExpediente[];
   eventos: EventoBitacora[];
   cargos: CargoCuenta[];
   /** Pagos a proveedores (pestaña «Pagos a terceros»). */
@@ -177,15 +160,15 @@ export interface OperacionDetalle {
 export interface GastoVista {
   id: string;
   proveedor: { id: number; razonSocial: string; rfc: string; tipo: TipoProveedor };
-  pasoId: string;
+  /** Nombre del servicio (Flete Marítimo, UVA…). */
   servicio: string;
+  /** Clave del servicio en la lista fija (para ubicarlo en su etapa del proceso). */
+  servicioClave: string;
   monto: number;
   /** AAAA-MM-DD */
   fecha: string;
   nota: string | null;
   factura: { url: string; nombre: string; tamano: number } | null;
-  /** Nació de asignar un proveedor a un paso en Proceso. */
-  deProceso: boolean;
 }
 
 export interface OpcionCliente {
@@ -209,17 +192,3 @@ export const ETIQUETA_MEDIO: Record<MedioTransporte, string> = {
   FERROVIARIO: 'Ferroviario',
 };
 
-export const ETIQUETA_ESTADO_PASO: Record<EstadoPaso, string> = {
-  PENDIENTE: 'Pendiente',
-  EN_PROCESO: 'En proceso',
-  RECONOCIMIENTO: 'En reconocimiento',
-  COMPLETADO: 'Completado',
-  NO_APLICA: 'No aplica',
-};
-
-export const ETIQUETA_ESTADO_DOCUMENTO: Record<EstadoDocumento, string> = {
-  PENDIENTE: 'Pendiente',
-  POR_REVISAR: 'Por revisar',
-  APROBADO: 'Aprobado',
-  RECHAZADO: 'Rechazado',
-};

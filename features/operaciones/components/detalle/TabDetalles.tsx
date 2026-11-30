@@ -260,8 +260,8 @@ export function TabDetalles({ op, opciones, claves }: { op: OperacionDetalle; op
   const { puede } = useSession();
   const [editando, setEditando] = useState(false);
   const editable = puede("operaciones.operar") && op.estado !== "CERRADA";
-  const fin = (clave: string) => op.pasos.find((p) => p.clave === clave)?.fechaFin ?? null;
-  const pago = fin("PAGO_CONTRIBUCIONES"), despacho = fin("MODULACION");
+  // Fechas del proceso por etapas: pago (proforma o captura) y despacho (semáforo).
+  const pago = op.etapasFin[op.tipo === "IMPO" ? "pago" : "captura"] ?? null, despacho = op.etapasFin.modulacion ?? null;
   const esMar = op.medio === "MARITIMO";
   return (
     <div className="clp-ox-dos">
@@ -298,6 +298,7 @@ export function TabDetalles({ op, opciones, claves }: { op: OperacionDetalle; op
                   <Dato etiqueta="Clave" vacio={!op.clavePedimento}>{op.clavePedimento}</Dato>
                   <Dato etiqueta="Referencia del Cliente" vacio={!op.folioManual}>{op.folioManual}</Dato>
                   <Dato etiqueta="Fracciones" vacio={!op.fracciones}>{op.fracciones}</Dato>
+                  <Dato etiqueta="Observaciones" vacio={!op.observaciones}>{op.observaciones}</Dato>
                 </div>
               </div>
               <div className="clp-ox-grupo"><h4 className="clp-ox-sub">Fechas</h4>

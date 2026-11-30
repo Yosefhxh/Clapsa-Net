@@ -10,13 +10,15 @@ import { useSession } from "@/features/session";
 import { inicialesDe } from "@/features/session/utils/perfil";
 import { useAccion } from "@/shared/hooks/useAccion";
 import { useAhora } from "@/shared/hooks/useAhora";
+import { irANuevaOperacion } from "@/features/operaciones/utils/nuevaOperacion";
+import { recordar } from "@/shared/hooks/useRecordado";
 import { tonoAvatar } from "@/shared/utils/avatar";
 import { formatoMoneda, tituloPalabras } from "@/shared/utils/formato";
 import { COLUMNAS_TABLERO, columnaTablero } from "@/features/operaciones/domain/proceso";
 import type { OperacionResumen } from "@/features/operaciones/types/vistas";
 import { guardarPanelAction, restablecerPanelAction } from "../actions";
 import type { MovimientoReciente } from "../dal";
-import { ACOMODO_INICIAL, geometria, intercambiar, LUGARES, mostrar, NOMBRE_WIDGET, ocultar, ocultos, TAMANO_TXT, type Acomodo, type Lugar, type Tamano, type WidgetPanel } from "../panel";
+import { ACOMODO_INICIAL, geometria, PANEL_RECORDADO, intercambiar, LUGARES, mostrar, NOMBRE_WIDGET, ocultar, ocultos, TAMANO_TXT, type Acomodo, type Lugar, type Tamano, type WidgetPanel } from "../panel";
 
 const ZONA = "America/Mexico_City";
 const DIA = 86_400_000;
@@ -66,6 +68,9 @@ export function PanelControl({ operaciones, movimientos, acomodoGuardado, ahoraS
   const rol = user?.tipoUsuario ?? "VIEWER";
   const { ejecutar } = useAccion();
   const [acomodo, setAcomodo] = useState<Acomodo>(acomodoGuardado);
+  const pagina = useRef<HTMLDivElement>(null);
+  // El esqueleto de la próxima carga dibuja los widgets en este mismo acomodo.
+  useEffect(() => { recordar(PANEL_RECORDADO, acomodo); }, [acomodo]);
   const [ordenando, setOrdenando] = useState(false);
   const [estado, setEstado] = useState("");
   const [actPag, setActPag] = useState(0);
@@ -125,7 +130,7 @@ export function PanelControl({ operaciones, movimientos, acomodoGuardado, ahoraS
   const tareas = (t: Tamano) => {
     const ver = rol === "VIEWER";
     const cab = <Cab titulo={ver ? "Operaciones en Curso" : "Qué Hacer Ahora"} n={D.tareas.length} extra={<Link href="/operaciones" className="clp-lnk-ver">Ver Todas</Link>} />;
-    if (!D.tareas.length) return <>{cab}<div className="clp-hm-vacio"><Check aria-hidden /><b>Todo al día</b><small>No hay operaciones con pasos pendientes.</small></div></>;
+    if (!D.tareas.length) return <>{cab}<div className="clp-hm-vacio"><Check aria-hidden /><b>Todo al día</b><small>No hay operaciones con etapas pendientes.</small></div></>;
     const cliente = (x: Tarea) => x.o.clienteNombre ?? "Sin cliente asignado";
     const ctx = (x: Tarea) => <>{x.aviso ? <TriangleAlert aria-hidden /> : null}{x.ctx}</>;
     if (t === "franja") return <>{cab}<div className="clp-hm-tr-f">{D.tareas.slice(0, 3).map((x) => (
@@ -338,7 +343,7 @@ export function PanelControl({ operaciones, movimientos, acomodoGuardado, ahoraS
   ];
 
   return (
-    <div className={`clp-home clp-hm-home ${ordenando ? "clp-hm-ordenando" : ""}`}>
+    <div ref={pagina} className={`clp-home clp-hm-home ${ordenando ? "clp-hm-ordenando" : ""}`}>
       <div className="clp-page-head clp-hm-head flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div>
           <h1 className="clp-page-title">Panel de Control</h1>
@@ -354,7 +359,7 @@ export function PanelControl({ operaciones, movimientos, acomodoGuardado, ahoraS
           ) : (
             <>
               <button type="button" className="clp-ord-btn" onClick={() => { setOrdenando(true); setEstado("Arrastra un widget sobre otro para cambiarlos de lugar."); }}><GripVertical aria-hidden /> Personalizar Orden</button>
-              {puede("operaciones.operar") ? <Link href="/operaciones?nueva=1" className="clp-btn clp-btn-primary"><Plus className="h-4 w-4" /> Nueva Operación</Link> : null}
+              {puede("operaciones.operar") ? <Link href="/operaciones?nueva=1" prefetch className="clp-btn clp-btn-primary" onClick={(e) => { e.preventDefault(); irANuevaOperacion(router.push, pagina.current); }}><Plus className="h-4 w-4" /> Nueva Operación</Link> : null}
             </>
           )}
         </div>

@@ -1,29 +1,32 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { SALIDA_LISTA_MS, salirRegistro } from "@/shared/utils/viajeRegistro";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePantalla, usePorPagina } from "@/shared/hooks/usePantalla";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BriefcaseBusiness, Check, Plus, Truck } from "lucide-react";
-import { Building2, Clock, Download, ExternalLink, LayoutGrid, TriangleAlert } from "@/shared/components/ui/iconos";
+import { Building2, Clock, Download, ExternalLink, FileText, LayoutGrid, Trash2, TriangleAlert } from "@/shared/components/ui/iconos";
+import { useEliminar } from "@/shared/components/ui/ConfirmarEliminar";
+import { eliminarOperacionAction } from "../actions/operaciones-actions";
 import { VacioInicio } from "@/shared/components/ui/EstadoVacio";
 import type { ClavePedimento } from "@prisma/client";
 import { useSession } from "@/features/session";
 import { DataTable, descargarCsv, type Columna, type FiltroRapido } from "@/shared/components/ui/DataTable";
-import { formatoFecha, formatoMoneda, tituloPalabras } from "@/shared/utils/formato";
+import { formatoFecha, formatoFechaHora24, formatoMoneda, tituloPalabras } from "@/shared/utils/formato";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { CeldaDetalle, CeldaIdentidad, FranjaDetalle } from "@/shared/components/ui/FranjaDetalle";
 import { COLUMNAS_TABLERO, columnaTablero, FASES, segmentosFase, type ColumnaTablero } from "../domain/proceso";
 import { ETIQUETA_MEDIO, type OpcionCliente, type OperacionResumen } from "../types/vistas";
 import { PillSituacion, Semaforo, TipoOperacionTag } from "./etiquetas";
-import { RegistroOperacion, type DocumentoCatalogo } from "./RegistroOperacion";
+import { esqueletoRegistroVisto, limpiarNuevaOperacion } from "../utils/nuevaOperacion";
+import { RegistroOperacion } from "./RegistroOperacion";
 
 interface Props {
   operaciones: OperacionResumen[];
   opciones: OpcionCliente[];
   aduanas: { clave: string; nombre: string }[];
   claves: ClavePedimento[];
-  documentos: DocumentoCatalogo[];
   patente: string | null;
   siguienteFolio: string;
   /** Desde Clientes se llega con ?nueva=1&cliente=ID para abrir el registro con el cliente elegido. */
@@ -42,15 +45,14 @@ function alertaDe(o: OperacionResumen): string | null {
   if (o.situacion === "En reconocimiento") return "Reconocimiento aduanero en curso";
   if (o.situacion === "Por pagar pedimento") return "Pedimento validado sin pago";
   if (o.estado === "EN_ESPERA_CLIENTE") return "El pedimento se bloquea hasta asignar cliente";
-  if (o.documentosRechazados) return `${o.documentosRechazados} documento${o.documentosRechazados === 1 ? "" : "s"} rechazado${o.documentosRechazados === 1 ? "" : "s"}`;
   return null;
 }
 
 function MiniFases({ o }: { o: OperacionResumen }) {
   const cerrada = o.estado === "CERRADA";
   return (
-    <div className="clp-mini-fases" aria-label={`Fase ${o.fase} de 8`}>
-      {Array.from({ length: 8 }, (_, i) => <i key={i} className={cerrada || i < o.fase - 1 ? "ok" : i === o.fase - 1 ? "act" : ""} />)}
+    <div className="clp-mini-fases" aria-label={`Etapa ${o.fase} de ${o.totalEtapas}`}>
+      {Array.from({ length: o.totalEtapas }, (_, i) => <i key={i} className={cerrada || i < o.fase - 1 ? "ok" : i === o.fase - 1 ? "act" : ""} />)}
     </div>
   );
 }
@@ -60,12 +62,11 @@ const POR_PAGINA = 6;
 const COLOR_ESTADO = Object.fromEntries(COLUMNAS_TABLERO.map((c) => [c.id, c.color])) as Record<ColumnaTablero, string>;
 const NOMBRE_ESTADO = Object.fromEntries(COLUMNAS_TABLERO.map((c) => [c.id, c.nombre])) as Record<ColumnaTablero, string>;
 
-/** Más urgente primero: semáforo rojo o reconocimiento, en espera de cliente, con documentos rechazados, por pagar pedimento. */
+/** Más urgente primero: semáforo rojo o reconocimiento, en espera de cliente, por pagar pedimento. */
 function urgencia(o: OperacionResumen): number {
   const col = columnaTablero(o);
   if (o.semaforo === "ROJO" || col === "reconocimiento") return 0;
   if (col === "espera") return 1;
-  if (o.documentosRechazados) return 2;
   if (col === "pedimento") return 3;
   if (col === "desaduanado" || o.estado === "CERRADA") return 5;
   return 4;
@@ -73,17 +74,44 @@ function urgencia(o: OperacionResumen): number {
 
 const segmentos = segmentosFase;
 
-function TarjetaOperacion({ o, n, i, nueva, abrir }: { o: OperacionResumen; n: number; i: number; nueva: boolean; abrir: () => void }) {
+/** Botón de eliminar operación: solo el administrador. */
+function BotonEliminarOperacion({ o }: { o: OperacionResumen }) {
+  const { user } = useSession();
+  const pedirEliminar = useEliminar();
+  if (user?.tipoUsuario !== "ADMIN") return null;
+  return (
+    <button
+      type="button"
+      className="clp-opc-del"
+      title="Eliminar"
+      aria-label={`Eliminar ${o.folio}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        pedirEliminar({
+          ancla: e.currentTarget,
+          titulo: `¿Eliminar ${o.folio}?`,
+          texto: "Se borran sus etapas, documentos, pagos a terceros, cuenta de gastos y bitácora. No se puede deshacer.",
+          accion: () => eliminarOperacionAction(o.id),
+          mensaje: `${o.folio} se eliminó correctamente.`,
+        });
+      }}
+    ><Trash2 aria-hidden /></button>
+  );
+}
+
+function TarjetaOperacion({ o, n, i, nueva, abrir, borrar, ahora }: { o: OperacionResumen; n: number; i: number; nueva: boolean; abrir: () => void; borrar?: ReactNode; ahora: number }) {
   const col = columnaTablero(o);
   const segs = segmentos(o);
   const nombres = FASES[o.tipo];
+  if (n === 4) return <TarjetaOperacion4 o={o} i={i} nueva={nueva} abrir={abrir} borrar={borrar} ahora={ahora} />;
+  if (n >= 5) return <TarjetaOperacion5 o={o} i={i} nueva={nueva} abrir={abrir} borrar={borrar} />;
   return (
     <article
       className={`clp-opc ${nueva ? "nueva" : ""}`}
       tabIndex={0}
       role="link"
       aria-label={`${o.folio}, ${o.clienteNombre ?? "sin cliente"}, ${col ? NOMBRE_ESTADO[col] : "Cerrada"}`}
-      style={{ "--c": col ? COLOR_ESTADO[col] : "#A3ADBF", "--d": `${i * 70}ms` } as React.CSSProperties}
+      style={{ "--c": col ? COLOR_ESTADO[col] : "#A3ADBF", "--d": `${i * 55}ms` } as React.CSSProperties}
       onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button")) abrir(); }}
       onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) abrir(); }}
     >
@@ -93,6 +121,7 @@ function TarjetaOperacion({ o, n, i, nueva, abrir }: { o: OperacionResumen; n: n
           <TipoOperacionTag tipo={o.tipo} />
           <span className="clp-opc-est"><i />{tituloPalabras(col ? NOMBRE_ESTADO[col] : "Cerrada")}</span>
           {n === 1 ? <Link href={`/operaciones/${o.id}`} className="clp-opc-ir" title="Abrir Expediente" aria-label="Abrir Expediente"><ExternalLink aria-hidden /></Link> : null}
+          {borrar}
         </div>
         <div className="clp-opc-cli">
           <Avatar texto={o.clienteNombre ?? o.folio} />
@@ -102,12 +131,12 @@ function TarjetaOperacion({ o, n, i, nueva, abrir }: { o: OperacionResumen; n: n
       {n <= 3 ? (
         <div className="clp-opc-datos">
           <span><small>Pedimento</small><b className="clp-mono">{o.numeroPedimento ?? "Por asignar"}</b></span>
-          <span><small>Avance</small><b>{o.estado === "CERRADA" ? 8 : o.fase} de 8 etapas</b></span>
+          <span><small>Avance</small><b>{o.estado === "CERRADA" ? o.totalEtapas : o.fase} de {o.totalEtapas} etapas</b></span>
         </div>
       ) : null}
       <div className="clp-opc-av">
         <div className="clp-opc-segs">{segs.map((st, k) => <i key={k} className={st} style={{ "--k": k } as React.CSSProperties} />)}</div>
-        <small><b>{o.faseNombre}</b> · {o.fase} de 8</small>
+        <small><b>{o.faseNombre}</b> · {o.fase} de {o.totalEtapas}</small>
         {n <= 3 ? (
           <ol className="clp-opc-lista">
             {nombres.map((nm, k) => <li key={k} className={segs[k]} style={{ "--k": k } as React.CSSProperties}><i>{segs[k] === "ok" ? <Check aria-hidden /> : null}</i><span>{nm}</span></li>)}
@@ -116,9 +145,119 @@ function TarjetaOperacion({ o, n, i, nueva, abrir }: { o: OperacionResumen; n: n
       </div>
       <div className="clp-opc-pie">
         <Semaforo valor={o.semaforo} />
-        {o.documentosRechazados ? <span className="clp-opc-falta"><TriangleAlert aria-hidden />{o.documentosRechazados} documento{o.documentosRechazados === 1 ? "" : "s"} rechazado{o.documentosRechazados === 1 ? "" : "s"}</span> : null}
         <span className="flex-1" />
         <span className="clp-opc-fecha"><Clock aria-hidden />{o.eta ? `ETA ${etaCorta(o.eta)}` : "Sin fecha"}</span>
+      </div>
+    </article>
+  );
+}
+
+/** 4 operaciones en pantalla: tarjeta ancha en dos columnas (avance y cifras | próximo paso y embarque). */
+function TarjetaOperacion4({ o, i, nueva, abrir, borrar, ahora }: { o: OperacionResumen; i: number; nueva: boolean; abrir: () => void; borrar?: ReactNode; ahora: number }) {
+  const col = columnaTablero(o);
+  const segs = segmentos(o);
+  const hechas = o.estado === "CERRADA" ? 8 : o.fase;
+  const dias = Math.max(0, Math.floor((ahora - new Date(o.creadaEn).getTime()) / 864e5));
+  const faltan = o.documentos.faltantes;
+  return (
+    <article
+      className={`clp-opc clp-opc-4 ${nueva ? "nueva" : ""}`}
+      tabIndex={0}
+      role="link"
+      aria-label={`${o.folio}, ${o.clienteNombre ?? "sin cliente"}, ${col ? NOMBRE_ESTADO[col] : "Cerrada"}`}
+      style={{ "--c": col ? COLOR_ESTADO[col] : "#A3ADBF", "--d": `${i * 55}ms` } as React.CSSProperties}
+      onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button")) abrir(); }}
+      onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) abrir(); }}
+    >
+      <div className="clp-opc-id">
+        <div className="clp-opc-h">
+          <b className="clp-mono">{o.folio}</b>
+          <TipoOperacionTag tipo={o.tipo} />
+          <span className="clp-opc-est"><i />{tituloPalabras(col ? NOMBRE_ESTADO[col] : "Cerrada")}</span>
+        </div>
+        <div className="clp-opc-cli">
+          <Avatar texto={o.clienteNombre ?? o.folio} />
+          <div><b title={o.clienteNombre ?? ""}>{o.clienteNombre ?? "Sin cliente asignado"}</b><small>{o.aduana} · {ETIQUETA_MEDIO[o.medio]}</small></div>
+        </div>
+      </div>
+      <div className="clp-op4-cuerpo">
+        <div className="clp-op4-izq">
+          <div className="clp-op4-t"><span>Avance</span><b>{hechas} de {o.totalEtapas}</b></div>
+          <div className="clp-opc-segs">{segs.map((st, k) => <i key={k} className={st} style={{ "--k": k } as React.CSSProperties} />)}</div>
+          <small className="clp-op4-fase">{o.faseNombre}</small>
+          <div className="clp-op4-cifras">
+            <span><b>{dias} {dias === 1 ? "día" : "días"}</b><small>En proceso</small></span>
+            <span className={faltan.length ? "aviso" : ""}><b>{o.documentos.aprobados} de {o.documentos.requeridos}</b><small>Documentos</small></span>
+            <span><b>{formatoMoneda(o.cuentaTotal)}</b><small>Cuenta de gastos</small></span>
+          </div>
+        </div>
+        <div className="clp-op4-der">
+          <div className="clp-op4-t"><span>Próximo Paso</span></div>
+          <b className="clp-op4-sig">{o.proximoPaso}</b>
+          {faltan.length ? <span className="clp-opc-falta"><TriangleAlert aria-hidden />Falta: {faltan[0]}</span> : null}
+          <div className="clp-op4-datos">
+            <span><small>Pedimento</small>{o.numeroPedimento ? <b className="clp-mono">{o.numeroPedimento}</b> : <em>Por asignar</em>}</span>
+            <span><small>Contenedor</small>{o.contenedores[0] ? <b className="clp-mono">{o.contenedores[0]}</b> : <em>Sin contenedor</em>}</span>
+          </div>
+        </div>
+      </div>
+      <div className="clp-opc-pie">
+        <Semaforo valor={o.semaforo} />
+        <span className="clp-opc-fecha"><Clock aria-hidden />{o.eta ? `ETA ${etaCorta(o.eta)}` : "Sin fecha"}</span>
+        <span className="flex-1" />
+        {/* Eliminar junto a «Abrir Expediente», abajo a la derecha. */}
+        {borrar}
+        <Link href={`/operaciones/${o.id}`} className="clp-btn clp-btn-primary clp-btn-sm clp-opf-abrir">Abrir Expediente <ExternalLink aria-hidden /></Link>
+      </div>
+    </article>
+  );
+}
+
+/** 5 o más operaciones: una columna con avance, próximo paso y documentos; eliminar junto a «Abrir» en el pie. */
+function TarjetaOperacion5({ o, i, nueva, abrir, borrar }: { o: OperacionResumen; i: number; nueva: boolean; abrir: () => void; borrar?: ReactNode }) {
+  const col = columnaTablero(o);
+  const segs = segmentos(o);
+  const faltan = o.documentos.faltantes;
+  return (
+    <article
+      className={`clp-opc clp-opc-5 ${nueva ? "nueva" : ""}`}
+      tabIndex={0}
+      role="link"
+      aria-label={`${o.folio}, ${o.clienteNombre ?? "sin cliente"}, ${col ? NOMBRE_ESTADO[col] : "Cerrada"}`}
+      style={{ "--c": col ? COLOR_ESTADO[col] : "#A3ADBF", "--d": `${i * 55}ms` } as React.CSSProperties}
+      onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button")) abrir(); }}
+      onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) abrir(); }}
+    >
+      <div className="clp-opc-id">
+        <div className="clp-opc-h">
+          <b className="clp-mono">{o.folio}</b>
+          <TipoOperacionTag tipo={o.tipo} />
+          <span className="clp-opc-est"><i />{tituloPalabras(col ? NOMBRE_ESTADO[col] : "Cerrada")}</span>
+        </div>
+        <div className="clp-opc-cli">
+          <Avatar texto={o.clienteNombre ?? o.folio} />
+          <div><b title={o.clienteNombre ?? ""}>{o.clienteNombre ?? "Sin cliente asignado"}</b><small>{o.aduana} · {ETIQUETA_MEDIO[o.medio]}</small></div>
+        </div>
+      </div>
+      <div className="clp-op5-bloque">
+        <div className="clp-op4-t"><span>Avance</span><b>{o.estado === "CERRADA" ? o.totalEtapas : o.fase} de {o.totalEtapas}</b></div>
+        <div className="clp-opc-segs">{segs.map((st, k) => <i key={k} className={st} style={{ "--k": k } as React.CSSProperties} />)}</div>
+        <small className="clp-op4-fase">{o.faseNombre}</small>
+      </div>
+      <div className="clp-op5-bloque clp-op5-sig">
+        <div className="clp-op4-t"><span>Próximo Paso</span></div>
+        <b className="clp-op4-sig">{o.proximoPaso}</b>
+        <div className="clp-op5-docs">
+          {faltan.length ? <span className="clp-opc-falta"><TriangleAlert aria-hidden />Falta: {faltan[0]}</span> : <span className="clp-dfr-ok">✓ Documentos completos</span>}
+          <small><FileText aria-hidden />{o.documentos.aprobados} de {o.documentos.requeridos} docs</small>
+        </div>
+      </div>
+      <div className="clp-opc-pie">
+        <Semaforo valor={o.semaforo} />
+        <span className="clp-opc-fecha"><Clock aria-hidden />{o.eta ? `ETA ${etaCorta(o.eta)}` : "Sin fecha"}</span>
+        <span className="flex-1" />
+        {borrar}
+        <Link href={`/operaciones/${o.id}`} className="clp-btn clp-btn-primary clp-btn-sm clp-opf-abrir clp-op5-abrir">Abrir <ExternalLink aria-hidden /></Link>
       </div>
     </article>
   );
@@ -127,13 +266,13 @@ function TarjetaOperacion({ o, n, i, nueva, abrir }: { o: OperacionResumen; n: n
 const PALETA_SERVICIOS = ["#2A48A6", "#7B9BE8", "#E0A33A", "#8C6FD1", "#4F9FC9", "#A3ADBF"];
 
 /** Ficha completa para 1, 2 o 3 operaciones en pantalla: indicadores, etapas, embarque, próximo paso y pagos. */
-function FichaOperacion({ o, n, i, ahora, abrir }: { o: OperacionResumen; n: 1 | 2 | 3; i: number; ahora: number; abrir: () => void }) {
+function FichaOperacion({ o, n, i, ahora, abrir, borrar }: { o: OperacionResumen; n: 1 | 2 | 3; i: number; ahora: number; abrir: () => void; borrar?: ReactNode }) {
   const col = columnaTablero(o);
   const segs = segmentos(o);
   const nombres = FASES[o.tipo];
   const dias = Math.max(0, Math.floor((ahora - new Date(o.creadaEn).getTime()) / 864e5));
-  const hechas = o.estado === "CERRADA" ? 8 : segs.filter((x) => x === "ok").length;
-  const pct = Math.round((hechas / 8) * 100);
+  const hechas = o.estado === "CERRADA" ? o.totalEtapas : segs.filter((x) => x === "ok").length;
+  const pct = Math.round((hechas / o.totalEtapas) * 100);
   const faltan = o.documentos.faltantes;
   const variante = n === 1 ? "" : n === 2 ? "clp-opc-media" : "clp-opc-media clp-opc-col";
   const stat = (valor: React.ReactNode, etiqueta: string, aviso = false) => <div className={`clp-fx-stat ${aviso ? "aviso" : ""}`}><b>{valor}</b><small>{etiqueta}</small></div>;
@@ -159,12 +298,12 @@ function FichaOperacion({ o, n, i, ahora, abrir }: { o: OperacionResumen; n: 1 |
       <b>{o.pagosTerceros.cuantos} {o.pagosTerceros.cuantos === 1 ? "gasto" : "gastos"} · <span className="clp-mono">{formatoMoneda(o.pagosTerceros.total)}</span></b>
       {n === 1 ? <span className="clp-opf-barra">{o.pagosTerceros.porServicio.map((x, k) => <i key={x.nombre} style={{ flex: x.monto, background: PALETA_SERVICIOS[k % PALETA_SERVICIOS.length] }} title={`${x.nombre} · ${formatoMoneda(x.monto)}`} />)}</span> : null}
     </div>
-  ) : <div className="clp-fx-box clp-opf-vacio"><small>Sin gastos registrados</small></div>;
+  ) : <div className="clp-opf-vacio"><small>Sin gastos registrados</small></div>;
   return (
     <article
       className={`clp-opc clp-opc-full ${variante}`}
       tabIndex={0}
-      style={{ "--c": col ? COLOR_ESTADO[col] : "#A3ADBF", "--d": `${i * 70}ms` } as React.CSSProperties}
+      style={{ "--c": col ? COLOR_ESTADO[col] : "#A3ADBF", "--d": `${i * 55}ms` } as React.CSSProperties}
       onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button")) abrir(); }}
       onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) abrir(); }}
     >
@@ -176,12 +315,11 @@ function FichaOperacion({ o, n, i, ahora, abrir }: { o: OperacionResumen; n: 1 |
           <div className="clp-opf-cli"><Avatar texto={o.clienteNombre ?? o.folio} /><span>{o.clienteNombre ?? "Sin cliente asignado"}</span></div>
         </div>
         <span className="clp-opc-est"><i />{tituloPalabras(col ? NOMBRE_ESTADO[col] : "Cerrada")}</span>
-        {n === 1 ? <Link href={`/operaciones/${o.id}`} className="clp-opc-ir" title="Abrir Expediente" aria-label="Abrir Expediente"><ExternalLink aria-hidden /></Link> : null}
       </div>
       <div className={`clp-fx-stats ${n === 1 ? "" : "s3"}`}>
-        {stat(n === 1 ? <>{hechas} de 8 <em>{pct} %</em></> : `${hechas} de 8`, n === 1 ? "Avance" : `Avance · ${pct} %`)}
+        {stat(n === 1 ? <>{hechas} de {o.totalEtapas} <em>{pct} %</em></> : `${hechas} de ${o.totalEtapas}`, n === 1 ? "Avance" : `Avance · ${pct} %`)}
         {stat(`${dias} ${dias === 1 ? "día" : "días"}`, "En proceso")}
-        {n === 1 ? stat(<span className="clp-mono">{formatoMoneda(o.cuentaTotal)}</span>, "Cuenta de gastos") : null}
+        {n === 1 ? stat(formatoMoneda(o.cuentaTotal), "Cuenta de gastos") : null}
         {stat(`${o.documentos.aprobados} de ${o.documentos.requeridos}`, "Documentos", faltan.length > 0)}
       </div>
       {n === 1 ? (
@@ -203,7 +341,7 @@ function FichaOperacion({ o, n, i, ahora, abrir }: { o: OperacionResumen; n: 1 |
             <section><div className="clp-mm-t">Próximo Paso</div>{siguiente}</section>
             <section><div className="clp-mm-t">Pagos a Terceros</div>{pagos}</section>
             <section className="clp-fx-crece"><div className="clp-mm-t">Último Movimiento</div>
-              <div className="clp-fx-box clp-opf-mov">{o.ultimoMovimiento ? <><small className="clp-mono">{formatoFecha(o.ultimoMovimiento.fecha)}</small><b>{o.ultimoMovimiento.descripcion}</b></> : <small>Sin movimientos</small>}</div>
+              <div className="clp-fx-box clp-opf-mov">{o.ultimoMovimiento ? <><small className="clp-mono">{formatoFechaHora24(o.ultimoMovimiento.fecha)}</small><b>{o.ultimoMovimiento.descripcion}</b><span>Referencia {o.folio} · {o.tipo === "EXPO" ? "Exportación" : "Importación"} · {o.aduana}</span></> : <small>Sin movimientos</small>}</div>
             </section>
           </div>
         </div>
@@ -235,6 +373,8 @@ function FichaOperacion({ o, n, i, ahora, abrir }: { o: OperacionResumen; n: 1 |
       <div className="clp-opc-pie">
         <Semaforo valor={o.semaforo} />
         <span className="flex-1" />
+        {/* Eliminar y abrir el expediente, juntos abajo a la derecha. */}
+        {borrar}
         <Link href={`/operaciones/${o.id}`} className="clp-btn clp-btn-primary clp-opf-abrir">Abrir Expediente <ExternalLink aria-hidden /></Link>
       </div>
     </article>
@@ -243,12 +383,15 @@ function FichaOperacion({ o, n, i, ahora, abrir }: { o: OperacionResumen; n: 1 |
 
 type Modo = { tipo: "lista" } | { tipo: "saliendo"; cliente: number | null } | { tipo: "registro"; cliente: number | null };
 
-export function OperacionesVista({ operaciones, opciones, aduanas, claves, documentos, patente, siguienteFolio, nueva, conteos, busqueda, estado }: Props) {
+export function OperacionesVista({ operaciones, opciones, aduanas, claves, patente, siguienteFolio, nueva, conteos, busqueda, estado }: Props) {
   const router = useRouter();
   const { puede } = useSession();
   const puedeOperar = puede("operaciones.operar");
   const [modo, setModo] = useState<Modo>(() => (nueva && puedeOperar ? { tipo: "registro", cliente: nueva.cliente } : { tipo: "lista" }));
   const [volviendo, setVolviendo] = useState(false);
+  // Si se llegó con «Nueva operación» y se vio su esqueleto, el registro ya hizo la entrada; si estaba precargado, la hace aquí.
+  const [sinEntrada] = useState(() => !!nueva && esqueletoRegistroVisto());
+  useEffect(() => { limpiarNuevaOperacion(); }, []);
   const [resaltar, setResaltar] = useState<string | null>(null);
   /** Estado elegido en la franja de la cuadrícula y página de tarjetas. */
   const [estadoSel, setEstadoSel] = useState<ColumnaTablero | null>(() => (COLUMNAS_TABLERO.find((c) => c.id === estado)?.id ?? null));
@@ -262,21 +405,24 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
 
   useEffect(() => {
     if (!resaltar) return;
-    const t = setTimeout(() => setResaltar(null), 2200);
+    const t = setTimeout(() => setResaltar(null), 2900);
     return () => clearTimeout(t);
   }, [resaltar]);
 
   const abrirRegistro = (cliente: number | null = null) => {
     setModo({ tipo: "saliendo", cliente });
-    setTimeout(() => setModo({ tipo: "registro", cliente }), 300);
+    setTimeout(() => setModo({ tipo: "registro", cliente }), SALIDA_LISTA_MS);
   };
   const volver = (guardado?: { id: string; verResumen: boolean }) => {
     if (guardado?.verResumen) { router.push(`/operaciones/${guardado.id}`); return; }
-    if (nueva) router.replace("/operaciones", { scroll: false });
-    setModo({ tipo: "lista" });
-    setVolviendo(true);
-    setTimeout(() => setVolviendo(false), 700);
-    if (guardado) setResaltar(guardado.id);
+    // Salida como en la maqueta: la barra viaja de regreso a la ficha de origen o a la nueva.
+    salirRegistro(() => {
+      if (nueva) router.replace("/operaciones", { scroll: false });
+      setModo({ tipo: "lista" });
+      setVolviendo(true);
+      setTimeout(() => setVolviendo(false), 700);
+      if (guardado) setResaltar(guardado.id);
+    }, guardado ? "nueva" : "origen");
   };
 
   /** Cuadrícula de operaciones: franja de estados, orden por urgencia y fichas que cambian según cuántas hay. */
@@ -310,8 +456,8 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
         {filas.length === 1 && !estadoSel ? null : franja}
         <div key={visibles.map((o) => o.id).join(",") + (estadoSel ?? "")} className={`clp-opg ${clase} animar`}>
           {n ? visibles.map((o, i) => detallada
-            ? <FichaOperacion key={o.id} o={o} n={n as 1 | 2 | 3} i={i} ahora={ahora} abrir={() => router.push(`/operaciones/${o.id}`)} />
-            : <TarjetaOperacion key={o.id} o={o} n={n} i={i} nueva={resaltar === o.id} abrir={() => router.push(`/operaciones/${o.id}`)} />) : (
+            ? <FichaOperacion key={o.id} o={o} n={n as 1 | 2 | 3} i={i} ahora={ahora} abrir={() => router.push(`/operaciones/${o.id}`)} borrar={<BotonEliminarOperacion o={o} />} />
+            : <TarjetaOperacion key={o.id} o={o} n={n} i={i} ahora={ahora} nueva={resaltar === o.id} abrir={() => router.push(`/operaciones/${o.id}`)} borrar={<BotonEliminarOperacion o={o} />} />) : (
             <div className="clp-opg-vacio"><BriefcaseBusiness aria-hidden /><b>Sin operaciones</b><small>No hay operaciones en este estado.</small></div>
           )}
         </div>
@@ -339,7 +485,7 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
     },
     {
       id: "expediente", encabezado: "Expediente", alinear: "der",
-      celda: (o) => <Link href={`/operaciones/${o.id}`} className="clp-opc-ir clp-tabla-ir" title="Abrir Expediente" aria-label={`Abrir expediente ${o.folio}`}><ExternalLink aria-hidden /></Link>,
+      celda: (o) => <span className="clp-tabla-acc"><Link href={`/operaciones/${o.id}`} className="clp-opc-ir clp-tabla-ir" title="Abrir Expediente" aria-label={`Abrir expediente ${o.folio}`}><ExternalLink aria-hidden /></Link><BotonEliminarOperacion o={o} /></span>,
     },
   ], []);
 
@@ -368,7 +514,7 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
   const expandir = (o: OperacionResumen) => {
     const alerta = alertaDe(o);
     const dias = Math.max(0, Math.floor((ahora - new Date(o.creadaEn).getTime()) / 864e5));
-    const pagado = o.estadosPasos.PAGO_CONTRIBUCIONES === "COMPLETADO";
+    const pagado = o.pagado;
     return (
       <FranjaDetalle>
         <CeldaIdentidad
@@ -380,7 +526,7 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
         />
         <CeldaDetalle titulo="Avance" secundario={`${dias} ${dias === 1 ? "día" : "días"} en proceso`}>
           <div className="clp-dfr-barra-fases"><MiniFases o={o} /></div>
-          <span className="clp-dfr-et"><b>{o.faseNombre}</b> · {o.fase} de 8</span>
+          <span className="clp-dfr-et"><b>{o.faseNombre}</b> · {o.fase} de {o.totalEtapas}</span>
         </CeldaDetalle>
         <CeldaDetalle titulo="Embarque" secundario={<>{o.aduana}{o.eta ? ` · ETA ${formatoFecha(o.eta)}` : ""}</>}>
           <div className="clp-dfr-kv">
@@ -414,11 +560,11 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
         opciones={opciones}
         aduanas={aduanas}
         claves={claves}
-        documentos={documentos}
         patente={patente}
         siguienteFolio={siguienteFolio}
         clienteInicial={modo.cliente}
         onVolver={volver}
+        sinEntrada={sinEntrada}
       />
     );
   }
@@ -451,6 +597,7 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
         filtros={filtros}
         etiquetaTodos="Todas"
         ordenInicial={{ columna: "folio", dir: "desc" }}
+        recordarComo="operaciones"
         vistaAlterna={{ etiqueta: "Tarjetas", icono: <LayoutGrid aria-hidden />, porPagina: 1000, paginar: false, render: cuadricula }}
         flotante
         expandir={expandir}
@@ -458,10 +605,10 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, docum
           <VacioInicio
             icono={<BriefcaseBusiness aria-hidden />}
             titulo="Aún no hay operaciones"
-            texto="Abre la primera con «Nueva Operación», arriba a la derecha."
+            texto="Abre la primera con «Nueva operación», arriba a la derecha."
             pasos={[
-              { icono: <Building2 aria-hidden />, titulo: "Registra al cliente", texto: "Con su constancia fiscal, los datos se llenan solos.", hecho: { n: conteos?.clientes ?? opciones.length, uno: "cliente listo", varios: "clientes listos" }, href: "/clientes/directo" },
-              { icono: <Truck aria-hidden />, titulo: "Registra proveedores", texto: "Con sus servicios y tarifas, para asignarlos en Pagos a terceros.", hecho: { n: conteos?.proveedores ?? 0, uno: "proveedor", varios: "proveedores" }, href: "/proveedores" },
+              { icono: <Building2 aria-hidden />, titulo: "Registra al Cliente", texto: "Con su constancia fiscal, los datos se llenan solos.", hecho: { n: conteos?.clientes ?? opciones.length, uno: "Cliente Listo", varios: "Clientes Listos" }, href: "/clientes/directo" },
+              { icono: <Truck aria-hidden />, titulo: "Registra Proveedores", texto: "Con sus servicios y tarifas, para asignarlos en Pagos a terceros.", hecho: { n: conteos?.proveedores ?? 0, uno: "Proveedor", varios: "Proveedores" }, href: "/proveedores" },
               { icono: <BriefcaseBusiness aria-hidden />, titulo: "Abre la operación", texto: "Elige cliente, tipo y aduana; el pedimento se reserva solo." },
             ]}
           />

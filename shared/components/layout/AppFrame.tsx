@@ -27,10 +27,10 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     <div className="clp-marino flex h-screen flex-col overflow-hidden">
       <Header />
       {/* Desde tablet la pantalla clara contiene también el menú; en celular solo el contenido. */}
-      <div className="flex min-h-0 flex-1 flex-col sm:clp-pantalla sm:mx-[50px] sm:mb-[30px] sm:flex-row sm:overflow-hidden sm:bg-lienzo lg:mb-16">
+      <div className="flex min-h-0 flex-1 flex-col sm:clp-pantalla sm:mx-5 sm:mb-5 sm:flex-row sm:overflow-hidden sm:bg-lienzo lg:mx-8 lg:mb-8">
         <Sidebar />
-        <main className="max-sm:clp-pantalla min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-6 max-sm:m-2 max-sm:bg-lienzo sm:px-6 sm:pl-5 lg:pl-11 lg:pr-12 lg:pt-12 lg:pb-10">
-          <div className="mx-auto w-full max-w-[1440px]">{children}</div>
+        <main className="max-sm:clp-pantalla min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-6 max-sm:m-2 max-sm:bg-lienzo sm:pl-[18px] sm:pr-5 lg:pl-7 lg:pr-8 lg:pt-8 lg:pb-7">
+          <div className="w-full">{children}</div>
         </main>
       </div>
     </div>

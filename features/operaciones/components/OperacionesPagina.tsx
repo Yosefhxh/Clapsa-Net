@@ -1,6 +1,5 @@
-import { Suspense } from "react";
 import { SinPermiso, usuarioConPermiso } from "@/shared/auth/paginas";
-import { MarcaEsqueleto, TrasEsqueleto } from "@/shared/components/ui/Esqueleto";
+import { TrasEsqueleto } from "@/shared/components/ui/Esqueleto";
 import { dalCatalogosOperacion, dalConteosInicio, dalListarOperaciones, dalOpcionesClientes } from "../dal/operaciones-dal";
 import { OperacionesEsqueleto } from "./OperacionesEsqueleto";
 import { OperacionesVista } from "./OperacionesVista";
@@ -17,7 +16,6 @@ async function Datos({ params }: { params: Params }) {
         opciones={opciones}
         aduanas={catalogos.aduanas}
         claves={catalogos.claves}
-        documentos={catalogos.documentos}
         patente={catalogos.patente}
         siguienteFolio={catalogos.siguienteFolio}
         conteos={conteos}
@@ -29,11 +27,7 @@ async function Datos({ params }: { params: Params }) {
   );
 }
 
-/** Operaciones: tablero y tabla, con esqueleto mientras llegan los datos reales. */
+/** Operaciones: fichas y tabla. El esqueleto lo muestra `loading.tsx` de la ruta mientras llegan los datos. */
 export function OperacionesPagina({ params }: { params: Params }) {
-  return (
-    <Suspense fallback={<MarcaEsqueleto><OperacionesEsqueleto /></MarcaEsqueleto>}>
-      <Datos params={params} />
-    </Suspense>
-  );
+  return <Datos params={params} />;
 }

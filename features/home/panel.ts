@@ -9,6 +9,9 @@ export type Tamano = 'franja' | 'grande' | 'mediano';
 /** Qué widget ocupa cada lugar (null = lugar vacío porque su widget se ocultó). */
 export type Acomodo = Record<Lugar, WidgetPanel | null>;
 
+/** Clave con la que el navegador recuerda el acomodo para el esqueleto del panel. */
+export const PANEL_RECORDADO = 'panel-acomodo';
+
 export const ACOMODO_INICIAL: Acomodo = { s1: 'flujo', s2: 'tareas', s3: 'semana', s4: 'dinero', s5: 'act' };
 
 export const NOMBRE_WIDGET: Record<WidgetPanel, string> = {

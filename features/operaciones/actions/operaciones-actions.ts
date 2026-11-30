@@ -1,12 +1,12 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { MedioTransporte, TipoDocumento, TipoOperacion } from '@prisma/client';
+import { MedioTransporte, TipoOperacion } from '@prisma/client';
 import { z } from 'zod';
-import { requerirUsuario } from '@/shared/auth/session';
+import { requerirAdministrador, requerirUsuario } from '@/shared/auth/session';
 import { ejecutar, ErrorNegocio, type Resultado } from '@/shared/lib/resultado';
-import type { AccionPaso } from '../domain/proceso';
 import * as servicio from '../servicio/operaciones-servicio';
+import * as etapas from '../servicio/etapas-servicio';
 
 const textoOpcional = z
   .string()
@@ -51,6 +51,7 @@ const esquemaNueva = z.object({
   clavePedimento: textoOpcional,
   eta: fechaOpcional,
   folioManual: textoOpcional,
+  observaciones: z.string().trim().max(1000, 'Las observaciones admiten hasta 1000 caracteres.').transform((v) => v || null).nullable().optional(),
   clienteId: z.number().int().positive().nullable(),
   importadorId: z.number().int().positive().nullable(),
 });
@@ -73,77 +74,6 @@ export async function asignarClienteAction(traficoId: string, clienteId: number,
   }, 'Asignación guardada.');
 }
 
-const ACCIONES: AccionPaso[] = ['INICIAR', 'COMPLETAR', 'NO_APLICA', 'ACTIVAR', 'REABRIR', 'MODULAR_VERDE', 'MODULAR_ROJO', 'LIBERAR'];
-
-export async function cambiarPasoAction(
-  traficoId: string,
-  traficoPasoId: string,
-  accion: AccionPaso,
-  extra: { numeroPedimento?: string } = {},
-): Promise<Resultado> {
-  return ejecutar('cambiarPaso', async () => {
-    const usuario = await requerirUsuario();
-    if (!ACCIONES.includes(accion)) throw new ErrorNegocio('Acción no válida.');
-    await servicio.cambiarEstadoPaso(traficoPasoId, accion, usuario, extra);
-    refrescar(traficoId);
-    return undefined;
-  });
-}
-
-export async function completarEtapaAction(
-  traficoId: string,
-  fase: number,
-  extra: { numeroPedimento?: string; semaforo?: 'VERDE' | 'ROJO' } = {},
-): Promise<Resultado<{ reconocimiento: boolean }>> {
-  return ejecutar('completarEtapa', async () => {
-    const usuario = await requerirUsuario();
-    if (!Number.isInteger(fase) || fase < 1 || fase > 8) throw new ErrorNegocio('Etapa no válida.');
-    if (extra.semaforo && extra.semaforo !== 'VERDE' && extra.semaforo !== 'ROJO') throw new ErrorNegocio('Semáforo no válido.');
-    const r = await servicio.completarEtapa(traficoId, fase, usuario, extra);
-    refrescar(traficoId);
-    return r;
-  });
-}
-
-export async function guardarObservacionesEtapaAction(traficoId: string, fase: number, texto: string): Promise<Resultado> {
-  return ejecutar('guardarObservacionesEtapa', async () => {
-    const usuario = await requerirUsuario();
-    if (!Number.isInteger(fase) || fase < 1 || fase > 8) throw new ErrorNegocio('Etapa no válida.');
-    await servicio.guardarObservacionesEtapa(traficoId, fase, String(texto ?? ''), usuario);
-    refrescar(traficoId);
-    return undefined;
-  });
-}
-
-export async function subirDocumentoAction(traficoId: string, documentoId: string, formData: FormData): Promise<Resultado> {
-  return ejecutar('subirDocumento', async () => {
-    const usuario = await requerirUsuario('documentos.revisar');
-    await servicio.subirDocumento(documentoId, formData.get('file'), usuario);
-    refrescar(traficoId);
-    return undefined;
-  }, 'Documento subido. Queda por revisar.');
-}
-
-/** Documento inicial al abrir el expediente: se sube al tipo elegido (BL, factura, packing list…). */
-export async function subirDocumentoInicialAction(traficoId: string, tipo: TipoDocumento, formData: FormData): Promise<Resultado> {
-  return ejecutar('subirDocumentoInicial', async () => {
-    const usuario = await requerirUsuario('documentos.revisar');
-    if (!Object.values(TipoDocumento).includes(tipo)) throw new ErrorNegocio('Tipo de documento no válido.');
-    const id = await servicio.documentoDeTipo(traficoId, tipo);
-    await servicio.subirDocumento(id, formData.get('file'), usuario);
-    refrescar(traficoId);
-    return undefined;
-  });
-}
-
-export async function revisarDocumentoAction(traficoId: string, documentoId: string, aprobar: boolean, motivo: string | null): Promise<Resultado> {
-  return ejecutar('revisarDocumento', async () => {
-    const usuario = await requerirUsuario('documentos.revisar');
-    await servicio.revisarDocumento(documentoId, aprobar, motivo, usuario);
-    refrescar(traficoId);
-    return undefined;
-  }, aprobar ? 'Documento aprobado.' : 'Documento rechazado.');
-}
 
 const esquemaDatos = z.object({
   folioManual: textoOpcional,
@@ -199,14 +129,6 @@ export async function quitarContenedorAction(traficoId: string, contenedorId: st
   }, 'Contenedor quitado.');
 }
 
-export async function asignarProveedorAction(traficoId: string, traficoPasoId: string, proveedorId: number | null, costo: number | null): Promise<Resultado> {
-  return ejecutar('asignarProveedor', async () => {
-    const usuario = await requerirUsuario('operaciones.operar');
-    await servicio.asignarProveedorPaso(traficoPasoId, proveedorId, costo, usuario);
-    refrescar(traficoId);
-    return undefined;
-  }, proveedorId == null ? 'Proveedor quitado.' : 'Proveedor asignado.');
-}
 
 const esquemaCargo = z.object({
   tipo: z.enum(['CONTRIBUCION', 'HONORARIO', 'OTRO'], { message: 'Elige el tipo de cargo.' }),
@@ -224,6 +146,15 @@ export async function agregarCargoAction(traficoId: string, datos: z.input<typeo
   }, 'Cargo agregado.');
 }
 
+export async function actualizarMontoCargoAction(traficoId: string, cargoId: string, monto: number): Promise<Resultado> {
+  return ejecutar('actualizarMontoCargo', async () => {
+    const usuario = await requerirUsuario('cuenta.emitir');
+    await servicio.actualizarMontoCargo(String(cargoId), validar(z.coerce.number({ message: 'El importe no es válido.' }), monto), usuario);
+    refrescar(traficoId);
+    return undefined;
+  });
+}
+
 export async function eliminarCargoAction(traficoId: string, cargoId: string): Promise<Resultado> {
   return ejecutar('eliminarCargo', async () => {
     const usuario = await requerirUsuario('cuenta.emitir');
@@ -238,15 +169,15 @@ export async function guardarGastoAction(traficoId: string, gastoId: string | nu
   return ejecutar('guardarGasto', async () => {
     const usuario = await requerirUsuario();
     const proveedorId = Number(fd.get('proveedorId'));
-    const pasoId = String(fd.get('pasoId') ?? '');
+    const servicioClave = String(fd.get('servicio') ?? '');
     const monto = Number(String(fd.get('monto') ?? '').replace(/[$,\s]/g, ''));
     const fecha = String(fd.get('fecha') ?? '');
-    if (!Number.isInteger(proveedorId) || !pasoId) throw new ErrorNegocio('Elige el proveedor y el servicio.');
+    if (!Number.isInteger(proveedorId) || !servicioClave) throw new ErrorNegocio('Elige el proveedor y el servicio.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) throw new ErrorNegocio('Elige la fecha del gasto.');
     const archivo = fd.get('factura');
     const r = await servicio.guardarGasto(
       traficoId, gastoId,
-      { proveedorId, pasoId, monto, fecha, nota: String(fd.get('nota') ?? '') || null },
+      { proveedorId, servicio: servicioClave, monto, fecha, nota: String(fd.get('nota') ?? '') || null },
       archivo instanceof File && archivo.size > 0 ? archivo : null,
       fd.get('quitarFactura') === '1',
       usuario,
@@ -263,6 +194,67 @@ export async function eliminarGastoAction(traficoId: string, gastoId: string): P
     await servicio.eliminarGasto(traficoId, gastoId, usuario);
     refrescar(traficoId);
     revalidatePath('/proveedores');
+    return undefined;
+  });
+}
+
+/** Elimina una operación con todo lo suyo. Solo el administrador. */
+export async function eliminarOperacionAction(traficoId: string): Promise<Resultado<{ folio: string }>> {
+  return ejecutar('eliminarOperacion', async () => {
+    await requerirAdministrador();
+    const folio = await servicio.eliminarOperacion(traficoId);
+    refrescar();
+    return { folio };
+  });
+}
+
+/* ---------- Proceso por etapas (como la maqueta) ---------- */
+
+const claveEtapa = z.string().regex(/^[a-z]{3,20}$/, 'Etapa no válida.');
+const claveCategoria = z.string().regex(/^[a-z]{2,20}$/, 'Documento no válido.');
+
+export async function guardarDatosEtapaAction(traficoId: string, etapa: string, valores: Record<string, string>): Promise<Resultado> {
+  return ejecutar('guardarDatosEtapa', async () => {
+    const usuario = await requerirUsuario();
+    const datos = validar(z.record(z.string().max(30), z.string().max(1000)), valores);
+    await etapas.guardarDatosEtapa(traficoId, validar(claveEtapa, etapa), datos, usuario);
+    refrescar(traficoId);
+    return undefined;
+  });
+}
+
+export async function completarEtapaProcesoAction(traficoId: string, etapa: string): Promise<Resultado> {
+  return ejecutar('completarEtapaProceso', async () => {
+    const usuario = await requerirUsuario();
+    await etapas.completarEtapaProceso(traficoId, validar(claveEtapa, etapa), usuario);
+    refrescar(traficoId);
+    return undefined;
+  });
+}
+
+export async function reabrirOperacionAction(traficoId: string): Promise<Resultado> {
+  return ejecutar('reabrirOperacion', async () => {
+    const usuario = await requerirUsuario();
+    await etapas.reabrirOperacion(traficoId, usuario);
+    refrescar(traficoId);
+    return undefined;
+  });
+}
+
+export async function subirArchivoEtapaAction(traficoId: string, etapa: string, categoria: string, formData: FormData): Promise<Resultado> {
+  return ejecutar('subirArchivoEtapa', async () => {
+    const usuario = await requerirUsuario();
+    await etapas.subirArchivoEtapa(traficoId, validar(claveEtapa, etapa), validar(claveCategoria, categoria), formData.get('archivo'), usuario);
+    refrescar(traficoId);
+    return undefined;
+  });
+}
+
+export async function eliminarArchivoEtapaAction(traficoId: string, archivoId: string): Promise<Resultado> {
+  return ejecutar('eliminarArchivoEtapa', async () => {
+    const usuario = await requerirUsuario();
+    await etapas.eliminarArchivoEtapa(traficoId, String(archivoId), usuario);
+    refrescar(traficoId);
     return undefined;
   });
 }

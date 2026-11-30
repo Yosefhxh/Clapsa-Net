@@ -8,6 +8,7 @@ import {
   cerrarSesion,
   cerrarSesionesDeUsuario,
   crearSesion,
+  requerirAdministrador,
   requerirUsuario,
 } from '@/shared/auth/session';
 import { ErrorNegocio, mensajeDeError } from '@/shared/lib/resultado';
@@ -147,7 +148,7 @@ export async function obtenerUsuarios() {
 
 export async function eliminarUsuarioAction(id: number) {
   try {
-    const actual = await requerirUsuario('usuarios.gestionar');
+    const actual = await requerirAdministrador();
     if (id === actual.id) throw new ErrorNegocio('No puedes eliminar tu propio usuario.');
 
     const existente = await dalObtenerUsuarioPorId(id);

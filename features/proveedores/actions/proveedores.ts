@@ -3,8 +3,9 @@
 import { revalidatePath } from 'next/cache';
 import { EstadoCatalogo, FuenteAltaProveedor, TipoProveedor } from '@prisma/client';
 import { z } from 'zod';
+import { esServicio, nombreServicio } from '../servicios';
 import prisma from '@/shared/lib/prisma';
-import { requerirUsuario } from '@/shared/auth/session';
+import { requerirAdministrador, requerirUsuario } from '@/shared/auth/session';
 import { guardarArchivo, validarPdf } from '@/shared/lib/almacenamiento';
 import { ejecutar, ErrorNegocio, type Resultado } from '@/shared/lib/resultado';
 import { validarRfc } from '@/shared/utils/validaciones';
@@ -19,7 +20,7 @@ const esquemaProveedor = z.object({
   fuenteAlta: z.enum(FuenteAltaProveedor).default('MANUAL'),
   aduanas: z.array(z.string().trim().min(1)).max(30).default([]),
   servicios: z
-    .array(z.object({ pasoId: z.string().min(1), tarifa: z.number().nonnegative('La tarifa no puede ser negativa.').nullable() }))
+    .array(z.object({ servicio: z.string().refine(esServicio, 'Uno de los servicios no existe.'), tarifa: z.number().nonnegative('La tarifa no puede ser negativa.').nullable() }))
     .max(30)
     .default([]),
 });
@@ -35,13 +36,10 @@ function validar(datos: unknown) {
   return r.data;
 }
 
-/** Comprueba que los servicios sean pasos de servicio activos y las aduanas existan en el catálogo. */
+/** Los servicios ya se validaron contra la lista fija; las aduanas deben existir en el catálogo. */
 async function validarCatalogos(datos: ReturnType<typeof validar>) {
-  const [pasos, aduanas] = await Promise.all([
-    prisma.paso.findMany({ where: { id: { in: datos.servicios.map((s) => s.pasoId) }, esServicio: true, activo: true }, select: { id: true } }),
-    prisma.aduana.findMany({ where: { nombre: { in: datos.aduanas } }, select: { nombre: true } }),
-  ]);
-  if (pasos.length !== new Set(datos.servicios.map((s) => s.pasoId)).size) throw new ErrorNegocio('Uno de los servicios ya no existe.');
+  if (new Set(datos.servicios.map((s) => s.servicio)).size !== datos.servicios.length) throw new ErrorNegocio('Un servicio está repetido.');
+  const aduanas = await prisma.aduana.findMany({ where: { nombre: { in: datos.aduanas } }, select: { nombre: true } });
   if (aduanas.length !== new Set(datos.aduanas).size) throw new ErrorNegocio('Una de las aduanas ya no existe.');
 }
 
@@ -88,7 +86,7 @@ export async function registrarProveedor(datos: DatosProveedor, archivo?: FormDa
         direccion: d.direccion,
         fuenteAlta: d.fuenteAlta,
         aduanas: [...new Set(d.aduanas)],
-        servicios: { create: d.servicios.map((s) => ({ pasoId: s.pasoId, tarifaBase: s.tarifa })) },
+        servicios: { create: d.servicios.map((s) => ({ servicio: s.servicio, tarifaBase: s.tarifa })) },
       },
     });
     refrescar();
@@ -105,13 +103,12 @@ export async function actualizarProveedor(id: number, datos: DatosProveedor, arc
     await validarUnicos(d, id);
     const pdfConstanciaUrl = pdf ? await guardarArchivo(pdf, `proveedores/${d.rfc}`, 'constancia-fiscal') : undefined;
     await prisma.$transaction(async (tx) => {
-      // Un servicio que ya está asignado en una operación abierta no se puede quitar.
-      const enUso = await tx.traficoPaso.findMany({
-        where: { proveedorId: id, trafico: { cerradaEn: null }, pasoId: { notIn: d.servicios.map((s) => s.pasoId) } },
-        select: { paso: { select: { nombre: true } } },
-        distinct: ['pasoId'],
+      // Un servicio con pagos registrados en una operación abierta no se puede quitar.
+      const enUso = await tx.gastoTercero.findFirst({
+        where: { proveedorId: id, trafico: { cerradaEn: null }, servicio: { notIn: d.servicios.map((s) => s.servicio) } },
+        select: { servicio: true },
       });
-      if (enUso.length) throw new ErrorNegocio(`No se puede quitar “${enUso[0].paso.nombre}”: está asignado en operaciones abiertas.`);
+      if (enUso) throw new ErrorNegocio(`No se puede quitar “${nombreServicio(enUso.servicio)}”: tiene pagos en operaciones abiertas.`);
 
       await tx.proveedores.update({
         where: { id },
@@ -126,12 +123,12 @@ export async function actualizarProveedor(id: number, datos: DatosProveedor, arc
           ...(pdfConstanciaUrl ? { pdfConstanciaUrl, fuenteAlta: 'CONSTANCIA' as const } : {}),
         },
       });
-      await tx.proveedorServicio.deleteMany({ where: { proveedorId: id, pasoId: { notIn: d.servicios.map((s) => s.pasoId) } } });
+      await tx.proveedorServicio.deleteMany({ where: { proveedorId: id, servicio: { notIn: d.servicios.map((s) => s.servicio) } } });
       for (const s of d.servicios) {
         await tx.proveedorServicio.upsert({
-          where: { proveedorId_pasoId: { proveedorId: id, pasoId: s.pasoId } },
+          where: { proveedorId_servicio: { proveedorId: id, servicio: s.servicio } },
           update: { tarifaBase: s.tarifa },
-          create: { proveedorId: id, pasoId: s.pasoId, tarifaBase: s.tarifa },
+          create: { proveedorId: id, servicio: s.servicio, tarifaBase: s.tarifa },
         });
       }
     });
@@ -155,10 +152,12 @@ export async function cambiarEstadoProveedores(ids: number[], estado: EstadoCata
 
 export async function eliminarProveedorAction(id: number): Promise<Resultado> {
   return ejecutar('eliminarProveedor', async () => {
-    await requerirUsuario('catalogos.eliminar');
-    const activos = await prisma.traficoPaso.count({ where: { proveedorId: id, trafico: { cerradaEn: null } } });
-    if (activos) throw new ErrorNegocio(`No se puede eliminar: está asignado en ${activos} paso(s) de operaciones abiertas.`);
-    await prisma.proveedores.delete({ where: { id } });
+    await requerirAdministrador();
+    // Por ahora se permite aunque esté en operaciones: sus pagos a terceros se borran con él.
+    await prisma.$transaction([
+      prisma.gastoTercero.deleteMany({ where: { proveedorId: id } }),
+      prisma.proveedores.delete({ where: { id } }),
+    ]);
     refrescar();
     return undefined;
   }, 'Proveedor eliminado.');

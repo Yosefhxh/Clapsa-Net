@@ -11,7 +11,6 @@ import { formatoFechaHora, formatoMoneda } from "@/shared/utils/formato";
 import { agregarCargoAction, eliminarCargoAction } from "../../actions/operaciones-actions";
 import type { OperacionDetalle } from "../../types/vistas";
 import { descargarCuentaPdf } from "../../utils/cuentaPdf";
-import { faseDeDocumento } from "./resumenFases";
 
 /**
  * Cuenta de gastos: lo que se pagó por cuenta del cliente (proveedores y contribuciones)
@@ -55,7 +54,8 @@ export function TabCuentaGastos({ op, alIrGastos, alIrEtapa }: { op: OperacionDe
   const gastos = imp + prov + otros, honor = hon + cuenta.iva;
   const partes: [string, number][] = [["Proveedores", prov], ["Impuestos", imp], ["Honorarios", honor], ["Otros gastos", otros]];
   const faseCierre = op.fases.length;
-  const comprobante = op.documentos.find((d) => d.url && faseDeDocumento(op, d.tipo) === faseCierre) ?? null;
+  // El comprobante final es la factura y cuenta de gastos que se sube en la etapa de cierre.
+  const comprobante = op.archivos.find((a) => a.etapa === "cierre" && a.categoria === "cierre") ?? null;
 
   const quitar = (id: string) => (editable ? () => ejecutar(() => eliminarCargoAction(op.id, id)) : undefined);
   const fila = (l: string, v: number, ir?: React.ReactNode) => <div className="clp-ox-cg-f"><span>{l}</span><b className="clp-mono">{formatoMoneda(v)}</b><span className="clp-ox-cg-ir">{ir}</span></div>;
@@ -117,7 +117,7 @@ export function TabCuentaGastos({ op, alIrGastos, alIrEtapa }: { op: OperacionDe
           <div className="clp-ox-grupo clp-ox-cg-comp-g">
             <div className="clp-ox-sub">Comprobante Final</div>
             {comprobante ? (
-              <a className="clp-ox-pil ok clp-ox-cg-comp" href={comprobante.url!} target="_blank" rel="noreferrer"><FileText aria-hidden /><span className="clp-ox-pil-t">{comprobante.nombreArchivo ?? comprobante.nombre}</span><span className="clp-ox-pil-meta">PDF</span></a>
+              <a className="clp-ox-pil ok clp-ox-cg-comp" href={comprobante.url} target="_blank" rel="noreferrer"><FileText aria-hidden /><span className="clp-ox-pil-t">{comprobante.nombre}</span><span className="clp-ox-pil-meta">{comprobante.mime.startsWith("image/") ? "Imagen" : "PDF"}</span></a>
             ) : (
               <button type="button" className="clp-ox-pil vacia clp-ox-cg-comp" onClick={() => alIrEtapa(faseCierre)}>
                 <span className="clp-ox-pil-ico"><FileText aria-hidden /></span>

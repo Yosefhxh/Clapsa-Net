@@ -1,15 +1,14 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import type { ClavePedimento, HitoOperativo } from "@prisma/client";
+import type { ClavePedimento } from "@prisma/client";
 import { formatoMoneda } from "@/shared/utils/formato";
 import type { OpcionCliente, OperacionDetalle } from "../../types/vistas";
-import type { ProveedorParaPaso } from "@/features/proveedores/types";
 import type { ProveedorParaGasto } from "@/features/proveedores/dal/proveedores-dal";
 import { TabPagosTerceros } from "./TabPagosTerceros";
 import { BarraOperacion } from "./BarraOperacion";
 import { TabDetalles } from "./TabDetalles";
-import { TabEtapas } from "./TabEtapas";
+import { TabProceso } from "./TabProceso";
 import { TabCuentaGastos, calcularCuenta } from "./TabCuentaGastos";
 import { TabBitacora } from "./TabBitacora";
 import { BarraEtapas } from "./BarraEtapas";
@@ -40,11 +39,10 @@ interface Props {
   operacion: OperacionDetalle;
   opciones: OpcionCliente[];
   claves: ClavePedimento[];
-  proveedores: Partial<Record<HitoOperativo, ProveedorParaPaso[]>>;
   proveedoresGasto: ProveedorParaGasto[];
 }
 
-export function OperacionDetalleVista({ operacion: op, opciones, claves, proveedores, proveedoresGasto }: Props) {
+export function OperacionDetalleVista({ operacion: op, opciones, claves, proveedoresGasto }: Props) {
   const [tab, setTabBase] = useState<Tab>("proceso");
   /** Riel de origen cuando el cambio de pestaña entra o sale de Proceso (para la barra que viaja). */
   const origen = useRef<Riel | null>(null);
@@ -82,7 +80,7 @@ export function OperacionDetalleVista({ operacion: op, opciones, claves, proveed
   const cuenta = calcularCuenta(op);
 
   const tabs: { id: Tab; etiqueta: string; contador?: string }[] = [
-    { id: "proceso", etiqueta: "Proceso", contador: `${op.estado === "CERRADA" ? 8 : op.fase - 1}/8` },
+    { id: "proceso", etiqueta: "Proceso", contador: `${op.avance.completados}/${op.fases.length}` },
     { id: "datos", etiqueta: "Datos Generales" },
     { id: "gastos", etiqueta: "Pagos a Terceros", contador: String(op.gastos.length) },
     { id: "cuenta", etiqueta: "Cuenta de Gastos", contador: formatoMoneda(cuenta.total).replace(/\.00$/, "") },
@@ -114,7 +112,7 @@ export function OperacionDetalleVista({ operacion: op, opciones, claves, proveed
       <div className={`clp-ox-cuerpo ${tab === "proceso" ? "" : "con-barra"}`}>
         {tab === "proceso" ? null : <BarraEtapas op={op} alElegir={(f) => { setFase(f); setTab("proceso"); }} />}
         <div role="tabpanel" className="clp-op-panel" key={tab}>
-          {tab === "proceso" ? <TabEtapas op={op} proveedores={proveedores} fase={fase} alElegirFase={setFase} /> : null}
+          {tab === "proceso" ? <TabProceso op={op} fase={fase} alElegirFase={setFase} alIrDatos={() => setTab("datos")} alIrCuenta={() => setTab("cuenta")} alIrGastos={() => setTab("gastos")} /> : null}
           {tab === "datos" ? <TabDetalles op={op} opciones={opciones} claves={claves} /> : null}
           {tab === "gastos" ? <TabPagosTerceros op={op} proveedores={proveedoresGasto} /> : null}
           {tab === "cuenta" ? <TabCuentaGastos op={op} alIrGastos={() => setTab("gastos")} alIrEtapa={(f) => { setFase(f); setTab("proceso"); }} /> : null}

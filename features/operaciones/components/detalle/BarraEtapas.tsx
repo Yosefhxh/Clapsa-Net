@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { tituloPalabras } from "@/shared/utils/formato";
 import type { OperacionDetalle } from "../../types/vistas";
-import { faltantesPorFase, resumenFases } from "./resumenFases";
+import { ETAPAS, documentosPendientes } from "../../domain/etapas";
 
 /**
  * Barra de etapas a la izquierda de Datos Generales, Cuenta de Gastos y Bitácora:
@@ -14,13 +14,15 @@ export function BarraEtapas({ op, alElegir }: { op: OperacionDetalle; alElegir: 
   const barra = useRef<HTMLElement>(null);
   const [tip, setTip] = useState<{ top: number; n: string; e: string; f: string } | null>(null);
   const cerrada = op.estado === "CERRADA";
-  const faltan = faltantesPorFase(op);
-  const segmentos = resumenFases(op).map((r) => {
-    const actual = !cerrada && r.fase === op.fase;
-    const clase = r.completa ? "ok" : r.reconocimiento ? "rec" : actual ? "act" : "";
-    const estado = r.completa ? "Completada" : r.reconocimiento ? "En reconocimiento" : actual ? "Etapa actual" : "Pendiente";
-    const falta = r.completa ? [] : (faltan.get(r.fase) ?? []).map((d) => d.nombre);
-    return { ...r, clase, estadoTxt: estado, falta };
+  const pendientes = documentosPendientes(op.proceso);
+  const segmentos = ETAPAS[op.tipo].map((e, i) => {
+    const est = cerrada ? "ok" : op.proceso.estado[e.k];
+    const actual = !cerrada && i === op.proceso.actual;
+    const completa = est === "ok";
+    const clase = completa ? "ok" : est === "rec" ? "rec" : actual ? "act" : "";
+    const estado = completa ? "Completada" : est === "rec" ? "En reconocimiento" : actual ? "Etapa actual" : "Pendiente";
+    const falta = completa ? [] : pendientes.filter((d) => d.etapa === i).map((d) => d.n);
+    return { fase: i + 1, nombre: e.n, clase, estadoTxt: estado, falta };
   });
 
   const mostrar = (el: HTMLElement, s: (typeof segmentos)[number]) => {

@@ -6,9 +6,9 @@ import type { TipoUsuario } from '@prisma/client'
  */
 export const PERMISOS = {
   'operaciones.ver': { nombre: 'Ver operaciones', descripcion: 'Entrar al sistema y consultar operaciones, clientes y proveedores.', grupo: 'Operaciones', roles: ['ADMIN', 'EDITOR', 'VIEWER'] },
-  'operaciones.operar': { nombre: 'Crear operaciones, asignar cliente y avanzar pasos', descripcion: 'Abre expedientes nuevos, elige cliente e importador y avanza el proceso.', grupo: 'Operaciones', roles: ['ADMIN', 'EDITOR'] },
-  'documentos.revisar': { nombre: 'Subir, aprobar o rechazar documentos', descripcion: 'Revisa factura, BL, packing list y demás.', grupo: 'Operaciones', roles: ['ADMIN', 'EDITOR'] },
-  'pasos.reabrir': { nombre: 'Reabrir pasos completados', descripcion: 'Regresa un paso a "En proceso"; queda en la bitácora.', grupo: 'Operaciones', roles: ['ADMIN'] },
+  'operaciones.operar': { nombre: 'Crear operaciones, asignar cliente y avanzar etapas', descripcion: 'Abre expedientes nuevos, elige cliente e importador y avanza el proceso.', grupo: 'Operaciones', roles: ['ADMIN', 'EDITOR'] },
+  'documentos.revisar': { nombre: 'Subir y quitar documentos de las etapas', descripcion: 'Sube los documentos que pide cada etapa del proceso (factura, BL, fotos del previo…) y quita los que estén mal.', grupo: 'Operaciones', roles: ['ADMIN', 'EDITOR'] },
+  'pasos.reabrir': { nombre: 'Reabrir operaciones cerradas', descripcion: 'Regresa la operación a la etapa de cierre para modificarla; queda en la bitácora.', grupo: 'Operaciones', roles: ['ADMIN'] },
   'pedimento.gestionar': { nombre: 'Validar y pagar pedimento, modular', descripcion: 'Valida el pedimento, registra el pago y la modulación.', grupo: 'Pedimento y cobranza', roles: ['ADMIN'] },
   'cuenta.emitir': { nombre: 'Capturar cargos y emitir la cuenta de gastos', descripcion: 'Arma la cuenta de gastos y cierra la operación.', grupo: 'Pedimento y cobranza', roles: ['ADMIN'] },
   'catalogos.editar': { nombre: 'Registrar y editar clientes y proveedores', descripcion: 'Altas y cambios en Clientes y Proveedores.', grupo: 'Catálogos', roles: ['ADMIN', 'EDITOR'] },

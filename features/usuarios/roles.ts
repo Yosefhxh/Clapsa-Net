@@ -15,7 +15,7 @@ export interface UsuarioFila {
 export const ROLES: Record<TipoUsuario, { nombre: string; corto: string; descripcion: string; tono: 'info' | 'ok' | 'neutro' }> = {
   ADMIN: { nombre: 'Administrador', corto: 'Admin', descripcion: 'Todo, incluido pedimento, cuenta de gastos, usuarios y configuración.', tono: 'info' },
   EDITOR: { nombre: 'Editor', corto: 'Editor', descripcion: 'Opera: crea operaciones, avanza pasos, revisa documentos y edita catálogos.', tono: 'ok' },
-  VIEWER: { nombre: 'Consulta', corto: 'Consulta', descripcion: 'Solo puede ver la información.', tono: 'neutro' },
+  VIEWER: { nombre: 'Consulta', corto: 'Consulta', descripcion: 'Solo Puede Ver la Información.', tono: 'neutro' },
 }
 
 /** Permisos efectivos de cada rol, tal como los resuelve el servidor (con los ajustes de Configuración). */

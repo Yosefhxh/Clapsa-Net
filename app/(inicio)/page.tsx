@@ -1,6 +1,5 @@
-import { Suspense } from "react";
 import prisma from "@/shared/lib/prisma";
-import { MarcaEsqueleto, TrasEsqueleto } from "@/shared/components/ui/Esqueleto";
+import { TrasEsqueleto } from "@/shared/components/ui/Esqueleto";
 import { usuarioConPermiso } from "@/shared/auth/paginas";
 import { HomeEsqueleto } from "@/features/home/components/HomeEsqueleto";
 import { PanelControl } from "@/features/home/components/PanelControl";
@@ -8,12 +7,9 @@ import { dalActividadReciente } from "@/features/home/dal";
 import { normalizarAcomodo, PREFERENCIA_PANEL } from "@/features/home/panel";
 import { dalListarOperaciones } from "@/features/operaciones/dal/operaciones-dal";
 
+/** El esqueleto lo muestra `loading.tsx` de la ruta mientras llegan los datos. */
 export default function Home() {
-  return (
-    <Suspense fallback={<MarcaEsqueleto><HomeEsqueleto /></MarcaEsqueleto>}>
-      <HomeDatos />
-    </Suspense>
-  );
+  return <HomeDatos />;
 }
 
 async function HomeDatos() {

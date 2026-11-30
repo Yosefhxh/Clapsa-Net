@@ -91,7 +91,7 @@ export function RegistroCliente({ tipoInicial, editando, forwarders, siguientesF
     : form.razonSocial.trim() && rfc.valido ? (editando ? { texto: "Cambios sin guardar", tono: "alerta" } : { texto: "Listo para guardar", tono: "ok" })
     : form.rfc && !rfc.valido ? { texto: "Revisa el RFC", tono: "alerta" }
     : form.razonSocial || form.rfc ? { texto: "Faltan datos", tono: "neutro" }
-    : { texto: "Sin constancia", tono: "neutro" };
+    : { texto: "Sin Constancia", tono: "neutro" };
 
   // Constancia de situación fiscal: llena razón social, RFC y domicilio con la extracción real.
   const procesar = async (archivo: File) => {
@@ -162,11 +162,11 @@ export function RegistroCliente({ tipoInicial, editando, forwarders, siguientesF
     <>
       <RegistroDividido
         avatar={form.razonSocial.trim() ? <Avatar key={form.razonSocial.trim().slice(0, 12)} texto={form.razonSocial} className="clp-rcf-entra" /> : <span className="clp-av clp-rcf-vacio"><IdCard aria-hidden /></span>}
+        folio={editando ? editando.folio : siguientesFolios[form.tipo]}
+        nombre={{ valor: form.razonSocial.trim(), vacio: "Razón social" }}
         datos={[
-          { etiqueta: "Folio", valor: editando ? editando.folio : siguientesFolios[form.tipo], mono: true },
-          { etiqueta: "Razón Social", valor: form.razonSocial.trim(), vacio: "Por capturar", ancho: true },
-          { etiqueta: "RFC", valor: form.rfc.trim().toUpperCase(), mono: true },
-          { etiqueta: "Tipo", valor: directo ? "Directo" : "Forwarder" },
+          { etiqueta: "RFC", valor: form.rfc.trim().toUpperCase(), vacio: "por capturar", mono: true },
+          { valor: (directo ? "Directo" : "Forwarder") + (rfc.valido ? ` · Persona ${form.rfc.trim().length === 13 ? "física" : "moral"}` : "") },
         ]}
         estado={estadoBarra}
         editando={editando != null}
@@ -190,7 +190,7 @@ export function RegistroCliente({ tipoInicial, editando, forwarders, siguientesF
         )}
       >
         <div className={`clp-rc-card ${leyendo ? "escaneando" : ""}`}>
-          <div className="clp-rc-card-h"><h3>Datos fiscales</h3></div>
+          <div className="clp-rc-card-h"><h3>Datos Fiscales</h3></div>
           <div className="clp-rc-grid">
             <div className="clp-rf ancho" data-campo>
               <label htmlFor="rc-razon">Razón Social <em>*</em></label>
@@ -233,7 +233,7 @@ export function RegistroCliente({ tipoInicial, editando, forwarders, siguientesF
               </>
             ) : null}
             <div className="clp-rf ancho clp-rc-encargo">
-              <label className="clp-rc-check"><input type="checkbox" checked={form.encargoConferido} onChange={(e) => set("encargoConferido", e.target.checked)} /> El cliente tiene encargo conferido vigente</label>
+              <label className="clp-rc-check"><input type="checkbox" checked={form.encargoConferido} onChange={(e) => set("encargoConferido", e.target.checked)} /> El Cliente Tiene Encargo Conferido Vigente</label>
               {form.encargoConferido ? (
                 <div className="clp-rc-vig">
                   <span className="clp-rc-vig-l">Vigente hasta</span>
@@ -255,7 +255,7 @@ export function RegistroCliente({ tipoInicial, editando, forwarders, siguientesF
         </div>
 
         <div className={`clp-rc-card ${leyendo ? "escaneando" : ""}`}>
-          <div className="clp-rc-card-h"><h3>Domicilio y contacto</h3></div>
+          <div className="clp-rc-card-h"><h3>Domicilio y Contacto</h3></div>
           <div className="clp-rc-grid">
             <div className="clp-rf ancho" data-campo>
               <label htmlFor="rc-calle">Calle y Número</label>

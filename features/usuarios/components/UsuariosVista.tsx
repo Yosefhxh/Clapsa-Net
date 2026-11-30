@@ -1,22 +1,24 @@
 "use client";
 
+import { SALIDA_LISTA_MS, salirRegistro } from "@/shared/utils/viajeRegistro";
 import { usePantalla, usePorPagina } from "@/shared/hooks/usePantalla";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Plus, Power, UserRound, UserX } from "lucide-react";
-import { Download, LayoutGrid, Lock, Pencil, ShieldCheck } from "@/shared/components/ui/iconos";
+import { Download, LayoutGrid, Lock, Pencil, ShieldCheck, Trash2 } from "@/shared/components/ui/iconos";
 import { VacioInicio } from "@/shared/components/ui/EstadoVacio";
 import { useSession } from "@/features/session";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { useConfirmar } from "@/shared/components/ui/Confirmar";
+import { useEliminar } from "@/shared/components/ui/ConfirmarEliminar";
 import { DataTable, descargarCsv, type Columna, type FiltroRapido } from "@/shared/components/ui/DataTable";
 import { Kebab, type AccionKebab } from "@/shared/components/ui/Kebab";
 import { MorphModal, type DatosMorph } from "@/shared/components/ui/MorphModal";
 import { Pill } from "@/shared/components/ui/Pill";
 import { useAccion } from "@/shared/hooks/useAccion";
-import { esHoy, formatoAcceso, formatoFecha } from "@/shared/utils/formato";
+import { esHoy, formatoAcceso, formatoFecha, formatoFechaHora24 } from "@/shared/utils/formato";
 import { CeldaDetalle, CeldaIdentidad, FranjaDetalle } from "@/shared/components/ui/FranjaDetalle";
 import { CuadriculaFichas, Ficha, FichaCabeza, formatoFicha, FxCheck, FxFila, FxStat } from "@/shared/components/ui/Fichas";
-import { cambiarEstadoUsuario } from "../actions/usuarios";
+import { cambiarEstadoUsuario, eliminarUsuarioAction } from "../actions/usuarios";
 import { permisosDeRol, ROLES, type MatrizPermisos, type UsuarioFila } from "../roles";
 import { RegistroUsuario } from "./RegistroUsuario";
 
@@ -57,6 +59,8 @@ export function UsuariosVista({ usuarios, ahora, matriz, actividad = {}, movimie
   const pantalla = usePantalla();
   const angosta = pantalla === "tableta" || pantalla === "celular";
   const { user } = useSession();
+  const esAdmin = user?.tipoUsuario === "ADMIN";
+  const pedirEliminar = useEliminar();
   const yo = user?.id ?? null;
   const confirmar = useConfirmar();
   const { ejecutar } = useAccion();
@@ -68,21 +72,24 @@ export function UsuariosVista({ usuarios, ahora, matriz, actividad = {}, movimie
 
   useEffect(() => {
     if (resaltar == null) return;
-    const t = setTimeout(() => setResaltar(null), 2200);
+    const t = setTimeout(() => setResaltar(null), 2900);
     return () => clearTimeout(t);
   }, [resaltar]);
 
   const abrirRegistro = useCallback((editando: UsuarioFila | null, password = false) => {
     setMorph(null);
     setModo({ tipo: "saliendo", editando, password });
-    setTimeout(() => setModo({ tipo: "registro", editando, password, n: 0 }), 300);
+    setTimeout(() => setModo({ tipo: "registro", editando, password, n: 0 }), SALIDA_LISTA_MS);
   }, []);
   const volver = (guardado?: { id: number; otro: boolean }) => {
     if (guardado?.otro) { setModo((m) => ({ tipo: "registro", editando: null, password: false, n: (m.tipo === "registro" ? m.n : 0) + 1 })); return; }
-    setModo({ tipo: "lista" });
-    setVolviendo(true);
-    setTimeout(() => setVolviendo(false), 700);
-    if (guardado) setResaltar(guardado.id);
+    // Salida como en la maqueta: la barra viaja de regreso a la ficha de origen o a la nueva.
+    salirRegistro(() => {
+      setModo({ tipo: "lista" });
+      setVolviendo(true);
+      setTimeout(() => setVolviendo(false), 700);
+      if (guardado) setResaltar(guardado.id);
+    }, guardado ? "nueva" : "origen");
   };
 
   const alternarEstado = async (u: UsuarioFila) => {
@@ -102,17 +109,46 @@ export function UsuariosVista({ usuarios, ahora, matriz, actividad = {}, movimie
     }, (bien) => bien && setResaltar(u.id));
   };
 
+  /** Solo el administrador, nunca a sí mismo ni al último administrador activo. */
+  const eliminar = (u: UsuarioFila, ancla: HTMLElement | null, antes?: () => void) => {
+    const ultimoAdmin = u.tipoUsuario === "ADMIN" && activo(u) && usuarios.filter((x) => x.tipoUsuario === "ADMIN" && activo(x)).length <= 1;
+    return pedirEliminar({
+      ancla,
+      titulo: `¿Eliminar a ${u.nombre}?`,
+      texto: "Se borra su cuenta y ya no podrá iniciar sesión. Lo que registró en las operaciones se conserva. No se puede deshacer.",
+      bloqueo: ultimoAdmin ? { texto: "Es el único administrador activo: debe quedar al menos uno." } : undefined,
+      accion: async () => {
+        const r = await eliminarUsuarioAction(u.id);
+        return r.success ? { ok: true as const, data: undefined } : { ok: false as const, error: r.error ?? "No se pudo eliminar el usuario." };
+      },
+      mensaje: `${u.nombre} se eliminó correctamente.`,
+      antes,
+    });
+  };
+
   const acciones = (u: UsuarioFila): AccionKebab[] => [
     { icono: <Pencil aria-hidden />, texto: "Editar", alElegir: () => abrirRegistro(u) },
     { icono: <Lock aria-hidden />, texto: "Restablecer contraseña", alElegir: () => abrirRegistro(u, true) },
     ...(u.id !== yo ? [{ icono: activo(u) ? <UserX aria-hidden /> : <Power aria-hidden />, texto: activo(u) ? "Desactivar" : "Reactivar", peligro: activo(u), alElegir: () => alternarEstado(u) }] : []),
+    ...(esAdmin && u.id !== yo ? [{ icono: <Trash2 aria-hidden />, texto: "Eliminar", peligro: true, separar: true, alElegir: (ancla: HTMLElement | null) => eliminar(u, ancla) }] : []),
   ];
 
   const botonesDetalle = (u: UsuarioFila, antes?: () => void, pequenos?: boolean) => (
     <>
+      {esAdmin && u.id !== yo ? <button type="button" className="clp-btn-eliminar" title="Eliminar usuario" aria-label={`Eliminar a ${u.nombre}`} onClick={(e) => { e.stopPropagation(); eliminar(u, e.currentTarget, antes); }}><Trash2 aria-hidden /></button> : null}
       <button type="button" className={`clp-btn clp-btn-secondary ${pequenos ? "clp-btn-sm" : ""}`} onClick={() => { antes?.(); abrirRegistro(u, true); }}><Lock className="h-4 w-4" />Restablecer Contraseña</button>
       <button type="button" className={`clp-btn clp-btn-primary ${pequenos ? "clp-btn-sm" : ""}`} onClick={() => { antes?.(); abrirRegistro(u); }}><Pencil className="h-4 w-4" />Editar</button>
     </>
+  );
+
+  /** Pie de las fichas: eliminar junto a «Editar» (la contraseña se restablece desde Editar). */
+  const pieFicha = (u: UsuarioFila, chico: boolean) => (
+    <span className="clp-usr-acc">
+      {esAdmin && u.id !== yo ? <button type="button" className="clp-btn-eliminar" title="Eliminar" aria-label={`Eliminar a ${u.nombre}`} onClick={(e) => { e.stopPropagation(); eliminar(u, e.currentTarget); }}><Trash2 aria-hidden /></button> : null}
+      {activo(u) || u.id === yo
+        ? <button type="button" className={`clp-btn clp-btn-primary ${chico ? "clp-btn-sm" : ""}`} onClick={() => abrirRegistro(u)}><Pencil className="h-4 w-4" />Editar</button>
+        : <button type="button" className={`clp-btn clp-btn-secondary ${chico ? "clp-btn-sm" : ""} clp-usr-react`} onClick={() => alternarEstado(u)}>Reactivar</button>}
+    </span>
   );
 
   const detalleMorph = (u: UsuarioFila): DatosMorph => ({
@@ -162,7 +198,7 @@ export function UsuariosVista({ usuarios, ahora, matriz, actividad = {}, movimie
         formato="completa"
         apagada={!activo(u)}
         cabeza={<FichaCabeza avatar={<Avatar texto={u.nombre} className="clp-av-redondo" />} ceja={`Usuario · ${ROLES[u.tipoUsuario].nombre}${u.id === yo ? " · Tú" : ""}`} titulo={u.nombre} pills={<PillEstado u={u} />} />}
-        pie={botonesDetalle(u, undefined, true)}
+        pie={pieFicha(u, false)}
       >
         <div className="clp-fx-stats">
           <FxStat valor={ROLES[u.tipoUsuario].nombre} etiqueta="Rol" />
@@ -172,17 +208,17 @@ export function UsuariosVista({ usuarios, ahora, matriz, actividad = {}, movimie
         </div>
         <div className="clp-fx-cols">
           <div className="clp-fx-col">
-            <section><div className="clp-mm-t">Permisos</div>
-              <div className="clp-fx-box">{todosPermisos.map((t) => { const si = mios.includes(t); return <FxCheck key={t} estado={si ? "ok" : "no"} texto={t} valor={si ? "Permitido" : "Sin acceso"} />; })}</div>
+            <section className="clp-fx-crece"><div className="clp-mm-t">Permisos</div>
+              <div className="clp-fx-box clp-fx-permisos">{todosPermisos.map((t) => { const si = mios.includes(t); return <FxCheck key={t} estado={si ? "ok" : "no"} texto={t} valor={si ? "Permitido" : "Sin acceso"} />; })}</div>
             </section>
           </div>
           <div className="clp-fx-col">
             <section><div className="clp-mm-t">Cuenta</div>
               <div className="clp-fx-box"><FxFila etiqueta="Correo">{u.correo}</FxFila><FxFila etiqueta="Estado"><PillEstado u={u} /></FxFila></div>
             </section>
-            <section><div className="clp-mm-t">Actividad Reciente</div>
+            <section className="clp-fx-crece"><div className="clp-mm-t">Actividad Reciente</div>
               {movs.length ? (
-                <ul className="clp-fx-act">{movs.slice(0, 5).map((m, i) => <li key={i}><small className="clp-mono">{formatoFecha(m.fecha)}</small><span><b>{m.accion}</b> · <span className="clp-mono">{m.folio}</span></span></li>)}</ul>
+                <ul className="clp-fx-act">{movs.slice(0, 5).map((m, i) => <li key={i}><small className="clp-mono">{formatoFechaHora24(m.fecha)}</small><span><b>{m.accion}</b> · <span className="clp-mono">{m.folio}</span></span></li>)}</ul>
               ) : <div className="clp-fx-vacio"><b>Sin movimientos</b><small>Aún no registra actividad en las operaciones.</small></div>}
             </section>
           </div>
@@ -223,10 +259,7 @@ export function UsuariosVista({ usuarios, ahora, matriz, actividad = {}, movimie
         <div className="clp-mm-acc clp-mcf-acc clp-usr-pie">
           <button type="button" className="clp-fx-link clp-usr-ver" onClick={(e) => abrirDetalle(e.currentTarget.closest("article")!, u)}>Ver permisos ›</button>
           <span className="sp" />
-          <button type="button" className="clp-usr-ico" title="Restablecer contraseña" aria-label="Restablecer contraseña" onClick={() => abrirRegistro(u, true)}><Lock aria-hidden /></button>
-          {activo(u) || u.id === yo
-            ? <button type="button" className="clp-usr-ico" title="Editar" aria-label="Editar usuario" onClick={() => abrirRegistro(u)}><Pencil aria-hidden /></button>
-            : <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm clp-usr-react" onClick={() => alternarEstado(u)}>Reactivar</button>}
+          {pieFicha(u, true)}
         </div>
       </article>
     );
@@ -338,7 +371,7 @@ export function UsuariosVista({ usuarios, ahora, matriz, actividad = {}, movimie
           <VacioInicio
             icono={<UserRound aria-hidden />}
             titulo="Aún no hay usuarios"
-            texto="Crea el primero con «Nuevo Usuario», arriba a la derecha."
+            texto="Crea el primero con «Nuevo usuario», arriba a la derecha."
             pasos={[
               { icono: <UserRound aria-hidden />, titulo: "Registra nombre y correo", texto: "El correo es con el que la persona iniciará sesión." },
               { icono: <ShieldCheck aria-hidden />, titulo: "Elige el rol", texto: "Admin, Editor o Consulta, cada uno con lo que puede hacer." },
@@ -352,6 +385,7 @@ export function UsuariosVista({ usuarios, ahora, matriz, actividad = {}, movimie
         nombreRegistros="usuarios"
         filtros={filtros}
         ordenInicial={{ columna: "nombre", dir: "asc" }}
+        recordarComo="usuarios"
         vistaAlterna={{ etiqueta: "Tarjetas", icono: <LayoutGrid aria-hidden />, porPagina: porPaginaFichas, render: tarjetas }}
         flotante
         expandir={expandir}

@@ -1,14 +1,17 @@
 "use client";
 
+import { SALIDA_LISTA_MS, salirRegistro } from "@/shared/utils/viajeRegistro";
 import { usePantalla, usePorPagina } from "@/shared/hooks/usePantalla";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BriefcaseBusiness, Plus, Power, Truck } from "lucide-react";
+import { BriefcaseBusiness, Check, MapPin, Plus, Power, Truck } from "lucide-react";
 import { Download, ExternalLink, FileText, LayoutGrid, Mail, Pencil, Phone, Trash2 } from "@/shared/components/ui/iconos";
 import { VacioInicio } from "@/shared/components/ui/EstadoVacio";
+import { IdCard } from "@/shared/components/ui/iconos";
 import type { TipoProveedor } from "@prisma/client";
 import { useSession } from "@/features/session";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { useConfirmar } from "@/shared/components/ui/Confirmar";
+import { useEliminar } from "@/shared/components/ui/ConfirmarEliminar";
 import { DataTable, descargarCsv, type Columna, type FiltroRapido } from "@/shared/components/ui/DataTable";
 import { Kebab, type AccionKebab } from "@/shared/components/ui/Kebab";
 import { MorphModal, type DatosMorph } from "@/shared/components/ui/MorphModal";
@@ -18,14 +21,13 @@ import { formatoFecha, formatoMoneda } from "@/shared/utils/formato";
 import { CeldaDetalle, CeldaIdentidad, FranjaDetalle } from "@/shared/components/ui/FranjaDetalle";
 import { validarRfc } from "@/shared/utils/validaciones";
 import { CuadriculaFichas, Ficha, FichaCabeza, formatoFicha, FxDoc, FxFila, FxRen, FxResumen, FxStat, type FormatoFicha } from "@/shared/components/ui/Fichas";
-import { cambiarEstadoProveedores } from "../actions/proveedores";
+import { cambiarEstadoProveedores, eliminarProveedorAction } from "../actions/proveedores";
 import type { ProveedorVista } from "../dal/proveedores-dal";
-import { CLASE_TIPO_PROVEEDOR, ETIQUETA_TIPO_PROVEEDOR, type PasoServicio } from "../types";
+import { CLASE_TIPO_PROVEEDOR, ETIQUETA_TIPO_PROVEEDOR } from "../types";
 import { RegistroProveedor } from "./RegistroProveedor";
 
 interface Props {
   proveedores: ProveedorVista[];
-  pasos: PasoServicio[];
   aduanas: string[];
   operacionesAbiertas?: number;
 }
@@ -69,7 +71,7 @@ function Servicios({ p }: { p: ProveedorVista }) {
     return (
       <ul className="clp-fxs-lista">
         {serv.map((s, i) => (
-          <li key={s.pasoId} style={{ "--k": i } as React.CSSProperties}>
+          <li key={s.servicio} style={{ "--k": i } as React.CSSProperties}>
             <IcoServicio nombre={s.nombre} />
             <span className="clp-fxs-ln"><b>{s.nombre}</b><small>{uso(s.nombre)}</small></span>
             <span className="clp-fxs-lt"><b className="clp-mono">{precio(s.tarifa)}</b>{s.tarifa != null && s.tarifa === minT ? <em>Tarifa desde</em> : null}</span>
@@ -84,7 +86,7 @@ function Servicios({ p }: { p: ProveedorVista }) {
         const u = p.usoPorServicio[s.nombre];
         if (n === 1) {
           return (
-            <div key={s.pasoId} className="clp-fxs-t" style={{ "--k": i } as React.CSSProperties}>
+            <div key={s.servicio} className="clp-fxs-t" style={{ "--k": i } as React.CSSProperties}>
               <div className="clp-fxs-cab"><IcoServicio nombre={s.nombre} /><b>{s.nombre}</b></div>
               <div className="clp-fxs-precio"><b className="clp-mono">{precio(s.tarifa)}</b><small>tarifa por servicio</small></div>
               <div className="clp-fxs-datos">
@@ -96,7 +98,7 @@ function Servicios({ p }: { p: ProveedorVista }) {
           );
         }
         return (
-          <div key={s.pasoId} className="clp-fxs-t" style={{ "--k": i } as React.CSSProperties}>
+          <div key={s.servicio} className="clp-fxs-t" style={{ "--k": i } as React.CSSProperties}>
             <IcoServicio nombre={s.nombre} />
             <div className="clp-fxs-txt"><b>{s.nombre}</b><small>{uso(s.nombre)}{u ? ` · ${formatoMoneda(u.total)}` : ""}</small></div>
             <div className="clp-fxs-tar"><b className="clp-mono">{precio(s.tarifa)}</b>{s.tarifa != null && s.tarifa === minT ? <em>Tarifa desde</em> : null}</div>
@@ -113,11 +115,13 @@ const PillEstado = ({ p }: { p: ProveedorVista }) => <Pill tono={activo(p) ? "ok
 
 type Modo = { tipo: "lista" } | { tipo: "saliendo"; editando: ProveedorVista | null } | { tipo: "registro"; editando: ProveedorVista | null; n: number };
 
-export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbiertas = 0 }: Props) {
+export function ProveedoresVista({ proveedores, aduanas, operacionesAbiertas = 0 }: Props) {
   const porPaginaFichas = usePorPagina(8);
   const pantalla = usePantalla();
   const angosta = pantalla === "tableta" || pantalla === "celular";
-  const { puede } = useSession();
+  const { puede, user } = useSession();
+  const esAdmin = user?.tipoUsuario === "ADMIN";
+  const pedirEliminar = useEliminar();
   const confirmar = useConfirmar();
   const { ejecutar } = useAccion();
   const [modo, setModo] = useState<Modo>({ tipo: "lista" });
@@ -129,7 +133,7 @@ export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbier
 
   useEffect(() => {
     if (resaltar == null) return;
-    const t = setTimeout(() => setResaltar(null), 2200);
+    const t = setTimeout(() => setResaltar(null), 2900);
     return () => clearTimeout(t);
   }, [resaltar]);
 
@@ -137,14 +141,17 @@ export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbier
   const abrirRegistro = useCallback((editando: ProveedorVista | null) => {
     setMorph(null);
     setModo({ tipo: "saliendo", editando });
-    setTimeout(() => setModo({ tipo: "registro", editando, n: 0 }), 300);
+    setTimeout(() => setModo({ tipo: "registro", editando, n: 0 }), SALIDA_LISTA_MS);
   }, []);
   const volver = (guardado?: { id: number; otro: boolean }) => {
     if (guardado?.otro) { setModo((m) => ({ tipo: "registro", editando: null, n: (m.tipo === "registro" ? m.n : 0) + 1 })); return; }
-    setModo({ tipo: "lista" });
-    setVolviendo(true);
-    setTimeout(() => setVolviendo(false), 700);
-    if (guardado) setResaltar(guardado.id);
+    // Salida como en la maqueta: la barra viaja de regreso a la ficha de origen o a la nueva.
+    salirRegistro(() => {
+      setModo({ tipo: "lista" });
+      setVolviendo(true);
+      setTimeout(() => setVolviendo(false), 700);
+      if (guardado) setResaltar(guardado.id);
+    }, guardado ? "nueva" : "origen");
   };
 
   // La constancia crece desde la tarjeta o la fila del proveedor.
@@ -169,17 +176,29 @@ export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbier
     }, (bien) => bien && setResaltar(p.id));
   };
 
+  /** Solo el administrador. Sus pagos a terceros se borran con él. */
+  const eliminar = (p: ProveedorVista, ancla: HTMLElement | null, antes?: () => void) => pedirEliminar({
+    ancla,
+    titulo: `¿Eliminar ${p.razonSocial}?`,
+    texto: "Se borra el proveedor con sus servicios, tarifas, constancia y pagos a terceros registrados. No se puede deshacer.",
+    accion: () => eliminarProveedorAction(p.id),
+    mensaje: `${p.razonSocial} se eliminó correctamente.`,
+    antes,
+  });
+
   const acciones = (p: ProveedorVista): AccionKebab[] => [
     ...(puedeEditar ? [{ icono: <Pencil aria-hidden />, texto: "Editar", alElegir: () => abrirRegistro(p) }] : []),
     ...(p.pdfConstanciaUrl ? [{ icono: <Download aria-hidden />, texto: "Constancia fiscal", alElegir: () => verConstancia(p) }] : []),
-    ...(puedeBaja ? [{ icono: activo(p) ? <Trash2 aria-hidden /> : <Power aria-hidden />, texto: activo(p) ? "Dar de baja" : "Reactivar", peligro: activo(p), alElegir: () => alternarEstado(p) }] : []),
+    ...(puedeBaja ? [{ icono: <Power aria-hidden />, texto: activo(p) ? "Dar de baja" : "Reactivar", alElegir: () => alternarEstado(p) }] : []),
+    ...(esAdmin ? [{ icono: <Trash2 aria-hidden />, texto: "Eliminar", peligro: true, separar: true, alElegir: (ancla: HTMLElement | null) => eliminar(p, ancla) }] : []),
   ];
 
   const botonesDetalle = (p: ProveedorVista, antes?: () => void, pequenos?: boolean) => (
     <>
+      {esAdmin ? <button type="button" className="clp-btn-eliminar" title="Eliminar proveedor" aria-label={`Eliminar ${p.razonSocial}`} onClick={(e) => { e.stopPropagation(); eliminar(p, e.currentTarget, antes); }}><Trash2 aria-hidden /></button> : null}
       {p.pdfConstanciaUrl ? (
         <button type="button" className={`clp-btn clp-btn-secondary ${pequenos ? "clp-btn-sm" : ""}`} onClick={(e) => { const fila = (e.currentTarget.closest("[data-proveedor]") ?? e.currentTarget.closest("tr")?.previousElementSibling) as HTMLElement | null; antes?.(); verConstancia(p, fila); }}>
-          <FileText className="h-4 w-4" />{pequenos ? "Constancia" : "Constancia fiscal"}
+          <FileText className="h-4 w-4" />{pequenos ? "Constancia" : "Constancia Fiscal"}
         </button>
       ) : null}
       {puedeEditar ? <button type="button" className={`clp-btn clp-btn-primary ${pequenos ? "clp-btn-sm" : ""}`} onClick={() => { antes?.(); abrirRegistro(p); }}><Pencil className="h-4 w-4" />Editar</button> : null}
@@ -215,7 +234,7 @@ export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbier
             <div className="clp-mm-t">Servicios y Tarifas</div>
             {p.servicios.length ? (
               <ul className="clp-mm-ops">
-                {p.servicios.map((s) => <li key={s.pasoId}><span>{s.nombre}</span><span className="clp-mono fuerte">{s.tarifa != null ? formatoMoneda(s.tarifa) : "Sin tarifa"}</span></li>)}
+                {p.servicios.map((s) => <li key={s.servicio}><span>{s.nombre}</span><span className="clp-mono fuerte">{s.tarifa != null ? formatoMoneda(s.tarifa) : "Sin tarifa"}</span></li>)}
               </ul>
             ) : <p className="clp-mm-vacio">Sin servicios: no aparece al asignar proveedor.</p>}
           </section>
@@ -248,7 +267,7 @@ export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbier
     const correo = <FxRen icono={<Mail aria-hidden />}><b>{p.correo || "—"}</b></FxRen>;
     const tel = <FxRen icono={<Phone aria-hidden />}><b className="clp-mono">{telefonoFmt(p.telefono) || "—"}</b></FxRen>;
     const chips = <div className="clp-fx-chips">{(p.aduanas.length ? p.aduanas : ["Todas las aduanas"]).map((a) => <span key={a}>{a}</span>)}</div>;
-    const doc = <FxDoc href={p.pdfConstanciaUrl} estado={p.pdfConstanciaUrl ? "Registrada · ver documento" : "Sin constancia registrada"} aviso={!p.pdfConstanciaUrl} alAbrir={(el) => verConstancia(p, el.closest("article"))} />;
+    const doc = <FxDoc href={p.pdfConstanciaUrl} estado={p.pdfConstanciaUrl ? "Registrada · Ver Documento" : "Sin Constancia Registrada"} aviso={!p.pdfConstanciaUrl} alAbrir={(el) => verConstancia(p, el.closest("article"))} />;
     const cabeza = (
       <FichaCabeza
         avatar={<Avatar texto={p.razonSocial} />}
@@ -265,7 +284,7 @@ export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbier
         <FxStat valor={formatoMoneda(p.uso.pagado)} etiqueta="Total pagado" />
       </div>
     );
-    const pie = botonesDetalle(p, undefined, true);
+    const pie = botonesDetalle(p, undefined, formato !== "completa");
     const props = { cabeza, pie, apagada: !activo(p), className: `clp-mp-full` };
     if (formato === "completa") {
       return (
@@ -359,7 +378,7 @@ export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbier
           <article
             key={p.id}
             data-proveedor={p.id}
-            className={`clp-mcard clp-mp-card ${activo(p) ? "" : "apagada"} ${resaltar === p.id ? "nueva" : ""}`}
+            className={`clp-mcard clp-mp-card clp-mc5 ${activo(p) ? "" : "apagada"} ${resaltar === p.id ? "nueva" : ""}`}
             style={{ "--i": i } as React.CSSProperties}
             tabIndex={0}
             role="button"
@@ -368,29 +387,39 @@ export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbier
             onClick={(e) => abrirDetalle(e.currentTarget, p)}
             onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); abrirDetalle(e.currentTarget, p); } }}
           >
-            <div className="clp-mc-top">
+            {/* 5 o más: encabezado con avatar y nombre, contacto, servicios con tarifa, constancia y cobertura, pie con 3 datos. */}
+            <div className="clp-mc5-h">
               <Avatar texto={p.razonSocial} />
+              <div className="clp-mc5-id"><h4 className="clp-mc-nom" title={p.razonSocial}>{p.razonSocial}</h4><small><span className="clp-mono">{p.rfc}</span> · {persona(p.rfc)}</small></div>
               <span className="clp-mc-der">
                 {activo(p) ? null : <Pill tono="neutro">Inactivo</Pill>}
                 <Categoria tipo={p.tipoProveedor} />
                 <Kebab acciones={acciones(p)} etiqueta={`Acciones de ${p.razonSocial}`} />
               </span>
             </div>
-            <div className="clp-mc-cuerpo">
-              <h4 className="clp-mc-nom">{p.razonSocial}</h4>
-              <div className="clp-mc-rfc clp-mono">{p.rfc}</div>
+            <div className="clp-mc5-cuerpo">
+              <div className="clp-mc5-contacto">
+                <div className="clp-mc5-ren" title={p.correo || ""}><Mail aria-hidden /><span>{p.correo || <em>Sin correo</em>}</span></div>
+                <div className="clp-mc5-ren"><Phone aria-hidden /><span className="clp-mono">{telefonoFmt(p.telefono) || <em>Sin teléfono</em>}</span></div>
+              </div>
+              <div className="clp-mc5-bloque">
+                <div className="clp-mc5-t">Servicios y Tarifas</div>
+                {p.servicios.length ? (
+                  <div className="clp-mc5-serv">
+                    {p.servicios.slice(0, 2).map((s) => <div key={s.servicio}><span>{s.nombre}</span><b className="clp-mono">{s.tarifa != null ? formatoMoneda(s.tarifa) : "—"}</b></div>)}
+                    {p.servicios.length > 2 ? <small>+{p.servicios.length - 2} {p.servicios.length - 2 === 1 ? "servicio más" : "servicios más"}</small> : null}
+                  </div>
+                ) : <div className="clp-mc5-vacio"><span>Sin servicios registrados</span></div>}
+              </div>
+              <div className="clp-mc5-chips">
+                <span className={p.pdfConstanciaUrl ? "ok" : "pen"}>{p.pdfConstanciaUrl ? <Check aria-hidden /> : <b>!</b>}Constancia</span>
+                <span className="neu"><MapPin aria-hidden />{p.aduanas.length ? <>{p.aduanas[0]}{p.aduanas.length > 1 ? <em>+{p.aduanas.length - 1}</em> : null}</> : "Todas las aduanas"}</span>
+              </div>
             </div>
-            <div className="clp-mp-servicios">
-              {p.servicios.length ? (
-                <>
-                  {p.servicios.slice(0, 2).map((s) => <span key={s.pasoId}>{s.nombre}</span>)}
-                  {p.servicios.length > 2 ? <span className="mas">+{p.servicios.length - 2}</span> : null}
-                </>
-              ) : <span className="vacio">Sin servicios registrados</span>}
-            </div>
-            <div className="clp-mc-pie">
-              <div><small>Aduanas</small><b>{p.aduanas.length ? <>{p.aduanas[0]}{p.aduanas.length > 1 ? <span className="clp-mp-mas">+{p.aduanas.length - 1}</span> : null}</> : "Todas"}</b></div>
-              <div className="der"><small>Tarifa desde</small><b className="clp-mono">{desde != null ? formatoMoneda(desde) : "—"}</b></div>
+            <div className="clp-mc5-pie">
+              <div><small>Tarifa desde</small><b className="clp-mono">{desde != null ? formatoMoneda(desde) : "—"}</b></div>
+              <div><small>Operaciones</small><b>{p.uso.operaciones}</b></div>
+              <div><small>Total pagado</small><b>{formatoMoneda(p.uso.pagado)}</b></div>
             </div>
           </article>
         );
@@ -444,7 +473,7 @@ export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbier
         <CeldaDetalle titulo="Servicios y Tarifas" secundario={p.servicios.length > 3 ? `+${p.servicios.length - 3} más` : null}>
           {p.servicios.length ? (
             <div className="clp-dfr-lista">
-              {p.servicios.slice(0, 3).map((x) => <div key={x.pasoId}><span>{x.nombre}</span><b className="clp-mono">{x.tarifa != null ? formatoMoneda(x.tarifa) : "Sin tarifa"}</b></div>)}
+              {p.servicios.slice(0, 3).map((x) => <div key={x.servicio}><span>{x.nombre}</span><b className="clp-mono">{x.tarifa != null ? formatoMoneda(x.tarifa) : "Sin tarifa"}</b></div>)}
             </div>
           ) : <span className="clp-dfr-et">Sin servicios: no aparece al asignar proveedor</span>}
         </CeldaDetalle>
@@ -469,7 +498,7 @@ export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbier
   };
 
   if (modo.tipo === "registro") {
-    return <RegistroProveedor key={`${modo.editando?.id ?? "nuevo"}-${modo.n}`} editando={modo.editando} pasos={pasos} aduanas={aduanas} onVolver={volver} />;
+    return <RegistroProveedor key={`${modo.editando?.id ?? "nuevo"}-${modo.n}`} editando={modo.editando} aduanas={aduanas} onVolver={volver} />;
   }
 
   return (
@@ -498,6 +527,7 @@ export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbier
         nombreRegistros="proveedores"
         filtros={filtros}
         ordenInicial={{ columna: "fecha", dir: "desc" }}
+        recordarComo="proveedores"
         vistaAlterna={{ etiqueta: "Tarjetas", icono: <LayoutGrid aria-hidden />, porPagina: porPaginaFichas, render: tarjetas }}
         flotante
         expandir={expandir}
@@ -505,11 +535,11 @@ export function ProveedoresVista({ proveedores, pasos, aduanas, operacionesAbier
           <VacioInicio
             icono={<Truck aria-hidden />}
             titulo="Aún no hay proveedores"
-            texto="Registra el primero con «Registrar Proveedor», arriba a la derecha."
+            texto="Registra el primero con «Registrar proveedor», arriba a la derecha."
             pasos={[
-              { icono: <FileText aria-hidden />, titulo: "Carga su constancia fiscal", texto: "Razón social, RFC y domicilio se llenan solos desde el PDF." },
+              { icono: <IdCard aria-hidden />, titulo: "Carga su constancia fiscal", texto: "Razón social, RFC y domicilio se llenan solos desde el PDF." },
               { icono: <LayoutGrid aria-hidden />, titulo: "Marca servicios y tarifas", texto: "Elige los servicios que presta y su tarifa por servicio." },
-              { icono: <BriefcaseBusiness aria-hidden />, titulo: "Asígnalo en Pagos a terceros", texto: "Dentro de cada operación, al registrar un gasto.", hecho: { n: operacionesAbiertas, uno: "operación abierta", varios: "operaciones abiertas" }, href: "/operaciones" },
+              { icono: <BriefcaseBusiness aria-hidden />, titulo: "Asígnalo en Pagos a Terceros", texto: "Dentro de cada operación, al registrar un gasto.", hecho: { n: operacionesAbiertas, uno: "operación abierta", varios: "operaciones abiertas" }, href: "/operaciones" },
             ]}
           />
         }

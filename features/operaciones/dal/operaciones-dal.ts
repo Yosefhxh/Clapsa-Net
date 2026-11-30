@@ -1,83 +1,101 @@
 import 'server-only';
 
-import { Prisma, RequisitoDocumento, type EstadoPaso, type HitoOperativo, type TipoOperacion } from '@prisma/client';
+import { Prisma, type TipoOperacion } from '@prisma/client';
 import prisma from '@/shared/lib/prisma';
-import { PREFIJO_FOLIO, verSiguienteFolio } from '@/shared/utils/folios';
-import {
-  FASES,
-  avance,
-  estadoOperacion,
-  faseActual,
-  faseDelPaso,
-  motivoBloqueo,
-  proximoPaso,
-  situacionOperacion,
-  type ContextoOperacion,
-  type PasoResumen,
-} from '../domain/proceso';
+import { verSiguienteFolioOperacion } from '@/shared/utils/folios';
+import { nombreServicio } from '@/features/proveedores/servicios';
+import { estadoOperacion } from '../domain/proceso';
 import type { OperacionDetalle, OperacionResumen, OpcionCliente } from '../types/vistas';
+import {
+  ETAPAS,
+  documentosPendientes,
+  docsObligatorios,
+  archivosDe,
+  etapasCompletadas,
+  hoyIso,
+  nombreEtapa,
+  siguientePaso,
+  totalEtapas,
+  type EstadoEtapa,
+  type ProcesoOp,
+} from '../domain/etapas';
+
+/** Estado del proceso por etapas de una operación, como lo usan los requisitos (pantalla y servidor). */
+export function procesoDe(t: {
+  tipoOperacion: TipoOperacion;
+  medioTransporte: ProcesoOp['medio'];
+  createdAt: Date;
+  cerradaEn: Date | null;
+  clienteId: number | null;
+  importadorId: number | null;
+  cliente: { tipo: string } | null;
+  etapaActual: number;
+  etapasEstado: Prisma.JsonValue;
+  etapasDatos: Prisma.JsonValue;
+  archivos: { etapa: string; categoria: string }[];
+  cargos?: { monto: Prisma.Decimal | number }[];
+}): ProcesoOp {
+  return {
+    tipo: t.tipoOperacion,
+    medio: t.medioTransporte,
+    creada: hoyIso(t.createdAt),
+    cerrada: t.cerradaEn != null,
+    tieneCliente: t.clienteId != null,
+    clienteForwarder: t.cliente?.tipo === 'FORWARDER',
+    tieneImportador: t.importadorId != null,
+    actual: Math.min(t.etapaActual, totalEtapas(t.tipoOperacion) - 1),
+    estado: (t.etapasEstado ?? {}) as Record<string, EstadoEtapa>,
+    datos: (t.etapasDatos ?? {}) as Record<string, Record<string, string>>,
+    archivos: t.archivos.map((a) => ({ etapa: a.etapa, categoria: a.categoria })),
+    proforma: Math.round((t.cargos ?? []).reduce((x, c) => x + Number(c.monto), 0) * 100) / 100,
+  };
+}
+
+/** Situación corta (bandeja, Inicio y fichas) según la etapa. */
+function situacionDe(p: ProcesoOp): string {
+  if (p.cerrada) return 'Cerrada';
+  if (!p.tieneCliente || (p.clienteForwarder && !p.tieneImportador)) return 'En espera de cliente';
+  if (p.estado.modulacion === 'rec') return 'En reconocimiento';
+  if (p.estado.modulacion === 'ok') return p.tipo === 'IMPO' ? 'Desaduanada' : 'Despachada';
+  const pago = p.tipo === 'IMPO' ? 'pago' : 'captura';
+  if ((p.tipo === 'IMPO' ? p.estado.glosa === 'ok' : true) && p.estado[pago] !== 'ok' && ETAPAS[p.tipo][p.actual].k === pago) return 'Por pagar pedimento';
+  return nombreEtapa(p.tipo, p.actual);
+}
+
+/** Documentos obligatorios de todas las etapas: cuántos hay, cuántos se piden y cuáles faltan. */
+function documentosDe(p: ProcesoOp) {
+  const requeridos = ETAPAS[p.tipo].flatMap((e) => docsObligatorios(p, e).map((cat) => ({ cat, etapa: e.k })));
+  const aprobados = requeridos.filter((r) => archivosDe(p, r.cat, r.etapa).length > 0).length;
+  return { aprobados, requeridos: requeridos.length, faltantes: documentosPendientes(p).map((d) => d.n) };
+}
 
 const num = (d: Prisma.Decimal | null | undefined) => (d == null ? null : Number(d));
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
-/** Requisito de cada tipo de documento según el tipo de operación (desde Configuración). */
-export async function dalRequisitosDocumentos(tipo: TipoOperacion) {
-  const config = await prisma.documentoConfig.findMany();
-  return new Map(config.map((c) => [c.tipo, { ...c, requisito: tipo === 'IMPO' ? c.requisitoImpo : c.requisitoExpo }]));
-}
-
 const incluirResumen = {
   cliente: { select: { folio: true, razonSocial: true, tipo: true, rfc: true } },
   importador: { select: { razonSocial: true } },
-  gastos: { select: { monto: true, paso: { select: { nombre: true } } } },
-  pasos: { select: { estado: true, costo: true, proveedorId: true, fechaFin: true, paso: { select: { clave: true, nombre: true, faseImpo: true, faseExpo: true, orden: true, ordenExpo: true } } } },
+  gastos: { select: { monto: true, servicio: true } },
   eventos: { select: { descripcion: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 1 },
-  documentos: { select: { tipo: true, estado: true } },
   contenedores: { select: { numeroContenedor: true } },
   cargos: { select: { tipo: true, monto: true } },
+  archivos: { select: { etapa: true, categoria: true } },
 } satisfies Prisma.TraficoInclude;
 
 type TraficoResumen = Prisma.TraficoGetPayload<{ include: typeof incluirResumen }>;
 
-function pasosResumen(t: { tipoOperacion: TipoOperacion; pasos: TraficoResumen['pasos'] }): PasoResumen[] {
-  return t.pasos.map((p) => ({
-    clave: p.paso.clave,
-    fase: faseDelPaso(p.paso, t.tipoOperacion),
-    orden: (t.tipoOperacion === 'EXPO' ? p.paso.ordenExpo : null) ?? p.paso.orden,
-    estado: p.estado,
-  }));
-}
-
-function docsObligatoriosOk(
-  docs: { tipo: string; estado: string }[],
-  requisitos: Map<string, { requisito: RequisitoDocumento }>,
-) {
-  return [...requisitos.entries()]
-    .filter(([, r]) => r.requisito === RequisitoDocumento.OBLIGATORIO)
-    .every(([tipo]) => docs.some((d) => d.tipo === tipo && d.estado === 'APROBADO'));
-}
-
-function aResumen(t: TraficoResumen, requisitos: Map<string, { requisito: RequisitoDocumento; nombre?: string }>, ivaHonorarios = 0.16): OperacionResumen {
-  const pasos = pasosResumen(t);
-  const ctx = {
-    tipo: t.tipoOperacion,
-    tieneCliente: t.clienteId != null,
-    tieneImportador: t.importadorId != null,
-    documentosObligatoriosAprobados: docsObligatoriosOk(t.documentos, requisitos),
-    cerrada: t.cerradaEn != null,
-  };
-  const fase = faseActual(pasos, ctx);
-  const estados = Object.fromEntries(pasos.map((p) => [p.clave, p.estado])) as Partial<Record<HitoOperativo, EstadoPaso>>;
-  const nombres = new Map(t.pasos.map((p) => [p.paso.clave, p.paso.nombre]));
+function aResumen(t: TraficoResumen, ivaHonorarios = 0.16): OperacionResumen {
+  const ctx = { tieneCliente: t.clienteId != null, tieneImportador: t.importadorId != null, cerrada: t.cerradaEn != null };
+  const proc = procesoDe(t);
+  const hechas = etapasCompletadas(proc);
+  const fines = (t.etapasFin ?? {}) as Record<string, string>;
   const servicios = t.gastos.map((g) => Number(g.monto));
   const sumaServicios = servicios.reduce((a, x) => a + x, 0);
   const honorarios = t.cargos.filter((c) => c.tipo === 'HONORARIO').reduce((a, c) => a + Number(c.monto), 0);
   const otrosCargos = t.cargos.filter((c) => c.tipo !== 'HONORARIO').reduce((a, c) => a + Number(c.monto), 0);
   const cuentaTotal = Math.round((sumaServicios + otrosCargos + honorarios * (1 + ivaHonorarios)) * 100) / 100;
   const porServicio = new Map<string, number>();
-  t.gastos.forEach((g) => porServicio.set(g.paso.nombre, (porServicio.get(g.paso.nombre) ?? 0) + Number(g.monto)));
-  const obligatorios = [...requisitos.entries()].filter(([, r]) => r.requisito === RequisitoDocumento.OBLIGATORIO);
-  const aprobado = (tipo: string) => t.documentos.some((d) => d.tipo === tipo && d.estado === 'APROBADO');
+  t.gastos.forEach((g) => porServicio.set(nombreServicio(g.servicio), (porServicio.get(nombreServicio(g.servicio)) ?? 0) + Number(g.monto)));
   const ultimo = t.eventos[0];
   return {
     id: t.id,
@@ -95,30 +113,22 @@ function aResumen(t: TraficoResumen, requisitos: Map<string, { requisito: Requis
     numeroPedimento: t.numeroPedimento,
     semaforo: t.semaforo,
     estado: estadoOperacion(ctx),
-    situacion: situacionOperacion(pasos, ctx),
-    fase,
-    faseNombre: FASES[t.tipoOperacion][fase - 1],
-    avance: avance(pasos),
-    estadosPasos: estados,
-    finFase: Array.from({ length: 8 }, (_, i) => {
-      const deFase = t.pasos.filter((p) => faseDelPaso(p.paso, t.tipoOperacion) === i + 1 && p.estado !== 'NO_APLICA');
-      if (!deFase.length || deFase.some((p) => p.estado !== 'COMPLETADO')) return null;
-      const fin = deFase.reduce<Date | null>((max, p) => (p.fechaFin && (!max || p.fechaFin > max) ? p.fechaFin : max), null);
-      return iso(fin);
-    }),
-    proximoPaso: proximoPaso(pasos.filter((p) => p.estado !== 'NO_APLICA').map((p) => ({ ...p, nombre: nombres.get(p.clave) ?? p.clave })), { ...ctx, estados }),
-    documentosRechazados: t.documentos.filter((d) => d.estado === 'RECHAZADO').length,
+    situacion: situacionDe(proc),
+    fase: proc.cerrada ? totalEtapas(proc.tipo) : proc.actual + 1,
+    faseNombre: nombreEtapa(proc.tipo, proc.actual),
+    totalEtapas: totalEtapas(proc.tipo),
+    avance: { completados: hechas, total: totalEtapas(proc.tipo), porcentaje: Math.round((hechas / totalEtapas(proc.tipo)) * 100) },
+    modulacion: proc.estado.modulacion ?? null,
+    pagado: proc.estado[proc.tipo === 'IMPO' ? 'pago' : 'captura'] === 'ok',
+    finFase: ETAPAS[proc.tipo].map((e) => (proc.estado[e.k] === 'ok' ? (fines[e.k] ?? null) : null)),
+    proximoPaso: siguientePaso(proc),
     contenedores: t.contenedores.map((c) => c.numeroContenedor),
     creadaEn: t.createdAt.toISOString(),
     cerradaEn: iso(t.cerradaEn),
     pagosTerceros: { total: sumaServicios, cuantos: servicios.length, porServicio: [...porServicio].map(([nombre, monto]) => ({ nombre, monto })) },
     cuentaTotal,
     impuestos: t.cargos.filter((c) => c.tipo === 'CONTRIBUCION').reduce((a, c) => a + Number(c.monto), 0),
-    documentos: {
-      aprobados: obligatorios.filter(([tipo]) => aprobado(tipo)).length,
-      requeridos: obligatorios.length,
-      faltantes: obligatorios.filter(([tipo]) => !aprobado(tipo)).map(([tipo, r]) => r.nombre ?? tipo),
-    },
+    documentos: documentosDe(proc),
     ultimoMovimiento: ultimo ? { descripcion: ultimo.descripcion, fecha: ultimo.createdAt.toISOString() } : null,
   };
 }
@@ -135,14 +145,12 @@ export async function dalConteosInicio() {
 
 /** Todas las operaciones, más recientes primero, listas para la bandeja y el Home. */
 export async function dalListarOperaciones(): Promise<OperacionResumen[]> {
-  const [traficos, reqImpo, reqExpo, agencia] = await Promise.all([
+  const [traficos, agencia] = await Promise.all([
     prisma.trafico.findMany({ include: incluirResumen, orderBy: { createdAt: 'desc' } }),
-    dalRequisitosDocumentos('IMPO'),
-    dalRequisitosDocumentos('EXPO'),
     prisma.configuracionAgencia.findUnique({ where: { id: 1 }, select: { ivaHonorarios: true } }),
   ]);
   const iva = agencia?.ivaHonorarios == null ? 0.16 : Number(agencia.ivaHonorarios);
-  return traficos.map((t) => aResumen(t, t.tipoOperacion === 'IMPO' ? reqImpo : reqExpo, iva));
+  return traficos.map((t) => aResumen(t, iva));
 }
 
 const incluirDetalle = {
@@ -150,19 +158,10 @@ const incluirDetalle = {
   importador: true,
   ejecutivo: { select: { id: true, nombre: true } },
   contenedores: { orderBy: { createdAt: 'asc' } },
-  pasos: {
-    include: {
-      paso: true,
-      proveedor: { select: { id: true, razonSocial: true } },
-      responsable: { select: { nombre: true } },
-    },
-  },
-  documentos: {
-    include: { subidoPor: { select: { nombre: true } }, revisadoPor: { select: { nombre: true } } },
-  },
   eventos: { include: { usuario: { select: { nombre: true } } }, orderBy: { createdAt: 'desc' } },
   cargos: { orderBy: { createdAt: 'asc' } },
-  gastos: { include: { proveedor: { select: { id: true, razonSocial: true, rfc: true, tipoProveedor: true } }, paso: { select: { nombre: true } } }, orderBy: { createdAt: 'asc' } },
+  gastos: { include: { proveedor: { select: { id: true, razonSocial: true, rfc: true, tipoProveedor: true } } }, orderBy: { createdAt: 'asc' } },
+  archivos: { include: { subidoPor: { select: { nombre: true } } }, orderBy: { createdAt: 'asc' } },
 } satisfies Prisma.TraficoInclude;
 
 const aCliente = (c: Prisma.ClienteGetPayload<object> | null) =>
@@ -188,30 +187,25 @@ export async function dalObtenerOperacion(id: string): Promise<OperacionDetalle 
   ]);
   if (!t) return null;
 
-  const [requisitos, delCliente] = await Promise.all([
-    dalRequisitosDocumentos(t.tipoOperacion),
+  const [delCliente, aduanaCat] = await Promise.all([
     t.clienteId
       ? prisma.trafico.aggregate({ where: { clienteId: t.clienteId }, _count: { _all: true }, _max: { createdAt: true } })
       : Promise.resolve(null),
+    prisma.aduana.findUnique({ where: { nombre: t.aduana }, select: { clave: true } }),
   ]);
+  // Año + aduana + patente: lo que ya se sabe del número de pedimento antes de validarlo.
+  const claveAduana = aduanaCat?.clave.replace(/\D/g, '').slice(0, 2) ?? '';
+  const patenteOk = agencia?.patente && /^\d{4}$/.test(agencia.patente) ? agencia.patente : '';
+  const inicioPedimento = claveAduana.length === 2 ? `${String(new Date().getFullYear()).slice(2)}${claveAduana}${patenteOk}` : null;
   const tipo = t.tipoOperacion;
-  const docsOk = docsObligatoriosOk(t.documentos, requisitos);
-  const pasos = pasosResumen(t);
-  const ctx: ContextoOperacion & { cerrada: boolean } = {
-    tipo,
-    tieneCliente: t.clienteId != null,
-    tieneImportador: t.importadorId != null,
-    documentosObligatoriosAprobados: docsOk,
-    estados: Object.fromEntries(pasos.map((p) => [p.clave, p.estado])),
-    cerrada: t.cerradaEn != null,
-  };
-  const fase = faseActual(pasos, ctx);
-  const ordenDe = (p: (typeof t.pasos)[number]) => (tipo === 'EXPO' ? p.paso.ordenExpo : null) ?? p.paso.orden;
+  const ctx = { tieneCliente: t.clienteId != null, tieneImportador: t.importadorId != null, cerrada: t.cerradaEn != null };
+  const proc = procesoDe(t);
 
   return {
     id: t.id,
     folio: t.referenciaAutomatica,
     folioManual: t.folioManual,
+    observaciones: t.observaciones,
     tipo,
     medio: t.medioTransporte,
     aduana: t.aduana,
@@ -219,6 +213,7 @@ export async function dalObtenerOperacion(id: string): Promise<OperacionDetalle 
     etd: iso(t.etd),
     clavePedimento: t.clavePedimento,
     numeroPedimento: t.numeroPedimento,
+    inicioPedimento,
     blGuia: t.blGuia,
     naviera: t.naviera,
     puertoOrigen: t.puertoOrigen,
@@ -235,57 +230,16 @@ export async function dalObtenerOperacion(id: string): Promise<OperacionDetalle 
     importador: aCliente(t.importador),
     clienteResumen: delCliente ? { operaciones: delCliente._count._all, ultima: iso(delCliente._max.createdAt) } : null,
     estado: estadoOperacion(ctx),
-    situacion: situacionOperacion(pasos, ctx),
-    fase,
-    fases: [...FASES[tipo]],
-    avance: avance(pasos),
-    proximoPaso: proximoPaso(
-      pasos.filter((p) => p.estado !== 'NO_APLICA').map((p) => ({ ...p, nombre: t.pasos.find((x) => x.paso.clave === p.clave)?.paso.nombre ?? p.clave })),
-      ctx,
-    ),
-    documentosObligatoriosAprobados: docsOk,
+    situacion: situacionDe(proc),
+    fase: proc.cerrada ? totalEtapas(tipo) : proc.actual + 1,
+    fases: ETAPAS[tipo].map((e) => e.n),
+    avance: { completados: etapasCompletadas(proc), total: totalEtapas(tipo), porcentaje: Math.round((etapasCompletadas(proc) / totalEtapas(tipo)) * 100) },
+    proceso: proc,
+    etapasInicio: (t.etapasInicio ?? {}) as Record<string, string>,
+    etapasFin: (t.etapasFin ?? {}) as Record<string, string>,
+    archivos: t.archivos.map((a) => ({ id: a.id, etapa: a.etapa, categoria: a.categoria, nombre: a.nombre, url: a.url, tamano: a.tamano, mime: a.mime, subidoPor: a.subidoPor?.nombre ?? null, fecha: a.createdAt.toISOString() })),
+    proximoPaso: siguientePaso(proc),
     contenedores: t.contenedores.map((c) => ({ id: c.id, numero: c.numeroContenedor, tipo: c.tipoContenedor })),
-    pasos: t.pasos
-      .map((p) => ({
-        id: p.id,
-        clave: p.paso.clave,
-        nombre: p.paso.nombre,
-        descripcion: p.paso.descripcion,
-        fase: faseDelPaso(p.paso, tipo),
-        orden: ordenDe(p),
-        estado: p.estado,
-        fechaInicio: iso(p.fechaInicio),
-        fechaFin: iso(p.fechaFin),
-        tiempoInvertido: p.tiempoInvertido,
-        slaHoras: p.paso.slaHoras,
-        esServicio: p.paso.esServicio,
-        proveedor: p.proveedor,
-        costo: num(p.costo),
-        responsable: p.responsable?.nombre ?? null,
-        bloqueo: p.estado === 'PENDIENTE' ? motivoBloqueo(p.paso.clave, ctx) : null,
-        observaciones: p.observaciones,
-      }))
-      .sort((a, b) => a.fase - b.fase || a.orden - b.orden),
-    documentos: t.documentos
-      .map((d) => {
-        const conf = requisitos.get(d.tipo);
-        return {
-          id: d.id,
-          tipo: d.tipo,
-          nombre: conf?.nombre ?? d.tipo,
-          descripcion: conf?.descripcion ?? null,
-          requisito: conf?.requisito ?? RequisitoDocumento.SI_APLICA,
-          estado: d.estado,
-          url: d.url,
-          nombreArchivo: d.nombreArchivo,
-          motivoRechazo: d.motivoRechazo,
-          subidoPor: d.subidoPor?.nombre ?? null,
-          subidoEn: iso(d.subidoEn),
-          revisadoPor: d.revisadoPor?.nombre ?? null,
-          revisadoEn: iso(d.revisadoEn),
-        };
-      })
-      .sort((a, b) => Number(b.requisito === 'OBLIGATORIO') - Number(a.requisito === 'OBLIGATORIO')),
     eventos: t.eventos.map((e) => ({
       id: e.id,
       fecha: e.createdAt.toISOString(),
@@ -299,13 +253,12 @@ export async function dalObtenerOperacion(id: string): Promise<OperacionDetalle 
     gastos: t.gastos.map((g) => ({
       id: g.id,
       proveedor: { id: g.proveedor.id, razonSocial: g.proveedor.razonSocial, rfc: g.proveedor.rfc, tipo: g.proveedor.tipoProveedor },
-      pasoId: g.pasoId,
-      servicio: g.paso.nombre,
+      servicio: nombreServicio(g.servicio),
+      servicioClave: g.servicio,
       monto: Number(g.monto),
       fecha: g.fecha.toISOString().slice(0, 10),
       nota: g.nota,
       factura: g.facturaUrl ? { url: g.facturaUrl, nombre: g.facturaNombre ?? 'factura', tamano: g.facturaTamano ?? 0 } : null,
-      deProceso: g.traficoPasoId != null,
     })),
     agencia: {
       honorariosBase: num(agencia?.honorariosBase) ?? 0,
@@ -325,21 +278,15 @@ export async function dalOpcionesClientes(): Promise<OpcionCliente[]> {
 
 /** Catálogos para crear o editar operaciones. */
 export async function dalCatalogosOperacion() {
-  const [aduanas, claves, documentos, agencia, siguienteFolio] = await Promise.all([
+  const [aduanas, claves, agencia, siguienteFolio] = await Promise.all([
     prisma.aduana.findMany({ where: { activa: true }, orderBy: { nombre: 'asc' } }),
     prisma.clavePedimento.findMany({ where: { activa: true }, orderBy: { clave: 'asc' } }),
-    prisma.documentoConfig.findMany({ orderBy: { tipo: 'asc' } }),
     prisma.configuracionAgencia.findUnique({ where: { id: 1 }, select: { patente: true } }),
-    verSiguienteFolio(PREFIJO_FOLIO.OPERACION),
+    verSiguienteFolioOperacion(),
   ]);
   return {
     aduanas: aduanas.map((a) => ({ clave: a.clave, nombre: a.nombre })),
     claves,
-    documentos: documentos.map((d) => ({
-      tipo: d.tipo, nombre: d.nombre,
-      impo: d.requisitoImpo !== 'NO_APLICA', expo: d.requisitoExpo !== 'NO_APLICA',
-      obligatorioImpo: d.requisitoImpo === 'OBLIGATORIO', obligatorioExpo: d.requisitoExpo === 'OBLIGATORIO',
-    })),
     patente: agencia?.patente ?? null,
     siguienteFolio,
   };

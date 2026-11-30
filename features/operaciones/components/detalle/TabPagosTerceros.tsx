@@ -25,8 +25,8 @@ const IcoRecibo = () => (
   <svg className="clp-ox-g-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 3h14v18l-2.5-1.6L14 21l-2-1.6L10 21l-2.5-1.6L5 21z" /><path d="M8.5 8h7M8.5 11.5h7M8.5 15h4" /></svg>
 );
 
-interface Borrador { id: string | null; proveedorId: number | null; pasoId: string; monto: string; fecha: string; nota: string; notaAbierta: boolean; archivo: File | null; facturaActual: GastoVista["factura"]; quitarFactura: boolean }
-const VACIO: Borrador = { id: null, proveedorId: null, pasoId: "", monto: "", fecha: hoy(), nota: "", notaAbierta: false, archivo: null, facturaActual: null, quitarFactura: false };
+interface Borrador { id: string | null; proveedorId: number | null; servicio: string; monto: string; fecha: string; nota: string; notaAbierta: boolean; archivo: File | null; facturaActual: GastoVista["factura"]; quitarFactura: boolean }
+const VACIO: Borrador = { id: null, proveedorId: null, servicio: "", monto: "", fecha: hoy(), nota: "", notaAbierta: false, archivo: null, facturaActual: null, quitarFactura: false };
 
 /** «Pagos a terceros»: gastos de proveedores como tarjetas, resumen por servicio y panel para agregar o editar. */
 export function TabPagosTerceros({ op, proveedores }: { op: OperacionDetalle; proveedores: ProveedorParaGasto[] }) {
@@ -53,11 +53,11 @@ export function TabPagosTerceros({ op, proveedores }: { op: OperacionDetalle; pr
   const provGasto = b.proveedorId != null ? gastos.find((g) => g.proveedor.id === b.proveedorId)?.proveedor ?? null : null;
 
   const elegirProveedor = (p: ProveedorParaGasto) => { setError(""); setB({ ...VACIO, fecha: b.fecha, proveedorId: p.id }); };
-  const editar = (g: GastoVista) => { setError(""); setB({ id: g.id, proveedorId: g.proveedor.id, pasoId: g.pasoId, monto: String(g.monto), fecha: g.fecha, nota: g.nota ?? "", notaAbierta: !!g.nota, archivo: null, facturaActual: g.factura, quitarFactura: false }); };
+  const editar = (g: GastoVista) => { setError(""); setB({ id: g.id, proveedorId: g.proveedor.id, servicio: g.servicioClave, monto: String(g.monto), fecha: g.fecha, nota: g.nota ?? "", notaAbierta: !!g.nota, archivo: null, facturaActual: g.factura, quitarFactura: false }); };
   const cancelar = () => { setError(""); setB(VACIO); };
 
   const eliminar = async (g: GastoVista) => {
-    const ok = await confirmar({ titulo: "¿Eliminar este gasto?", texto: `${g.proveedor.razonSocial} · ${g.servicio} · ${formatoMoneda(g.monto)}${g.deProceso ? ". También se quita el proveedor del paso en Proceso." : ""}`, ok: "Eliminar", peligro: true });
+    const ok = await confirmar({ titulo: "¿Eliminar este gasto?", texto: `${g.proveedor.razonSocial} · ${g.servicio} · ${formatoMoneda(g.monto)}`, ok: "Eliminar", peligro: true });
     if (!ok) return;
     ejecutar(async () => {
       const r = await eliminarGastoAction(op.id, g.id);
@@ -67,14 +67,14 @@ export function TabPagosTerceros({ op, proveedores }: { op: OperacionDetalle; pr
 
   const guardar = () => {
     if (!b.proveedorId) return;
-    if (!b.pasoId) return setError("Elige el servicio.");
+    if (!b.servicio) return setError("Elige el servicio.");
     const monto = Number(b.monto.replace(/[$,\s]/g, ""));
     if (!Number.isFinite(monto) || monto <= 0) return setError("Escribe el importe del gasto.");
     if (!b.fecha) return setError("Elige la fecha del gasto.");
     setError("");
     const fd = new FormData();
     fd.set("proveedorId", String(b.proveedorId));
-    fd.set("pasoId", b.pasoId);
+    fd.set("servicio", b.servicio);
     fd.set("monto", String(monto));
     fd.set("fecha", b.fecha);
     fd.set("nota", b.nota.trim());
@@ -185,8 +185,8 @@ export function TabPagosTerceros({ op, proveedores }: { op: OperacionDetalle; pr
             <div className="clp-ox-sub">Servicio <em className="clp-ox-req-ast">*</em></div>
             <div className="clp-ox-g-servs" role="group" aria-label="Servicio">
               {servicios.length ? servicios.map((s) => (
-                <button key={s.pasoId} type="button" className="clp-ox-g-serv" aria-pressed={s.pasoId === b.pasoId}
-                  onClick={() => setB({ ...b, pasoId: s.pasoId, monto: b.monto || (s.tarifa != null ? String(s.tarifa) : "") })}>
+                <button key={s.servicio} type="button" className="clp-ox-g-serv" aria-pressed={s.servicio === b.servicio}
+                  onClick={() => setB({ ...b, servicio: s.servicio, monto: b.monto || (s.tarifa != null ? String(s.tarifa) : "") })}>
                   <span>{s.nombre}</span>{s.tarifa != null ? <b className="clp-mono">{formatoMoneda(s.tarifa)}</b> : null}
                 </button>
               )) : <div className="clp-ro-vacio">Este proveedor ya no está disponible en {op.aduana}.</div>}

@@ -69,7 +69,7 @@ export function RegistroUsuario({ matriz, editando, yo, enfocarPassword, onVolve
     : !falta ? (editando ? { texto: "Cambios sin guardar", tono: "alerta" } : { texto: "Listo para guardar", tono: "ok" })
     : password && !passOk ? { texto: "Revisa la contraseña", tono: "alerta" }
     : form.nombre || form.correo || password ? { texto: "Faltan datos", tono: "neutro" }
-    : { texto: "Sin capturar", tono: "neutro" };
+    : { texto: "Sin Capturar", tono: "neutro" };
 
   const generar = () => { setPassword(generarPassword()); setVer(true); setGenerada((n) => n + 1); setError(""); };
 
@@ -92,11 +92,10 @@ export function RegistroUsuario({ matriz, editando, yo, enfocarPassword, onVolve
   return (
     <RegistroDividido
       avatar={form.nombre.trim() ? <Avatar key={form.nombre.trim().slice(0, 12)} texto={form.nombre} className="clp-rcf-entra clp-av-redondo" /> : <span className="clp-av clp-rcf-vacio clp-av-redondo"><UserRound aria-hidden /></span>}
+      nombre={{ valor: form.nombre.trim(), vacio: "Nombre" }}
       datos={[
-        { etiqueta: "Nombre", valor: form.nombre.trim(), vacio: "Por capturar", ancho: true },
-        { etiqueta: "Correo", valor: form.correo.trim().toLowerCase(), ancho: true },
-        { etiqueta: "Rol", valor: ROLES[form.tipoUsuario].nombre },
-        { etiqueta: "Estado", valor: form.activo ? "Activo" : "Inactivo" },
+        { valor: form.correo.trim().toLowerCase(), vacio: "Correo" },
+        { valor: ROLES[form.tipoUsuario].nombre },
       ]}
       estado={estadoBarra}
       editando={editando != null}
@@ -106,7 +105,7 @@ export function RegistroUsuario({ matriz, editando, yo, enfocarPassword, onVolve
       error={error}
       izquierda={() => (
         <div className="clp-ru-panel">
-          <div className="clp-ru-h"><h3>Rol y acceso <em>*</em></h3><small>Define lo que podrá hacer en el sistema</small></div>
+          <div className="clp-ru-h"><h3>Rol y Acceso <em>*</em></h3><small>Define lo que podrá hacer en el sistema</small></div>
           <div className="clp-ru-roles" role="radiogroup" aria-label="Rol">
             {(Object.keys(ROLES) as TipoUsuario[]).map((r) => {
               const Icono = ICONO_ROL[r];
@@ -127,7 +126,7 @@ export function RegistroUsuario({ matriz, editando, yo, enfocarPassword, onVolve
       )}
     >
       <div className="clp-rc-card clp-ru-cuenta">
-        <div className="clp-rc-card-h"><h3>Datos de la cuenta</h3></div>
+        <div className="clp-rc-card-h"><h3>Datos de la Cuenta</h3></div>
         <div className="clp-rc-grid">
           <div className="clp-rf ancho">
             <label htmlFor="rc-nombre">Nombre Completo <em>*</em></label>
@@ -168,7 +167,7 @@ export function RegistroUsuario({ matriz, editando, yo, enfocarPassword, onVolve
           {editando ? (
             <span className="clp-rc-edit-nota"><Pencil aria-hidden />Estás editando un registro existente</span>
           ) : (
-            <label className="clp-rc-crear-op"><input type="checkbox" checked={otro} onChange={(e) => setOtro(e.target.checked)} disabled={guardando} /> Registrar otro usuario al guardar</label>
+            <label className="clp-rc-crear-op"><input type="checkbox" checked={otro} onChange={(e) => setOtro(e.target.checked)} disabled={guardando} /> Registrar Otro Usuario al Guardar</label>
           )}
           <button type="button" className="clp-btn clp-btn-secondary" onClick={() => onVolver()} disabled={guardando}>Cancelar</button>
           <button type="button" className="clp-btn clp-btn-primary" onClick={guardar} disabled={guardando || !cambios} aria-busy={guardando || undefined}>
