@@ -31,6 +31,8 @@ if (aplicar && !['localhost', '127.0.0.1'].includes(host) && !args.has('--produc
   throw new Error(`La base no es local (${host}). Si es a propósito, agrega --produccion.`)
 }
 const token = process.env.BLOB_READ_WRITE_TOKEN
+// En Vercel los almacenes nuevos se conectan con BLOB_STORE_ID + VERCEL_OIDC_TOKEN (vercel env pull los trae).
+const conBlob = !!(token || process.env.BLOB_STORE_ID)
 const prisma = new PrismaClient({ adapter: new PrismaPg(new Pool({ connectionString: url })) })
 
 const valida = (r: string) => r.length > 0 && r.length <= 400 && r.split('/').every((s) => /^[a-zA-Z0-9._-]+$/.test(s) && s !== '..' && s !== '.')
@@ -52,7 +54,7 @@ async function leer(o: { local?: string; remoto?: string }): Promise<Buffer> {
 }
 
 async function escribir(ruta: string, datos: Buffer) {
-  if (token) { await put(ruta, datos, { access: 'private', token, contentType: tipo(ruta), addRandomSuffix: false, allowOverwrite: true }); return }
+  if (conBlob) { await put(ruta, datos, { access: 'private', ...(token ? { token } : {}), contentType: tipo(ruta), addRandomSuffix: false, allowOverwrite: true }); return }
   const destino = path.join(process.cwd(), 'almacen', ruta)
   await mkdir(path.dirname(destino), { recursive: true })
   await writeFile(destino, datos)
@@ -96,7 +98,7 @@ async function borrarOriginales() {
 
 async function main() {
   if (borrar && !aplicar) return borrarOriginales()
-  console.log(`${aplicar ? 'APLICANDO' : 'SIMULACIÓN'} · base ${host} · destino ${token ? 'Vercel Blob privado' : 'carpeta almacen/'}`)
+  console.log(`${aplicar ? 'APLICANDO' : 'SIMULACIÓN'} · base ${host} · destino ${conBlob ? 'Vercel Blob privado' : 'carpeta almacen/'}`)
   const refs = await referencias()
   const res = { yaPrivados: 0, migrados: 0, errores: 0, desconocidos: 0 }
   const originales: { local?: string; remoto?: string }[] = []

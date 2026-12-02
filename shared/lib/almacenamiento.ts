@@ -31,9 +31,18 @@ export function rutaValida(ruta: string): boolean {
 }
 
 /**
+ * Credenciales de Vercel Blob: el token de lectura y escritura o, como conecta Vercel los almacenes
+ * nuevos, el id del almacén (BLOB_STORE_ID) con el token OIDC que Vercel da en cada despliegue. Con
+ * cualquiera de las dos se usa Blob y el SDK elige la credencial; sin ninguna, la carpeta local.
+ */
+const conBlob = () => !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID)
+/** Solo se pasa el token si existe; si no, el SDK usa OIDC + BLOB_STORE_ID. */
+const credencial = () => (process.env.BLOB_READ_WRITE_TOKEN ? { token: process.env.BLOB_READ_WRITE_TOKEN } : {})
+
+/**
  * Guarda el archivo como privado y devuelve la dirección con la que se abre en el sistema
- * (`/api/archivos/...`, que exige sesión). Con token va a Vercel Blob (almacén privado); en desarrollo,
- * sin token, a la carpeta `almacen/` fuera de public.
+ * (`/api/archivos/...`, que exige sesión). En Vercel va al almacén privado de Blob; en desarrollo,
+ * sin credenciales de Blob, a la carpeta `almacen/` fuera de public.
  */
 export async function guardarArchivo(archivo: File, carpeta: string, prefijo: string): Promise<string> {
   const nombre = archivo.name.replace(/[^a-zA-Z0-9._-]/g, '_').toLowerCase()
@@ -44,12 +53,11 @@ export async function guardarArchivo(archivo: File, carpeta: string, prefijo: st
 
 /** Escribe el contenido en el almacén privado (Blob o carpeta local) con esa ruta interna. */
 export async function guardarBytes(ruta: string, contenido: Blob | Buffer, tipo: string): Promise<void> {
-  const token = process.env.BLOB_READ_WRITE_TOKEN
-  if (token) {
-    await put(ruta, contenido, { access: 'private', token, contentType: tipo, addRandomSuffix: false, allowOverwrite: true })
+  if (conBlob()) {
+    await put(ruta, contenido, { access: 'private', ...credencial(), contentType: tipo, addRandomSuffix: false, allowOverwrite: true })
     return
   }
-  if (process.env.NODE_ENV === 'production') throw new Error('BLOB_READ_WRITE_TOKEN no está configurado.')
+  if (process.env.NODE_ENV === 'production') throw new Error('No hay almacén de Blob conectado (BLOB_STORE_ID o BLOB_READ_WRITE_TOKEN).')
   const destino = path.join(CARPETA_LOCAL, ruta)
   await mkdir(path.dirname(destino), { recursive: true })
   await writeFile(destino, contenido instanceof Blob ? Buffer.from(await contenido.arrayBuffer()) : contenido)
@@ -57,9 +65,8 @@ export async function guardarBytes(ruta: string, contenido: Blob | Buffer, tipo:
 
 /** Lee un archivo del almacén privado: su contenido y tipo, o null si no existe. */
 export async function leerArchivo(ruta: string): Promise<{ cuerpo: ReadableStream | Buffer; tipo: string; tamano: number | null } | null> {
-  const token = process.env.BLOB_READ_WRITE_TOKEN
-  if (token) {
-    const r = await get(ruta, { access: 'private', token })
+  if (conBlob()) {
+    const r = await get(ruta, { access: 'private', ...credencial() })
     if (!r || r.statusCode !== 200 || !r.stream) return null
     return { cuerpo: r.stream, tipo: r.blob.contentType ?? 'application/octet-stream', tamano: r.blob.size ?? null }
   }
