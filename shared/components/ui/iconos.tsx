@@ -27,14 +27,11 @@ export const List = icono("lista", [["path",{"d":"M8 6h13M8 12h13M8 18h13","key"
 export const GripVertical = icono("grip", [["circle",{"cx":"9","cy":"6","r":"1.2","key":"grip-0"}],["circle",{"cx":"15","cy":"6","r":"1.2","key":"grip-1"}],["circle",{"cx":"9","cy":"12","r":"1.2","key":"grip-2"}],["circle",{"cx":"15","cy":"12","r":"1.2","key":"grip-3"}],["circle",{"cx":"9","cy":"18","r":"1.2","key":"grip-4"}],["circle",{"cx":"15","cy":"18","r":"1.2","key":"grip-5"}]]);
 export const CalendarClock = icono("calreloj", [["path",{"d":"M21 10V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5","key":"calreloj-0"}],["path",{"d":"M16 2v4M8 2v4M3 10h7","key":"calreloj-1"}],["circle",{"cx":"17","cy":"17","r":"5","key":"calreloj-2"}],["path",{"d":"M17 15v2.2l1.5 1","key":"calreloj-3"}]]);
 export const Ship = icono("barco", [["path",{"d":"M2 20c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0","key":"barco-0"}],["path",{"d":"M4 17 3 12h18l-2.5 5","key":"barco-1"}],["path",{"d":"M6 12V8h9l3 4","key":"barco-2"}],["path",{"d":"M10 8V5h3","key":"barco-3"}]]);
-export const Package = icono("caja", [["path",{"d":"M21 8 12 3 3 8v8l9 5 9-5z","key":"caja-0"}],["path",{"d":"m3 8 9 5 9-5","key":"caja-1"}],["path",{"d":"M12 13v8","key":"caja-2"}]]);
 export const IdCard = icono("ficha", [["rect",{"x":"3","y":"4","width":"18","height":"16","rx":"2.5","key":"ficha-0"}],["circle",{"cx":"9","cy":"10.5","r":"2.2","key":"ficha-1"}],["path",{"d":"M5.6 16.5c.5-1.8 1.9-2.8 3.4-2.8s2.9 1 3.4 2.8","key":"ficha-2"}],["path",{"d":"M15 9.5h3.5M15 13h3.5","key":"ficha-3"}]]);
-export const Columns3 = icono("columnas", [["rect",{"x":"3","y":"4","width":"18","height":"16","rx":"2","key":"columnas-0"}],["path",{"d":"M9 4v16","key":"columnas-1"}],["path",{"d":"M15 4v16","key":"columnas-2"}]]);
 export const Mail = icono("correo", [["rect",{"x":"3","y":"5","width":"18","height":"14","rx":"2","key":"correo-0"}],["path",{"d":"m3 7 9 6 9-6","key":"correo-1"}]]);
 export const Phone = icono("telefono", [["path",{"d":"M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2","key":"telefono-0"}]]);
 export const ExternalLink = icono("abrir", [["path",{"d":"M14 4h6v6","key":"abrir-0"}],["path",{"d":"M20 4 10 14","key":"abrir-1"}],["path",{"d":"M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5","key":"abrir-2"}]]);
 export const ChevronUp = icono("flecha", [["path",{"d":"m6 15 6-6 6 6","key":"flecha-0"}]]);
 /** Mismo trazo que TriangleAlert (nombre anterior de Lucide). */
-export const AlertTriangle = TriangleAlert;
 /** Escudo con o sin palomita: el sistema usa un solo escudo. */
 export const ShieldCheck = Shield;

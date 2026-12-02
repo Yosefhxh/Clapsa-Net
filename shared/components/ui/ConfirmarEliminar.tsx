@@ -33,7 +33,7 @@ const VISIBLE_MS = 3200;
 const SALIDA_MS = 220;
 
 /** Ficha, fila o barra que contiene el botón: se atenúa mientras se elimina. */
-const CONTENEDOR = ".clp-mcard, .clp-opc, tr, .clp-ob3";
+const CONTENEDOR = ".clp-mcard, .clp-opc, .clp-ox-gc, tr, .clp-ob3";
 
 function atenuar(el: HTMLElement | null | undefined) {
   const objetivo = el?.closest<HTMLElement>(CONTENEDOR) ?? null;

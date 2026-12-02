@@ -214,7 +214,7 @@ export function UsuariosVista({ usuarios, ahora, matriz, actividad = {}, movimie
           </div>
           <div className="clp-fx-col">
             <section><div className="clp-mm-t">Cuenta</div>
-              <div className="clp-fx-box"><FxFila etiqueta="Correo">{u.correo}</FxFila><FxFila etiqueta="Estado"><PillEstado u={u} /></FxFila></div>
+              <div className="clp-fx-box clp-fx-cuenta"><FxFila etiqueta="Correo">{u.correo}</FxFila></div>
             </section>
             <section className="clp-fx-crece"><div className="clp-mm-t">Actividad Reciente</div>
               {movs.length ? (

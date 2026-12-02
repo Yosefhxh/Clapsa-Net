@@ -193,17 +193,14 @@ export function ProveedoresVista({ proveedores, aduanas, operacionesAbiertas = 0
     ...(esAdmin ? [{ icono: <Trash2 aria-hidden />, texto: "Eliminar", peligro: true, separar: true, alElegir: (ancla: HTMLElement | null) => eliminar(p, ancla) }] : []),
   ];
 
-  const botonesDetalle = (p: ProveedorVista, antes?: () => void, pequenos?: boolean) => (
-    <>
-      {esAdmin ? <button type="button" className="clp-btn-eliminar" title="Eliminar proveedor" aria-label={`Eliminar ${p.razonSocial}`} onClick={(e) => { e.stopPropagation(); eliminar(p, e.currentTarget, antes); }}><Trash2 aria-hidden /></button> : null}
-      {p.pdfConstanciaUrl ? (
-        <button type="button" className={`clp-btn clp-btn-secondary ${pequenos ? "clp-btn-sm" : ""}`} onClick={(e) => { const fila = (e.currentTarget.closest("[data-proveedor]") ?? e.currentTarget.closest("tr")?.previousElementSibling) as HTMLElement | null; antes?.(); verConstancia(p, fila); }}>
-          <FileText className="h-4 w-4" />{pequenos ? "Constancia" : "Constancia Fiscal"}
-        </button>
-      ) : null}
-      {puedeEditar ? <button type="button" className={`clp-btn clp-btn-primary ${pequenos ? "clp-btn-sm" : ""}`} onClick={() => { antes?.(); abrirRegistro(p); }}><Pencil className="h-4 w-4" />Editar</button> : null}
-    </>
-  );
+  // La constancia ya se ve en la ficha («Constancia Fiscal») y en el menú de 3 puntos: no lleva botón aquí.
+  const botonEliminar = (p: ProveedorVista, antes?: () => void) => (esAdmin
+    ? <button type="button" className="clp-btn-eliminar" title="Eliminar proveedor" aria-label={`Eliminar ${p.razonSocial}`} onClick={(e) => { e.stopPropagation(); eliminar(p, e.currentTarget, antes); }}><Trash2 aria-hidden /></button>
+    : null);
+  const botonEditar = (p: ProveedorVista, antes?: () => void, pequenos?: boolean) => (puedeEditar
+    ? <button type="button" className={`clp-btn clp-btn-primary ${pequenos ? "clp-btn-sm" : ""}`} onClick={() => { antes?.(); abrirRegistro(p); }}><Pencil className="h-4 w-4" />Editar</button>
+    : null);
+  const botonesDetalle = (p: ProveedorVista, antes?: () => void, pequenos?: boolean) => <>{botonEliminar(p, antes)}{botonEditar(p, antes, pequenos)}</>;
 
   const detalleMorph = (p: ProveedorVista): DatosMorph => ({
     icono: <Avatar texto={p.razonSocial} />,
@@ -284,7 +281,8 @@ export function ProveedoresVista({ proveedores, aduanas, operacionesAbiertas = 0
         <FxStat valor={formatoMoneda(p.uso.pagado)} etiqueta="Total pagado" />
       </div>
     );
-    const pie = botonesDetalle(p, undefined, formato !== "completa");
+    // En la ficha horizontal (4 en pantalla) el bote va abajo a la izquierda, antes de las operaciones.
+    const pie = formato === "horizontal" ? botonEditar(p, undefined, true) : botonesDetalle(p, undefined, formato !== "completa");
     const props = { cabeza, pie, apagada: !activo(p), className: `clp-mp-full` };
     if (formato === "completa") {
       return (
@@ -357,7 +355,7 @@ export function ProveedoresVista({ proveedores, aduanas, operacionesAbiertas = 0
         key={p.id}
         {...props}
         formato="horizontal"
-        resumen={<FxResumen partes={[[desde != null ? formatoMoneda(desde) : "—", "tarifa desde"], [formatoMoneda(p.uso.pagado), "pagado"], [p.uso.operaciones, p.uso.operaciones === 1 ? "operación" : "operaciones"]]} />}
+        resumen={<>{botonEliminar(p)}<FxResumen partes={[[p.uso.operaciones, p.uso.operaciones === 1 ? "operación" : "operaciones"]]} /></>}
       >
         <div className="clp-fx-hor">
           <section className="clp-fx-crece clp-fx-centro"><div className="clp-mm-t">Servicios y Tarifas</div><Servicios p={primeros} />{p.servicios.length > 3 ? <small className="clp-fx-hor-mas">+{p.servicios.length - 3} más</small> : null}</section>

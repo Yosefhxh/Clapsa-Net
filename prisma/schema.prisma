@@ -199,6 +199,8 @@ model Trafico {
   semaforo             Semaforo?
   ejecutivoId          Int?
   cerradaEn            DateTime?
+  /// Marcada inactiva: no se ve en la lista principal ni se puede trabajar hasta reactivarla.
+  inactivaEn           DateTime?
   /// Proceso por etapas, como la maqueta (8 en importación, 6 en exportación; ver domain/etapas.ts).
   /// Índice (desde 0) de la etapa actual.
   etapaActual          Int             @default(0)

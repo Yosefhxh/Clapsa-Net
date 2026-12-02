@@ -83,10 +83,6 @@ export const FxCheck = ({ estado, texto, valor }: { estado: "ok" | "pen" | "no" 
   </div>
 );
 
-export const FxMiniChk = ({ ok, children }: { ok: boolean; children: ReactNode }) => (
-  <span className={`clp-fx-mini-chk ${ok ? "ok" : "pen"}`}>{ok ? <Check aria-hidden /> : "!"}{children}</span>
-);
-
 export const FxRen = ({ icono, className = "", children }: { icono?: ReactNode; className?: string; children: ReactNode }) => (
   <div className={`clp-fx-ren ${className}`}>{icono}<span>{children}</span></div>
 );

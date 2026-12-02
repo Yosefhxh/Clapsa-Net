@@ -62,6 +62,11 @@ function situacionDe(p: ProcesoOp): string {
   return nombreEtapa(p.tipo, p.actual);
 }
 
+/** Encargo conferido del importador del pedimento (o del cliente directo): si existe y cuándo vence. */
+function encargoDe(c: { encargoConferido: boolean; fechaVigenciaEncargo: Date | null } | null) {
+  return c ? { conferido: c.encargoConferido, vence: c.fechaVigenciaEncargo ? c.fechaVigenciaEncargo.toISOString() : null } : null;
+}
+
 /** Documentos obligatorios de todas las etapas: cuántos hay, cuántos se piden y cuáles faltan. */
 function documentosDe(p: ProcesoOp) {
   const requeridos = ETAPAS[p.tipo].flatMap((e) => docsObligatorios(p, e).map((cat) => ({ cat, etapa: e.k })));
@@ -73,8 +78,8 @@ const num = (d: Prisma.Decimal | null | undefined) => (d == null ? null : Number
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
 const incluirResumen = {
-  cliente: { select: { folio: true, razonSocial: true, tipo: true, rfc: true } },
-  importador: { select: { razonSocial: true } },
+  cliente: { select: { folio: true, razonSocial: true, tipo: true, rfc: true, encargoConferido: true, fechaVigenciaEncargo: true } },
+  importador: { select: { razonSocial: true, encargoConferido: true, fechaVigenciaEncargo: true } },
   gastos: { select: { monto: true, servicio: true } },
   eventos: { select: { descripcion: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 1 },
   contenedores: { select: { numeroContenedor: true } },
@@ -125,10 +130,12 @@ function aResumen(t: TraficoResumen, ivaHonorarios = 0.16): OperacionResumen {
     contenedores: t.contenedores.map((c) => c.numeroContenedor),
     creadaEn: t.createdAt.toISOString(),
     cerradaEn: iso(t.cerradaEn),
+    inactiva: t.inactivaEn != null,
     pagosTerceros: { total: sumaServicios, cuantos: servicios.length, porServicio: [...porServicio].map(([nombre, monto]) => ({ nombre, monto })) },
     cuentaTotal,
     impuestos: t.cargos.filter((c) => c.tipo === 'CONTRIBUCION').reduce((a, c) => a + Number(c.monto), 0),
     documentos: documentosDe(proc),
+    encargo: encargoDe(t.importador ?? t.cliente),
     ultimoMovimiento: ultimo ? { descripcion: ultimo.descripcion, fecha: ultimo.createdAt.toISOString() } : null,
   };
 }
@@ -138,7 +145,7 @@ export async function dalConteosInicio() {
   const [clientes, proveedores, abiertas] = await Promise.all([
     prisma.cliente.count({ where: { estado: 'ACTIVO' } }),
     prisma.proveedores.count({ where: { estado: 'ACTIVO' } }),
-    prisma.trafico.count({ where: { cerradaEn: null } }),
+    prisma.trafico.count({ where: { cerradaEn: null, inactivaEn: null } }),
   ]);
   return { clientes, proveedores, abiertas };
 }
@@ -225,6 +232,7 @@ export async function dalObtenerOperacion(id: string): Promise<OperacionDetalle 
     semaforo: t.semaforo,
     ejecutivo: t.ejecutivo?.nombre ?? null,
     cerradaEn: iso(t.cerradaEn),
+    inactiva: t.inactivaEn != null,
     creadaEn: t.createdAt.toISOString(),
     cliente: aCliente(t.cliente),
     importador: aCliente(t.importador),
@@ -239,7 +247,7 @@ export async function dalObtenerOperacion(id: string): Promise<OperacionDetalle 
     etapasFin: (t.etapasFin ?? {}) as Record<string, string>,
     archivos: t.archivos.map((a) => ({ id: a.id, etapa: a.etapa, categoria: a.categoria, nombre: a.nombre, url: a.url, tamano: a.tamano, mime: a.mime, subidoPor: a.subidoPor?.nombre ?? null, fecha: a.createdAt.toISOString() })),
     proximoPaso: siguientePaso(proc),
-    contenedores: t.contenedores.map((c) => ({ id: c.id, numero: c.numeroContenedor, tipo: c.tipoContenedor })),
+    contenedores: t.contenedores.map((c) => ({ id: c.id, numero: c.numeroContenedor, tipo: c.tipoContenedor, precinto: c.precinto })),
     eventos: t.eventos.map((e) => ({
       id: e.id,
       fecha: e.createdAt.toISOString(),

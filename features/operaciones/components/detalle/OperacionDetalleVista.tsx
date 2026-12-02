@@ -1,7 +1,6 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import type { ClavePedimento } from "@prisma/client";
 import { formatoMoneda } from "@/shared/utils/formato";
 import type { OpcionCliente, OperacionDetalle } from "../../types/vistas";
 import type { ProveedorParaGasto } from "@/features/proveedores/dal/proveedores-dal";
@@ -16,16 +15,23 @@ import { BarraEtapas } from "./BarraEtapas";
 type Riel = { x: number; y: number; w: number; h: number; pct: number };
 
 /** Dónde está la barra de etapas en pantalla: el riel del menú de Proceso o la columna de segmentos de las demás pestañas. */
+/** El elemento visible (no la copia oculta del esqueleto de carga, que mide 0). */
+function visible<T extends HTMLElement>(sel: string): T | null {
+  return [...document.querySelectorAll<T>(sel)].find((x) => !x.closest('[aria-hidden="true"],[inert]') && x.getBoundingClientRect().height > 0) ?? null;
+}
+
+/** Riel en pantalla: en Proceso, el del menú de etapas; en las demás pestañas, la columna de segmentos. */
 function medirRiel(): Riel | null {
-  const menu = document.querySelector<HTMLElement>(".clp-pe-etapas");
+  const menu = visible(".clp-pe-etapas");
   if (menu) {
     // En tableta las etapas son chips en una fila: no hay riel vertical que animar.
     if (getComputedStyle(menu).flexDirection === "row") return null;
     const q = menu.getBoundingClientRect();
     const pct = parseFloat(getComputedStyle(menu).getPropertyValue("--clp-pe-avance")) || 0;
-    return { x: q.left, y: q.top + 4, w: 3, h: q.height - 8, pct };
+    return { x: q.left, y: q.top + 2, w: 6, h: q.height - 4, pct };
   }
-  const segs = [...document.querySelectorAll<HTMLElement>(".clp-ox-etbar-s")];
+  const barra = visible(".clp-ox-etbar");
+  const segs = barra ? [...barra.querySelectorAll<HTMLElement>(".clp-ox-etbar-s")] : [];
   if (!segs.length) return null;
   const a = segs[0].getBoundingClientRect(), z = segs[segs.length - 1].getBoundingClientRect();
   if (!a.height) return null;
@@ -38,11 +44,10 @@ type Tab = "proceso" | "datos" | "gastos" | "cuenta" | "bitacora";
 interface Props {
   operacion: OperacionDetalle;
   opciones: OpcionCliente[];
-  claves: ClavePedimento[];
   proveedoresGasto: ProveedorParaGasto[];
 }
 
-export function OperacionDetalleVista({ operacion: op, opciones, claves, proveedoresGasto }: Props) {
+export function OperacionDetalleVista({ operacion: op, opciones, proveedoresGasto }: Props) {
   const [tab, setTabBase] = useState<Tab>("proceso");
   /** Riel de origen cuando el cambio de pestaña entra o sale de Proceso (para la barra que viaja). */
   const origen = useRef<Riel | null>(null);
@@ -65,11 +70,11 @@ export function OperacionDetalleVista({ operacion: op, opciones, claves, proveed
     const caja = (r: Riel) => ({ left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
     const viaje = g.animate([caja(de), caja(a)], { duration: 620, easing: "cubic-bezier(.16, 1, .3, 1)", fill: "forwards" });
     const aProceso = tab === "proceso";
-    const destino = document.querySelector<HTMLElement>(aProceso ? ".clp-pe-etapas" : ".clp-ox-etbar");
-    const piezas = aProceso ? [] : [...document.querySelectorAll<HTMLElement>(".clp-ox-etbar-s")];
+    const destino = visible(aProceso ? ".clp-pe-etapas" : ".clp-ox-etbar");
+    const piezas = aProceso || !destino ? [] : [...destino.querySelectorAll<HTMLElement>(".clp-ox-etbar-s")];
     destino?.classList.add("clp-riel-oculto");
     piezas.forEach((x) => { x.style.opacity = "0"; });
-    (aProceso ? document.querySelector(".clp-pe-nav") : destino)?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, delay: 120, easing: "ease-out", fill: "backwards" });
+    (aProceso ? visible(".clp-pe-nav") : destino)?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, delay: 120, easing: "ease-out", fill: "backwards" });
     viaje.onfinish = () => {
       destino?.classList.remove("clp-riel-oculto");
       piezas.forEach((x, i) => { x.style.opacity = ""; x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: i * 25, easing: "ease-out", fill: "backwards" }); });
@@ -113,7 +118,7 @@ export function OperacionDetalleVista({ operacion: op, opciones, claves, proveed
         {tab === "proceso" ? null : <BarraEtapas op={op} alElegir={(f) => { setFase(f); setTab("proceso"); }} />}
         <div role="tabpanel" className="clp-op-panel" key={tab}>
           {tab === "proceso" ? <TabProceso op={op} fase={fase} alElegirFase={setFase} alIrDatos={() => setTab("datos")} alIrCuenta={() => setTab("cuenta")} alIrGastos={() => setTab("gastos")} /> : null}
-          {tab === "datos" ? <TabDetalles op={op} opciones={opciones} claves={claves} /> : null}
+          {tab === "datos" ? <TabDetalles op={op} opciones={opciones} /> : null}
           {tab === "gastos" ? <TabPagosTerceros op={op} proveedores={proveedoresGasto} /> : null}
           {tab === "cuenta" ? <TabCuentaGastos op={op} alIrGastos={() => setTab("gastos")} alIrEtapa={(f) => { setFase(f); setTab("proceso"); }} /> : null}
           {tab === "bitacora" ? <TabBitacora eventos={op.eventos} /> : null}

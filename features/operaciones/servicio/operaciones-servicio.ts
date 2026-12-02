@@ -121,6 +121,7 @@ async function cargarOperacionAbierta(tx: Tx, traficoId: string) {
   const t = await tx.trafico.findUnique({ where: { id: traficoId } });
   if (!t) throw new ErrorNegocio('La operación ya no existe.');
   if (t.cerradaEn) throw new ErrorNegocio('La operación está cerrada. Reábrela en Facturación y Cierre para modificarla.');
+  if (t.inactivaEn) throw new ErrorNegocio('La operación está inactiva. Reactívala para modificarla.');
   return t;
 }
 
@@ -128,6 +129,10 @@ export async function asignarCliente(traficoId: string, clienteId: number, impor
   exigir(usuario, 'operaciones.operar');
   await prisma.$transaction(async (tx) => {
     const t = await cargarOperacionAbierta(tx, traficoId);
+    // Como la maqueta: el cliente se fija al completar la apertura.
+    if (t.clienteId && ((t.etapasEstado ?? {}) as Record<string, string>).apertura === 'ok') {
+      throw new ErrorNegocio('El cliente se fijó al completar la apertura: ya no se puede cambiar.');
+    }
     // El pedimento ya quedó capturado al completar la glosa (importación) o la captura (exportación).
     const estado = (t.etapasEstado ?? {}) as Record<string, string>;
     const pedimentoIniciado = estado[t.tipoOperacion === 'IMPO' ? 'glosa' : 'captura'] === 'ok';
@@ -147,56 +152,27 @@ export async function folioDeOperacion(id: string): Promise<string> {
   return t.referenciaAutomatica;
 }
 
-/** Id del documento de ese tipo en la operación (solo los que aplican a su tipo de operación). */
-export interface DatosDespacho {
-  folioManual: string | null;
-  eta: Date | null;
-  etd: Date | null;
-  clavePedimento: string | null;
-  blGuia: string | null;
-  naviera: string | null;
-  puertoOrigen: string | null;
-  incoterm: string | null;
-  valorFactura: number | null;
-  monedaFactura: string;
-  vendedorExtranjero: string | null;
-  fracciones: string | null;
-}
-
-const ETIQUETA_CAMPO: Record<keyof DatosDespacho, string> = {
-  folioManual: 'Referencia del cliente', eta: 'ETA', etd: 'ETD', clavePedimento: 'Clave de pedimento', blGuia: 'BL / Guía',
-  naviera: 'Naviera / Aerolínea', puertoOrigen: 'Puerto de origen', incoterm: 'Incoterm', valorFactura: 'Valor factura',
-  monedaFactura: 'Moneda', vendedorExtranjero: 'Vendedor extranjero', fracciones: 'Fracciones',
-};
-
-export async function actualizarDatosDespacho(traficoId: string, datos: DatosDespacho, usuario: UsuarioSesion) {
+/** Agrega un contenedor o, con `contenedorId`, edita uno existente (número ISO 6346, tipo y precinto). */
+export async function guardarContenedor(
+  traficoId: string, contenedorId: string | null, datos: { numero: string; tipo: string | null; precinto: string | null }, usuario: UsuarioSesion,
+) {
   exigir(usuario, 'operaciones.operar');
-  await prisma.$transaction(async (tx) => {
-    const t = await cargarOperacionAbierta(tx, traficoId);
-    if (datos.clavePedimento) {
-      const clave = await tx.clavePedimento.findFirst({ where: { clave: datos.clavePedimento, activa: true } });
-      if (!clave) throw new ErrorNegocio('La clave de pedimento no está activa.');
-    }
-    const cambiados = (Object.keys(ETIQUETA_CAMPO) as (keyof DatosDespacho)[]).filter((k) => {
-      const antes = t[k as keyof typeof t];
-      const despues = datos[k];
-      const norm = (v: unknown) => (v instanceof Date ? v.toISOString() : v == null ? null : String(Number.isNaN(Number(v)) ? v : Number(v)));
-      return norm(antes) !== norm(despues);
-    });
-    if (!cambiados.length) return;
-    await tx.trafico.update({ where: { id: traficoId }, data: datos });
-    await registrarEvento(tx, traficoId, usuario.id, TipoEvento.OPERACION, `Datos de despacho actualizados: ${cambiados.map((k) => ETIQUETA_CAMPO[k]).join(', ')}`);
-  });
-}
-
-export async function agregarContenedor(traficoId: string, numero: string, tipo: string | null, usuario: UsuarioSesion) {
-  exigir(usuario, 'operaciones.operar');
-  const normal = normalizarContenedor(numero);
+  const normal = normalizarContenedor(datos.numero);
   if (!normal) throw new ErrorNegocio('El número de contenedor no es válido (4 letras, 6 dígitos y dígito verificador).');
+  const tipo = datos.tipo?.trim().slice(0, 20) || null, precinto = datos.precinto?.trim().slice(0, 20) || null;
   await prisma.$transaction(async (tx) => {
     await cargarOperacionAbierta(tx, traficoId);
-    await tx.contenedor.create({ data: { traficoId, numeroContenedor: normal, tipoContenedor: tipo } });
-    await registrarEvento(tx, traficoId, usuario.id, TipoEvento.OPERACION, `Contenedor agregado: ${normal}`);
+    const repetido = await tx.contenedor.findFirst({ where: { traficoId, numeroContenedor: normal, ...(contenedorId ? { NOT: { id: contenedorId } } : {}) } });
+    if (repetido) throw new ErrorNegocio(`${normal} ya está registrado en esta operación.`);
+    if (contenedorId) {
+      const c = await tx.contenedor.findFirst({ where: { id: contenedorId, traficoId } });
+      if (!c) throw new ErrorNegocio('El contenedor ya no existe.');
+      await tx.contenedor.update({ where: { id: contenedorId }, data: { numeroContenedor: normal, tipoContenedor: tipo, precinto } });
+      await registrarEvento(tx, traficoId, usuario.id, TipoEvento.OPERACION, `Contenedor editado: ${normal}`, c.numeroContenedor, normal);
+    } else {
+      await tx.contenedor.create({ data: { traficoId, numeroContenedor: normal, tipoContenedor: tipo, precinto } });
+      await registrarEvento(tx, traficoId, usuario.id, TipoEvento.OPERACION, `Contenedor agregado: ${normal}`);
+    }
   });
 }
 
@@ -334,6 +310,18 @@ export async function eliminarCargo(cargoId: string, usuario: UsuarioSesion) {
  * Borra la operación: etapas, documentos, contenedores, pagos a terceros, cuenta de gastos y bitácora
  * se van con ella. Por ahora se permite en cualquier etapa (las reglas se definirán más adelante).
  */
+/** Marca una operación inactiva (se oculta de la lista principal y no se puede trabajar) o la reactiva. */
+export async function cambiarInactiva(id: string, inactiva: boolean, usuario: UsuarioSesion): Promise<string> {
+  return prisma.$transaction(async (tx) => {
+    const t = await tx.trafico.findUnique({ where: { id }, select: { referenciaAutomatica: true, inactivaEn: true } });
+    if (!t) throw new ErrorNegocio('La operación ya no existe.');
+    if ((t.inactivaEn != null) === inactiva) throw new ErrorNegocio(inactiva ? 'La operación ya está inactiva.' : 'La operación ya está activa.');
+    await tx.trafico.update({ where: { id }, data: { inactivaEn: inactiva ? new Date() : null } });
+    await registrarEvento(tx, id, usuario.id, TipoEvento.OPERACION, inactiva ? 'Operación marcada inactiva' : 'Operación reactivada');
+    return t.referenciaAutomatica;
+  });
+}
+
 export async function eliminarOperacion(id: string): Promise<string> {
   const t = await prisma.trafico.findUnique({ where: { id }, select: { referenciaAutomatica: true } });
   if (!t) throw new ErrorNegocio('La operación ya no existe.');

@@ -1,14 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Loader2, Plus } from "lucide-react";
-import { Download, ExternalLink, FileText, Trash2 } from "@/shared/components/ui/iconos";
-import { useSession } from "@/features/session";
+import { Check } from "lucide-react";
+import { Download, ExternalLink, FileText } from "@/shared/components/ui/iconos";
 import { Pill } from "@/shared/components/ui/Pill";
-import { useAccion } from "@/shared/hooks/useAccion";
 import { useToast } from "@/shared/components/ui/Toast";
 import { formatoFechaHora, formatoMoneda } from "@/shared/utils/formato";
-import { agregarCargoAction, eliminarCargoAction } from "../../actions/operaciones-actions";
+import { ETAPAS } from "../../domain/etapas";
 import type { OperacionDetalle } from "../../types/vistas";
 import { descargarCuentaPdf } from "../../utils/cuentaPdf";
 
@@ -37,36 +35,27 @@ const Ir = ({ titulo, alPicar }: { titulo: string; alPicar: () => void }) => (
 
 /**
  * Cuenta de gastos: lo pagado por cuenta del cliente (impuestos, proveedores y otros) más los servicios de la agencia
- * (honorarios e IVA), con el resumen, la composición, el PDF y el comprobante final. Los cargos se siguen agregando aquí.
+ * (honorarios e IVA), con el resumen, la composición, el PDF y el comprobante final. Los conceptos se capturan en la proforma.
  */
 export function TabCuentaGastos({ op, alIrGastos, alIrEtapa }: { op: OperacionDetalle; alIrGastos: () => void; alIrEtapa: (fase: number) => void }) {
-  const { puede } = useSession();
   const avisar = useToast();
-  const { pendiente, ejecutar } = useAccion();
   const [generando, setGenerando] = useState(false);
   const cuenta = calcularCuenta(op);
   const emitida = op.estado === "CERRADA";
-  const editable = puede("cuenta.emitir") && !emitida;
-  const [form, setForm] = useState({ tipo: "CONTRIBUCION" as "CONTRIBUCION" | "HONORARIO" | "OTRO", concepto: "", monto: "", moneda: "MXN" as "MXN" | "USD" });
-  const sinHonorarios = cuenta.honorarios.length === 0 && op.agencia.honorariosBase > 0;
   const suma = (xs: { monto: number }[]) => xs.reduce((a, x) => a + x.monto, 0);
   const imp = suma(cuenta.contribuciones), prov = suma(cuenta.servicios), otros = suma(cuenta.otros), hon = suma(cuenta.honorarios);
   const gastos = imp + prov + otros, honor = hon + cuenta.iva;
   const partes: [string, number][] = [["Proveedores", prov], ["Impuestos", imp], ["Honorarios", honor], ["Otros gastos", otros]];
   const faseCierre = op.fases.length;
+  // Proveedores distintos (un proveedor puede dar varios servicios).
+  const nProv = new Set(op.gastos.map((g) => g.proveedor.id)).size;
+  // Impuestos y honorarios se capturan en la proforma (Proforma y Pago; en exportación, Captura y Pago).
+  const fasePago = ETAPAS[op.tipo].findIndex((e) => e.especial === "proforma") + 1;
+  const irProforma = <Ir titulo={`Ver en ${op.fases[fasePago - 1]}`} alPicar={() => alIrEtapa(fasePago)} />;
   // El comprobante final es la factura y cuenta de gastos que se sube en la etapa de cierre.
   const comprobante = op.archivos.find((a) => a.etapa === "cierre" && a.categoria === "cierre") ?? null;
 
-  const quitar = (id: string) => (editable ? () => ejecutar(() => eliminarCargoAction(op.id, id)) : undefined);
   const fila = (l: string, v: number, ir?: React.ReactNode) => <div className="clp-ox-cg-f"><span>{l}</span><b className="clp-mono">{formatoMoneda(v)}</b><span className="clp-ox-cg-ir">{ir}</span></div>;
-  const cargo = (c: { id: string; concepto: string; monto: number }) => {
-    const q = quitar(c.id);
-    return (
-      <div key={c.id} className="clp-ox-cg-f det"><span>{c.concepto}</span><b className="clp-mono">{formatoMoneda(c.monto)}</b>
-        <span className="clp-ox-cg-ir">{q ? <button type="button" className="clp-ib peligro" aria-label={`Quitar ${c.concepto}`} title="Quitar cargo" onClick={q} disabled={pendiente}><Trash2 aria-hidden /></button> : null}</span>
-      </div>
-    );
-  };
   const pdf = async () => {
     setGenerando(true);
     try { await descargarCuentaPdf(op, cuenta); } catch { avisar("No se pudo generar el PDF. Intenta de nuevo.", "error"); } finally { setGenerando(false); }
@@ -81,19 +70,16 @@ export function TabCuentaGastos({ op, alIrGastos, alIrEtapa }: { op: OperacionDe
           <div className="clp-ox-cg-box">
             <div className="clp-ox-sub">Gastos por Cuenta del Cliente</div>
             <div className="clp-ox-cg">
-              {fila("Impuestos pagados", imp)}
-              {cuenta.contribuciones.map(cargo)}
-              {fila(`Gastos de proveedores (${cuenta.servicios.length})`, prov, <Ir titulo="Ver en Pagos a terceros" alPicar={alIrGastos} />)}
+              {fila("Impuestos pagados", imp, irProforma)}
+              {fila(`Gastos de proveedores (${cuenta.servicios.length})`, prov, <Ir titulo="Ver en Pagos a Terceros" alPicar={alIrGastos} />)}
               {fila("Otros gastos", otros)}
-              {cuenta.otros.map(cargo)}
             </div>
             <div className="clp-ox-cg-f sub"><span>Subtotal</span><b className="clp-mono">{formatoMoneda(gastos)}</b><span className="clp-ox-cg-ir" /></div>
           </div>
           <div className="clp-ox-cg-box">
             <div className="clp-ox-sub">Servicios de la Agencia</div>
             <div className="clp-ox-cg">
-              {fila("Honorarios del despacho", hon)}
-              {cuenta.honorarios.map(cargo)}
+              {fila("Honorarios del despacho", hon, irProforma)}
               {fila(`IVA ${Math.round(op.agencia.ivaHonorarios * 100)} % de honorarios`, cuenta.iva)}
             </div>
             <div className="clp-ox-cg-f sub"><span>Subtotal</span><b className="clp-mono">{formatoMoneda(honor)}</b><span className="clp-ox-cg-ir" /></div>
@@ -105,7 +91,7 @@ export function TabCuentaGastos({ op, alIrGastos, alIrEtapa }: { op: OperacionDe
       <section className="clp-card clp-ox-card clp-ox-dg">
         <div className="clp-ox-card-h"><h3>Resumen</h3></div>
         <div className="clp-ox-card-cuerpo clp-ox-cg-res">
-          <div className="clp-ox-cg-gran"><div className="clp-ox-sub">Total</div><b className="clp-mono">{formatoMoneda(cuenta.total)}</b><small className="text-texto-tenue">{cuenta.servicios.length} {cuenta.servicios.length === 1 ? "proveedor" : "proveedores"}{op.numeroPedimento ? ` · Pedimento ${op.numeroPedimento}` : ""}</small></div>
+          <div className="clp-ox-cg-gran"><div className="clp-ox-sub">Total</div><b className="clp-mono">{formatoMoneda(cuenta.total)}</b><small className="text-texto-tenue">{nProv} {nProv === 1 ? "proveedor" : "proveedores"}{op.numeroPedimento ? ` · Pedimento ${op.numeroPedimento}` : ""}</small></div>
           <div className="clp-ox-grupo">
             <div className="clp-ox-sub">Composición</div>
             <div className="clp-ox-g-barra">{cuenta.total > 0 ? partes.map(([n, v], i) => (v > 0 ? <i key={n} style={{ flex: v, background: COLORES[i] }} title={`${n} · ${formatoMoneda(v)}`} /> : null)) : <i style={{ flex: 1, background: "#E3E8F1" }} />}</div>
@@ -126,31 +112,6 @@ export function TabCuentaGastos({ op, alIrGastos, alIrEtapa }: { op: OperacionDe
               </button>
             )}
           </div>
-          {editable ? (
-            <div className="clp-ox-grupo clp-ox-cg-cargo">
-              <div className="clp-ox-sub">Agregar Cargo</div>
-              {sinHonorarios ? (
-                <button type="button" className="clp-btn clp-btn-secondary w-full" disabled={pendiente}
-                  onClick={() => ejecutar(() => agregarCargoAction(op.id, { tipo: "HONORARIO", concepto: "Honorarios del agente aduanal", monto: op.agencia.honorariosBase, moneda: "MXN" }))}>
-                  <Plus className="h-4 w-4" /> Honorarios base ({formatoMoneda(op.agencia.honorariosBase)})
-                </button>
-              ) : null}
-              <form className="clp-ox-cg-form" onSubmit={(e) => { e.preventDefault(); ejecutar(() => agregarCargoAction(op.id, form), (ok) => ok && setForm((f) => ({ ...f, concepto: "", monto: "" }))); }}>
-                <select aria-label="Tipo de cargo" className="clp-rc-input" value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value as typeof form.tipo })}>
-                  <option value="CONTRIBUCION">Contribución (IGI, IVA, DTA…)</option>
-                  <option value="HONORARIO">Honorario</option>
-                  <option value="OTRO">Otro cargo</option>
-                </select>
-                <input aria-label="Concepto" className="clp-rc-input" maxLength={120} value={form.concepto} onChange={(e) => setForm({ ...form, concepto: e.target.value })} placeholder="Concepto, ej. IVA de importación" />
-                <div className="clp-ox-cg-form-f">
-                  <input aria-label="Importe (MXN)" className="clp-rc-input clp-mono" inputMode="decimal" value={form.monto} onChange={(e) => setForm({ ...form, monto: e.target.value })} placeholder="0.00" />
-                  <button type="submit" className="clp-btn clp-btn-primary" disabled={pendiente || form.concepto.trim().length < 3 || !Number(form.monto)}>
-                    {pendiente ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Agregar
-                  </button>
-                </div>
-              </form>
-            </div>
-          ) : null}
         </div>
         <div className="clp-ox-acc">{emitida && op.cerradaEn ? <span className="clp-ox-cerrada-mini"><Check aria-hidden />Cerrada el {formatoFechaHora(op.cerradaEn)}</span> : null}</div>
       </section>

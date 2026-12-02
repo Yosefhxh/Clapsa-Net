@@ -75,49 +75,21 @@ export async function asignarClienteAction(traficoId: string, clienteId: number,
 }
 
 
-const esquemaDatos = z.object({
-  folioManual: textoOpcional,
-  eta: fechaOpcional,
-  etd: fechaOpcional,
-  clavePedimento: textoOpcional,
-  blGuia: textoOpcional,
-  naviera: textoOpcional,
-  puertoOrigen: textoOpcional,
-  incoterm: textoOpcional,
-  valorFactura: z
-    .union([z.number(), z.string()])
-    .nullable()
-    .optional()
-    .transform((v, ctx) => {
-      if (v === '' || v == null) return null;
-      const n = typeof v === 'number' ? v : Number(String(v).replace(/,/g, ''));
-      if (!Number.isFinite(n) || n < 0) {
-        ctx.addIssue({ code: 'custom', message: 'El valor de la factura no es válido.' });
-        return z.NEVER;
-      }
-      return Math.round(n * 100) / 100;
-    }),
-  monedaFactura: z.enum(['USD', 'MXN', 'EUR'], { message: 'Moneda no válida.' }),
-  vendedorExtranjero: textoOpcional,
-  fracciones: textoOpcional,
+const esquemaContenedor = z.object({
+  numero: z.string().trim().min(1, 'Escribe el número del contenedor.').max(20),
+  tipo: z.string().trim().max(20).nullable(),
+  precinto: z.string().trim().max(20).nullable(),
 });
 
-export async function actualizarDatosAction(traficoId: string, datos: z.input<typeof esquemaDatos>): Promise<Resultado> {
-  return ejecutar('actualizarDatos', async () => {
+/** Agrega un contenedor (sin `contenedorId`) o edita uno existente. */
+export async function guardarContenedorAction(traficoId: string, contenedorId: string | null, datos: z.input<typeof esquemaContenedor>): Promise<Resultado> {
+  return ejecutar('guardarContenedor', async () => {
     const usuario = await requerirUsuario('operaciones.operar');
-    await servicio.actualizarDatosDespacho(traficoId, validar(esquemaDatos, datos), usuario);
+    const d = esquemaContenedor.parse(datos);
+    await servicio.guardarContenedor(traficoId, contenedorId, d, usuario);
     refrescar(traficoId);
     return undefined;
-  }, 'Datos guardados.');
-}
-
-export async function agregarContenedorAction(traficoId: string, numero: string, tipo: string | null): Promise<Resultado> {
-  return ejecutar('agregarContenedor', async () => {
-    const usuario = await requerirUsuario('operaciones.operar');
-    await servicio.agregarContenedor(traficoId, numero, tipo?.trim() || null, usuario);
-    refrescar(traficoId);
-    return undefined;
-  }, 'Contenedor agregado.');
+  }, contenedorId ? 'Contenedor actualizado.' : 'Contenedor agregado.');
 }
 
 export async function quitarContenedorAction(traficoId: string, contenedorId: string): Promise<Resultado> {
@@ -195,6 +167,16 @@ export async function eliminarGastoAction(traficoId: string, gastoId: string): P
     refrescar(traficoId);
     revalidatePath('/proveedores');
     return undefined;
+  });
+}
+
+/** Marca una operación inactiva o la reactiva. Solo el administrador. */
+export async function cambiarInactivaAction(traficoId: string, inactiva: boolean): Promise<Resultado<{ folio: string }>> {
+  return ejecutar('cambiarInactiva', async () => {
+    const usuario = await requerirAdministrador();
+    const folio = await servicio.cambiarInactiva(traficoId, inactiva, usuario);
+    refrescar(traficoId);
+    return { folio };
   });
 }
 

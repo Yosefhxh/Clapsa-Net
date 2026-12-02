@@ -23,7 +23,7 @@ async function HomeDatos() {
   return (
     <TrasEsqueleto esqueleto={<HomeEsqueleto />}>
       <PanelControl
-        operaciones={operaciones}
+        operaciones={operaciones.filter((o) => !o.inactiva)}
         movimientos={movimientos}
         acomodoGuardado={normalizarAcomodo(preferencia?.valor)}
         ahoraServidor={new Date().getTime()}

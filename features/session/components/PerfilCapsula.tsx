@@ -8,7 +8,7 @@ import { cerrarSesionAction } from "@/features/usuarios";
 import { useSession } from "./SessionProvider";
 import { useAhora } from "@/shared/hooks/useAhora";
 import { ETIQUETA_ROL, inicialesDe, textoIngreso } from "../utils/perfil";
-import { despegarLogo } from "@/shared/utils/logoViajero";
+import { abrirCortina, despegarLogo } from "@/shared/utils/logoViajero";
 
 const sinSuscripcion = () => () => undefined;
 
@@ -55,6 +55,20 @@ export function PerfilCapsula() {
     return () => { document.removeEventListener("mousedown", fuera); document.removeEventListener("keydown", tecla); clearTimeout(t); };
   }, [abierta]);
 
+  // Al salir, primero la cortina azul cubre el sistema (0.32 s) con el logo encima, y luego se cierra la sesión:
+  // así el cambio al login no es de golpe aunque el servidor responda al instante.
+  const formSalir = useRef<HTMLFormElement>(null);
+  const cubierto = useRef(false);
+  const alSalir = (e: React.FormEvent<HTMLFormElement>) => {
+    if (cubierto.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    e.preventDefault();
+    cubierto.current = true;
+    abrirCortina(320);
+    despegarLogo(document.querySelector<HTMLElement>(".clp-header a > div"), "salir");
+    setTimeout(() => formSalir.current?.requestSubmit(), 340);
+  };
+
   if (!user) return null;
 
   return (
@@ -65,7 +79,7 @@ export function PerfilCapsula() {
         <span className="clp-perfil-ing"><CalendarClock aria-hidden="true" /><span>{ingreso}</span></span>
         <i className="clp-perfil-sep" aria-hidden="true" />
         <div ref={salir}>
-          <form action={cerrarSesionAction} onSubmit={() => despegarLogo(document.querySelector<HTMLElement>(".clp-header a > div"), "salir")}><BotonSalir /></form>
+          <form ref={formSalir} action={cerrarSesionAction} onSubmit={alSalir}><BotonSalir /></form>
         </div>
         <button type="button" className="clp-perfil-x" aria-label="Cerrar Información de la Cuenta" onClick={() => { setAbierta(false); boton.current?.focus(); }}>
           <X aria-hidden="true" />

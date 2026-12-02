@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { PerfilCapsula } from "@/features/session";
 import { BrandMark } from "./BrandMark";
-import { aterrizarLogo } from "@/shared/utils/logoViajero";
+import { aterrizando, aterrizarLogo, cerrarCortina } from "@/shared/utils/logoViajero";
 
 interface HeaderProps {
   className?: string;
@@ -14,13 +14,25 @@ export function Header({ className = "" }: HeaderProps) {
   const marca = useRef<HTMLAnchorElement>(null);
   // Al llegar desde el inicio de sesión, el logo aterriza aquí y el resto del sistema aparece detrás.
   useEffect(() => {
-    if (!aterrizarLogo(marca.current?.querySelector<HTMLElement>(":scope > div") ?? null, "entrar", 150)) return;
+    if (!aterrizarLogo(marca.current?.querySelector<HTMLElement>(":scope > div") ?? null, "entrar", 150) && !aterrizando("entrar")) { cerrarCortina(0); return; }
+    // El logo vuela sobre la cortina azul (0.15 s + 0.7 s). Al aterrizar, y ya sin esqueletos de carga detrás
+    // (espera hasta 1.2 s más), la cortina se desvanece y el sistema, ya completo, hace un desplazamiento suave.
     const piezas: [Element | null, string][] = [
-      [document.querySelector(".clp-capsula-principal")?.parentElement ?? null, "translateX(-14px)"],
-      [document.querySelector(".clp-perfil-btn"), "scale(.9)"],
-      [document.querySelector("main > div"), "translateY(12px)"],
+      [document.querySelector(".clp-capsula-principal")?.parentElement ?? null, "translateX(-10px)"],
+      [document.querySelector(".clp-perfil-btn"), "scale(.94)"],
+      [document.querySelector("main > div"), "translateY(10px)"],
     ];
-    piezas.forEach(([el, desde], i) => el?.animate([{ opacity: 0, transform: desde }, { opacity: 1, transform: "none" }], { duration: 520, delay: 360 + i * 40, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "backwards" }));
+    const inicio = performance.now();
+    let t: ReturnType<typeof setTimeout>;
+    const revisar = () => {
+      const pasado = performance.now() - inicio;
+      const cargando = document.querySelector(".clp-esq-copia:not(.clp-esq-oculto)") != null;
+      if (pasado < 850 || (cargando && pasado < 2050)) { t = setTimeout(revisar, 50); return; }
+      cerrarCortina(0);
+      piezas.forEach(([el, desde], i) => el?.animate([{ opacity: 0.55, transform: desde }, { opacity: 1, transform: "none" }], { duration: 560, delay: i * 50, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "backwards" }));
+    };
+    t = setTimeout(revisar, 50);
+    return () => clearTimeout(t);
   }, []);
 
   return (

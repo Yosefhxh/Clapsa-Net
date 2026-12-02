@@ -39,8 +39,8 @@ cada operación** son parte central del servicio.
 En CLAPSA, el alta de clientes y proveedores, la integración de expedientes y el seguimiento de
 cada tráfico dependían de procesos dispersos. **CLAPSA NET** los centraliza:
 
-- Cada operación (tráfico) recorre un **proceso de 8 fases** con pasos, dependencias y tiempos medidos.
-- Los documentos del embarque se **suben, revisan y aprueban o rechazan** dentro del expediente.
+- Cada operación (tráfico) recorre un **proceso por etapas** (8 en importación, 6 en exportación) con sus datos, requisitos y fechas.
+- Los documentos del embarque se **suben en la etapa que los pide** y forman el expediente de la operación.
 - Clientes y proveedores se dan de alta **leyendo automáticamente la Constancia de Situación Fiscal** en PDF.
 - Cada cambio relevante de una operación queda en su **bitácora**, con usuario, fecha y valores anterior y nuevo.
 - Lo que cada persona puede hacer depende de su **rol y de una matriz de permisos** que se valida en el servidor.
@@ -61,23 +61,20 @@ cada tráfico dependían de procesos dispersos. **CLAPSA NET** los centraliza:
 | | |
 |---|---|
 | **Bandeja y tablero** | Listado con búsqueda y filtros, y una vista de tablero con 6 columnas: *En espera de cliente*, *Previo en origen*, *En tránsito*, *Por pagar pedimento*, *En reconocimiento* y *Desaduanado*. |
-| **Alta de operación** | Tipo (IMPO / EXPO), medio de transporte, aduana y clave de pedimento del catálogo, ETA, folio manual y cliente. Cada operación recibe un folio consecutivo `CLPT-AA-#####`. |
-| **Proceso en 8 fases** | 16 pasos configurables (clasificación, revalidación del BL, despacho, pago de contribuciones, modulación, fletes, maniobras, cuenta de gastos…). Los pasos que no aplican por tipo de operación o medio se marcan solos como *No aplica*. |
-| **Candados entre pasos** | Un paso no puede iniciarse hasta cumplir sus requisitos. Por ejemplo, el despacho aduanero exige cliente e importador asignados, documentos obligatorios aprobados, clasificación y (en importación) BL revalidado. |
-| **Modulación** | Semáforo verde (liberación) o rojo (reconocimiento → liberación). |
-| **Tiempos y SLA** | Se registran inicio, fin y tiempo invertido de cada paso, y se compara contra el SLA en horas configurado para ese paso. |
-| **Datos del despacho** | Pedimento (15 dígitos validados), BL/guía, naviera, puerto de origen, incoterm, valor y moneda de factura, fracciones. Contenedores validados con el dígito verificador **ISO 6346**. |
-| **Proveedores por paso** | En los pasos que son servicios externos se asigna proveedor y costo. |
-| **Cuenta de gastos** | Servicios de proveedores, contribuciones, honorarios (con IVA configurable) y otros cargos. Al emitirla, la operación se cierra y los pasos sin usar pasan a *No aplica*. |
-| **Bitácora** | Historial por operación: creación, asignaciones, cambios de paso, documentos, costos y datos editados. |
-| **Concurrencia** | Si dos personas cambian el mismo paso a la vez, la segunda recibe un aviso en lugar de sobrescribir. |
+| **Alta de operación** | Tipo (IMPO / EXPO), medio de transporte, aduana, clave de pedimento, ETA, cliente y los documentos de la apertura. Folio consecutivo `IMP-AA-#####` o `EXP-AA-#####`. |
+| **Proceso por etapas** | Importación: Apertura · Arribo y Revalidación · Previo · Glosa y Clasificación · Proforma y Pago · Despacho y Semáforo · Entrega · Facturación y Cierre. Exportación: Apertura · Captura y Pago · Ingreso a Aduana · Semáforo · Carga y Salida · Cierre. |
+| **Requisitos por etapa** | Cada etapa pide sus datos y documentos; «Completar Etapa» solo procede cuando se cumplen (anillo de requisitos). Algunas etapas exigen que otra esté completada antes. |
+| **Etapas especiales** | Proforma (impuestos, honorarios y otros conceptos), semáforo verde o rojo (reconocimiento → liberación) y cierre con la cuenta de gastos. |
+| **Datos generales y contenedores** | Pedimento de 15 dígitos, fechas del proceso y contenedores validados con el dígito verificador **ISO 6346** (tipo y precinto). |
+| **Pagos a terceros** | Servicios de proveedores (lista fija de 10) con importe, fecha, nota y factura; cada servicio aparece en su etapa. |
+| **Cuenta de gastos** | Impuestos, pagos a terceros, otros gastos, honorarios e IVA de honorarios, con PDF descargable. Al cerrar la operación queda de solo lectura (se puede reabrir con permiso). |
+| **Bitácora** | Historial por operación: creación, asignaciones, etapas, documentos, contenedores, gastos y cambios. |
+| **Inactivar** | Una operación se puede marcar inactiva: sale de la lista principal y no se trabaja hasta reactivarla. |
 
 ### 📂 Expediente documental
 
-- Tipos de documento: factura, BL, packing list, certificado de origen, permisos, CM, hoja técnica, hoja de seguridad, fotos y otros.
-- Requisito configurable por tipo de operación: **Obligatorio**, **Si aplica** o **No se pide**.
-- Flujo de revisión: `Pendiente → Por revisar → Aprobado | Rechazado (con motivo)`, con registro de quién subió y quién revisó cada documento.
-- Solo se aceptan PDF de hasta **5 MB**.
+- Cada etapa del proceso define los documentos que pide y si son **obligatorios**, **opcionales** o condicionales (fotos del previo si hubo incidencias, acta si el semáforo es rojo). En Configuración se consulta la lista completa por etapa.
+- Se aceptan PDF o imagen de hasta **5 MB** (las fotos del previo, solo imagen), con registro de quién subió cada archivo.
 
 ### 🧾 Clientes
 
@@ -90,15 +87,13 @@ cada tráfico dependían de procesos dispersos. **CLAPSA NET** los centraliza:
 ### 🤝 Proveedores
 
 - Tipos: logística, aduanal y generales.
-- Servicios que presta cada proveedor (pasos del proceso) con **tarifa base**, y aduanas donde opera.
+- Servicios que presta cada proveedor, de una **lista fija de 10** (fletes, almacenaje, maniobras, UVA, agencia naviera y otros), con **tarifa base**, y aduanas donde opera.
 - Alta manual o a partir de la Constancia de Situación Fiscal.
 
 ### 🏠 Inicio
 
-- Indicadores calculados con las operaciones reales: *Por despachar*, *En reconocimiento*, *Por pagar pedimento*, *Tráfico activo*, *Próximo a llegar* y *Desaduanadas*.
-- Avisos de arribos próximos, pendientes y encargos conferidos por vencer (30 días o menos).
-- Cada usuario puede **reordenar** indicadores y secciones; el acomodo se guarda por usuario.
-- El menú lateral muestra contadores de encargos por vencer, operaciones en reconocimiento y pedimentos por pagar.
+- **Panel de control** con widgets calculados con las operaciones reales: Flujo de operaciones, Qué hacer ahora, Agenda de la semana (arribos, pagos de pedimento y encargos que vencen), Dinero en curso y Actividad reciente.
+- Cada usuario puede **reordenar u ocultar** los widgets; el acomodo se guarda por usuario.
 
 ### 👥 Usuarios
 
@@ -112,8 +107,7 @@ cada tráfico dependían de procesos dispersos. **CLAPSA NET** los centraliza:
 | Sección | Qué se administra |
 |---|---|
 | Agencia aduanal | Razón social, RFC, agente aduanal, patente y aduanas activas |
-| Proceso y etapas | Nombre, SLA y activación de cada paso |
-| Documentos | Requisito de cada documento en importación y exportación |
+| Documentos | Lo que pide cada etapa del proceso (solo consulta) |
 | Catálogos aduaneros | Claves de pedimento por tipo de operación |
 | Alertas y avisos | Qué avisos se muestran en Inicio |
 | Cuenta de gastos | Honorarios base e IVA de honorarios |
@@ -129,10 +123,10 @@ El sistema define **tres roles**. Los permisos de *Editor* y *Consulta* se puede
 | Permiso | Administrador | Editor | Consulta |
 |---|:---:|:---:|:---:|
 | Ver operaciones, clientes y proveedores | ✅ | ✅ | ✅ |
-| Crear operaciones, asignar cliente y avanzar pasos | ✅ | ✅ | — |
-| Subir, aprobar o rechazar documentos | ✅ | ✅ | — |
+| Crear operaciones, asignar cliente y avanzar etapas | ✅ | ✅ | — |
+| Subir y quitar documentos de las etapas | ✅ | ✅ | — |
 | Registrar y editar clientes y proveedores | ✅ | ✅ | — |
-| Reabrir pasos completados | ✅ | — | — |
+| Reabrir operaciones cerradas | ✅ | — | — |
 | Validar y pagar pedimento, modular | ✅ | — | — |
 | Capturar cargos y emitir la cuenta de gastos | ✅ | — | — |
 | Dar de baja clientes y proveedores | ✅ | — | — |
@@ -151,9 +145,10 @@ El sistema define **tres roles**. Los permisos de *Editor* y *Consulta* se puede
 | UI | React · Tailwind CSS · lucide-react | 19.2.4 · 4.2.2 · 1.8 |
 | Lenguaje | TypeScript | 5.9.3 |
 | Base de datos | PostgreSQL con Prisma ORM y el adaptador `@prisma/adapter-pg` (`pg`) | Prisma 7.8.0 |
-| Validación | Zod · React Hook Form | 4.6.7 · 7.x |
+| Validación | Zod | 4.6.7 |
 | PDF | PDF.js (`pdfjs-dist`) con su **Web Worker** servido desde `public/pdf.worker.js` | 5.6.205 |
-| Carga de archivos | react-dropzone · Vercel Blob (`@vercel/blob`) | 15.x · 2.8.2 |
+| Carga de archivos | Vercel Blob (`@vercel/blob`) | 2.8.2 |
+| PDF de la cuenta de gastos | jsPDF | 2.5.2 |
 | Pruebas | Vitest | 3.2.4 |
 
 ---
@@ -203,13 +198,13 @@ clapsa-net/
 │   ├── clientes/             # directo · forwarder
 │   ├── operaciones/          # bandeja y [id] (detalle)
 │   ├── proveedores/  usuarios/  configuracion/  login/
-│   └── page.tsx              # Inicio
+│   └── (inicio)/page.tsx     # Inicio (panel de control)
 ├── features/                 # Un módulo por área de negocio
 │   └── operaciones/
 │       ├── actions/          # Server Actions
 │       ├── components/       # Vistas y pestañas del detalle
 │       ├── dal/              # Consultas a la base de datos
-│       ├── domain/           # Fases, dependencias y transiciones (puro, con pruebas)
+│       ├── domain/           # Etapas, requisitos y tablero (puro, con pruebas)
 │       └── servicio/         # Reglas de negocio transaccionales
 ├── shared/
 │   ├── auth/                 # Sesión, contraseñas, permisos
@@ -218,7 +213,7 @@ clapsa-net/
 │   └── utils/                # Extracción de PDF, folios, validaciones
 ├── prisma/                   # schema.prisma · migrations/ · seed.ts
 ├── tests/integracion/        # Prueba de un despacho completo
-├── public/                   # Logos y pdf.worker.js
+├── public/                   # Logo y pdf.worker.js
 └── proxy.ts                  # Redirección según cookie de sesión
 ```
 
@@ -262,7 +257,7 @@ SEED_ADMIN_PASSWORD="CambiaEsta123"
 
 ```bash
 npm run db:migrate   # prisma migrate dev
-npm run db:seed      # pasos del proceso, documentos, aduanas, claves y alertas
+npm run db:seed      # aduanas, claves de pedimento, alertas y administrador inicial
 ```
 
 El seed es idempotente. Si `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD` están definidos, crea un
@@ -319,8 +314,8 @@ DATABASE_URL_TEST="postgresql://usuario@localhost:5432/clapsa_test" npm run test
 - **Validación en cada petición.** La sesión se descarta si expiró o si el usuario está inactivo.
 - **Contraseñas con scrypt** y sal aleatoria; comparación en tiempo constante. Las contraseñas en formatos anteriores se convierten a scrypt la próxima vez que el usuario inicia sesión. Política mínima: 10 caracteres con mayúscula, minúscula y número.
 - **Mensaje genérico** en el inicio de sesión, para no revelar qué correos existen.
-- **Autorización en dos niveles.** `proxy.ts` solo redirige según exista o no la cookie; la verificación real ocurre en el servidor: las páginas usan `usuarioConPermiso()` y cada Server Action llama a `requerirUsuario(permiso)`. Los cambios de paso validan además el permiso que corresponde a ese paso (pedimento, cuenta de gastos, reapertura).
-- **Validación de entrada** con Zod en las acciones y validación de PDF (tipo y 5 MB) antes de guardar.
+- **Autorización en dos niveles.** `proxy.ts` solo redirige según exista o no la cookie; la verificación real ocurre en el servidor: las páginas usan `usuarioConPermiso()` y cada Server Action llama a `requerirUsuario(permiso)`. Las acciones sensibles validan además su permiso específico (documentos, cuenta de gastos, reapertura).
+- **Validación de entrada** con Zod en las acciones y validación de archivos (PDF o imagen, 5 MB) antes de guardar.
 - **Endpoint de cron** protegido con `CRON_SECRET` y comparación en tiempo constante.
 
 ---

@@ -17,7 +17,7 @@ export const ACOMODO_INICIAL: Acomodo = { s1: 'flujo', s2: 'tareas', s3: 'semana
 export const NOMBRE_WIDGET: Record<WidgetPanel, string> = {
   flujo: 'Flujo de operaciones',
   tareas: 'Qué hacer ahora',
-  semana: 'Próximos 7 días',
+  semana: 'Agenda de la semana',
   dinero: 'Dinero en curso',
   act: 'Actividad reciente',
 };

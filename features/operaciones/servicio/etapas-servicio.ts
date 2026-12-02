@@ -27,6 +27,7 @@ async function cargar(tx: Tx, traficoId: string) {
   const t = await tx.trafico.findUnique({ where: { id: traficoId }, include: incluir });
   if (!t) throw new ErrorNegocio('La operación ya no existe.');
   if (t.cerradaEn) throw new ErrorNegocio('La operación está cerrada.');
+  if (t.inactivaEn) throw new ErrorNegocio('La operación está inactiva. Reactívala para modificarla.');
   return t;
 }
 
@@ -55,9 +56,12 @@ export async function guardarDatosEtapa(traficoId: string, etapa: string, valore
     const datos = { ...((t.etapasDatos ?? {}) as Record<string, Record<string, string>>) };
     const actual = { ...(datos[e.k] ?? {}) };
     const permitidos = new Set([...e.campos.map((c) => c.k), 'obs']);
+    const montos = new Set(e.campos.filter((c) => c.t === 'monto').map((c) => c.k));
     for (const [k, v] of Object.entries(valores)) {
       if (!permitidos.has(k)) continue;
-      const limpio = String(v ?? '').slice(0, 1000);
+      let limpio = String(v ?? '').slice(0, 1000);
+      // Importes: solo el número, con hasta 2 decimales.
+      if (montos.has(k)) { const n = Number(limpio.replace(/[$,\s]/g, '')); limpio = Number.isFinite(n) && n > 0 ? String(Math.round(n * 100) / 100) : ''; }
       if (limpio === '') delete actual[k]; else actual[k] = limpio;
     }
     datos[e.k] = actual;
@@ -147,6 +151,7 @@ export async function subirArchivoEtapa(traficoId: string, etapa: string, catego
   const t = await prisma.trafico.findUnique({ where: { id: traficoId } });
   if (!t) throw new ErrorNegocio('La operación ya no existe.');
   if (t.cerradaEn) throw new ErrorNegocio('La operación está cerrada.');
+  if (t.inactivaEn) throw new ErrorNegocio('La operación está inactiva. Reactívala para modificarla.');
   const { e } = etapaDe(t.tipoOperacion, etapa);
   if (!(e.docs as string[]).includes(categoria)) throw new ErrorNegocio('Esta etapa no pide ese documento.');
   const nombre = archivo.name.toLowerCase();
@@ -170,6 +175,7 @@ export async function eliminarArchivoEtapa(traficoId: string, archivoId: string,
     const a = await tx.archivoEtapa.findFirst({ where: { id: archivoId, traficoId }, include: { trafico: true } });
     if (!a) throw new ErrorNegocio('El archivo ya no existe.');
     if (a.trafico.cerradaEn) throw new ErrorNegocio('La operación está cerrada.');
+    if (a.trafico.inactivaEn) throw new ErrorNegocio('La operación está inactiva. Reactívala para modificarla.');
     const estado = (a.trafico.etapasEstado ?? {}) as Record<string, EstadoEtapa>;
     if (estado[a.etapa] === 'ok') throw new ErrorNegocio('La etapa ya está completada.');
     await tx.archivoEtapa.delete({ where: { id: a.id } });

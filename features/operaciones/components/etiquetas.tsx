@@ -27,12 +27,3 @@ export function TipoClienteBadge({ tipo }: { tipo: TipoCliente }) {
 export function TipoOperacionTag({ tipo }: { tipo: "IMPO" | "EXPO" }) {
   return <span className={`clp-chip ${tipo === "EXPO" ? "!bg-[#f0ebfb] !text-[#5b3aa8]" : ""}`}>{tipo}</span>;
 }
-
-export function BarraAvance({ completados, total }: { completados: number; total: number }) {
-  return (
-    <span className="inline-flex items-center gap-2">
-      <span className="clp-progreso !h-1.5 w-20"><i className="block h-full rounded-full bg-aduanaBlue" style={{ width: `${total ? (completados / total) * 100 : 0}%` }} /></span>
-      <span className="text-xs text-texto-tenue tabular-nums">{completados}/{total}</span>
-    </span>
-  );
-}

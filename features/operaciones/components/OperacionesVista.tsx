@@ -5,10 +5,13 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePantalla, usePorPagina } from "@/shared/hooks/usePantalla";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BriefcaseBusiness, Check, Plus, Truck } from "lucide-react";
+import { BriefcaseBusiness, Plus, Power, Truck } from "lucide-react";
 import { Building2, Clock, Download, ExternalLink, FileText, LayoutGrid, Trash2, TriangleAlert } from "@/shared/components/ui/iconos";
 import { useEliminar } from "@/shared/components/ui/ConfirmarEliminar";
-import { eliminarOperacionAction } from "../actions/operaciones-actions";
+import { Kebab, type AccionKebab } from "@/shared/components/ui/Kebab";
+import { useConfirmar } from "@/shared/components/ui/Confirmar";
+import { useAccion } from "@/shared/hooks/useAccion";
+import { cambiarInactivaAction, eliminarOperacionAction } from "../actions/operaciones-actions";
 import { VacioInicio } from "@/shared/components/ui/EstadoVacio";
 import type { ClavePedimento } from "@prisma/client";
 import { useSession } from "@/features/session";
@@ -99,18 +102,55 @@ function BotonEliminarOperacion({ o }: { o: OperacionResumen }) {
   );
 }
 
-function TarjetaOperacion({ o, n, i, nueva, abrir, borrar, ahora }: { o: OperacionResumen; n: number; i: number; nueva: boolean; abrir: () => void; borrar?: ReactNode; ahora: number }) {
-  const col = columnaTablero(o);
+/** Menú de 3 puntos de la tarjeta, como en Clientes y Proveedores. Solo sale con más de una acción (administradores). */
+function MenuOperacion({ o }: { o: OperacionResumen }) {
+  const { user } = useSession();
+  const pedirEliminar = useEliminar();
+  const confirmar = useConfirmar();
+  const { ejecutar } = useAccion();
+  if (user?.tipoUsuario !== "ADMIN") return null;
+  const alternar = async () => {
+    const baja = !o.inactiva;
+    const ok = await confirmar({
+      titulo: `¿${baja ? "Marcar inactiva" : "Reactivar"} ${o.folio}?`,
+      texto: baja ? "Dejará de verse en la lista y no se podrá trabajar hasta reactivarla. La encuentras en «Inactivas»." : "Volverá a la lista y se podrá seguir trabajando.",
+      ok: baja ? "Marcar inactiva" : "Reactivar",
+      peligro: baja,
+    });
+    if (!ok) return;
+    ejecutar(async () => {
+      const r = await cambiarInactivaAction(o.id, baja);
+      return r.ok ? { ...r, mensaje: baja ? `${o.folio} quedó inactiva.` : `${o.folio} se reactivó.` } : r;
+    });
+  };
+  const acciones: AccionKebab[] = [
+    { icono: <Power aria-hidden />, texto: o.inactiva ? "Reactivar" : "Marcar inactiva", alElegir: () => void alternar() },
+    {
+      icono: <Trash2 aria-hidden />, texto: "Eliminar", peligro: true, separar: true,
+      alElegir: (ancla) => pedirEliminar({
+        ancla,
+        titulo: `¿Eliminar ${o.folio}?`,
+        texto: "Se borran sus etapas, documentos, pagos a terceros, cuenta de gastos y bitácora. No se puede deshacer.",
+        accion: () => eliminarOperacionAction(o.id),
+        mensaje: `${o.folio} se eliminó correctamente.`,
+      }),
+    },
+  ];
+  return <span className="clp-opc-menu"><Kebab acciones={acciones} etiqueta={`Acciones de ${o.folio}`} /></span>;
+}
+
+function TarjetaOperacion({ o, n, i, nueva, abrir, menu, ahora }: { o: OperacionResumen; n: number; i: number; nueva: boolean; abrir: () => void; menu?: ReactNode; ahora: number }) {
+  const col = o.inactiva ? null : columnaTablero(o);
   const segs = segmentos(o);
   const nombres = FASES[o.tipo];
-  if (n === 4) return <TarjetaOperacion4 o={o} i={i} nueva={nueva} abrir={abrir} borrar={borrar} ahora={ahora} />;
-  if (n >= 5) return <TarjetaOperacion5 o={o} i={i} nueva={nueva} abrir={abrir} borrar={borrar} />;
+  if (n === 4) return <TarjetaOperacion4 o={o} i={i} nueva={nueva} abrir={abrir} menu={menu} ahora={ahora} />;
+  if (n >= 5) return <TarjetaOperacion5 o={o} i={i} nueva={nueva} abrir={abrir} menu={menu} />;
   return (
     <article
       className={`clp-opc ${nueva ? "nueva" : ""}`}
       tabIndex={0}
       role="link"
-      aria-label={`${o.folio}, ${o.clienteNombre ?? "sin cliente"}, ${col ? NOMBRE_ESTADO[col] : "Cerrada"}`}
+      aria-label={`${o.folio}, ${o.clienteNombre ?? "sin cliente"}, ${o.inactiva ? "Inactiva" : col ? NOMBRE_ESTADO[col] : "Cerrada"}`}
       style={{ "--c": col ? COLOR_ESTADO[col] : "#A3ADBF", "--d": `${i * 55}ms` } as React.CSSProperties}
       onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button")) abrir(); }}
       onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) abrir(); }}
@@ -119,9 +159,9 @@ function TarjetaOperacion({ o, n, i, nueva, abrir, borrar, ahora }: { o: Operaci
         <div className="clp-opc-h">
           <b className="clp-mono">{o.folio}</b>
           <TipoOperacionTag tipo={o.tipo} />
-          <span className="clp-opc-est"><i />{tituloPalabras(col ? NOMBRE_ESTADO[col] : "Cerrada")}</span>
+          <span className="clp-opc-est"><i />{(o.inactiva ? "Inactiva" : tituloPalabras(col ? NOMBRE_ESTADO[col] : "Cerrada"))}</span>
           {n === 1 ? <Link href={`/operaciones/${o.id}`} className="clp-opc-ir" title="Abrir Expediente" aria-label="Abrir Expediente"><ExternalLink aria-hidden /></Link> : null}
-          {borrar}
+          {menu}
         </div>
         <div className="clp-opc-cli">
           <Avatar texto={o.clienteNombre ?? o.folio} />
@@ -139,7 +179,7 @@ function TarjetaOperacion({ o, n, i, nueva, abrir, borrar, ahora }: { o: Operaci
         <small><b>{o.faseNombre}</b> · {o.fase} de {o.totalEtapas}</small>
         {n <= 3 ? (
           <ol className="clp-opc-lista">
-            {nombres.map((nm, k) => <li key={k} className={segs[k]} style={{ "--k": k } as React.CSSProperties}><i>{segs[k] === "ok" ? <Check aria-hidden /> : null}</i><span>{nm}</span></li>)}
+            {nombres.map((nm, k) => <li key={k} className={segs[k]} style={{ "--k": k } as React.CSSProperties}><i aria-hidden /><span>{nm}</span></li>)}
           </ol>
         ) : null}
       </div>
@@ -153,8 +193,8 @@ function TarjetaOperacion({ o, n, i, nueva, abrir, borrar, ahora }: { o: Operaci
 }
 
 /** 4 operaciones en pantalla: tarjeta ancha en dos columnas (avance y cifras | próximo paso y embarque). */
-function TarjetaOperacion4({ o, i, nueva, abrir, borrar, ahora }: { o: OperacionResumen; i: number; nueva: boolean; abrir: () => void; borrar?: ReactNode; ahora: number }) {
-  const col = columnaTablero(o);
+function TarjetaOperacion4({ o, i, nueva, abrir, menu, ahora }: { o: OperacionResumen; i: number; nueva: boolean; abrir: () => void; menu?: ReactNode; ahora: number }) {
+  const col = o.inactiva ? null : columnaTablero(o);
   const segs = segmentos(o);
   const hechas = o.estado === "CERRADA" ? 8 : o.fase;
   const dias = Math.max(0, Math.floor((ahora - new Date(o.creadaEn).getTime()) / 864e5));
@@ -164,7 +204,7 @@ function TarjetaOperacion4({ o, i, nueva, abrir, borrar, ahora }: { o: Operacion
       className={`clp-opc clp-opc-4 ${nueva ? "nueva" : ""}`}
       tabIndex={0}
       role="link"
-      aria-label={`${o.folio}, ${o.clienteNombre ?? "sin cliente"}, ${col ? NOMBRE_ESTADO[col] : "Cerrada"}`}
+      aria-label={`${o.folio}, ${o.clienteNombre ?? "sin cliente"}, ${o.inactiva ? "Inactiva" : col ? NOMBRE_ESTADO[col] : "Cerrada"}`}
       style={{ "--c": col ? COLOR_ESTADO[col] : "#A3ADBF", "--d": `${i * 55}ms` } as React.CSSProperties}
       onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button")) abrir(); }}
       onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) abrir(); }}
@@ -173,7 +213,8 @@ function TarjetaOperacion4({ o, i, nueva, abrir, borrar, ahora }: { o: Operacion
         <div className="clp-opc-h">
           <b className="clp-mono">{o.folio}</b>
           <TipoOperacionTag tipo={o.tipo} />
-          <span className="clp-opc-est"><i />{tituloPalabras(col ? NOMBRE_ESTADO[col] : "Cerrada")}</span>
+          <span className="clp-opc-est"><i />{(o.inactiva ? "Inactiva" : tituloPalabras(col ? NOMBRE_ESTADO[col] : "Cerrada"))}</span>
+          {menu}
         </div>
         <div className="clp-opc-cli">
           <Avatar texto={o.clienteNombre ?? o.folio} />
@@ -205,17 +246,15 @@ function TarjetaOperacion4({ o, i, nueva, abrir, borrar, ahora }: { o: Operacion
         <Semaforo valor={o.semaforo} />
         <span className="clp-opc-fecha"><Clock aria-hidden />{o.eta ? `ETA ${etaCorta(o.eta)}` : "Sin fecha"}</span>
         <span className="flex-1" />
-        {/* Eliminar junto a «Abrir Expediente», abajo a la derecha. */}
-        {borrar}
         <Link href={`/operaciones/${o.id}`} className="clp-btn clp-btn-primary clp-btn-sm clp-opf-abrir">Abrir Expediente <ExternalLink aria-hidden /></Link>
       </div>
     </article>
   );
 }
 
-/** 5 o más operaciones: una columna con avance, próximo paso y documentos; eliminar junto a «Abrir» en el pie. */
-function TarjetaOperacion5({ o, i, nueva, abrir, borrar }: { o: OperacionResumen; i: number; nueva: boolean; abrir: () => void; borrar?: ReactNode }) {
-  const col = columnaTablero(o);
+/** 5 o más operaciones: una columna con avance, próximo paso y documentos; menú de 3 puntos arriba. */
+function TarjetaOperacion5({ o, i, nueva, abrir, menu }: { o: OperacionResumen; i: number; nueva: boolean; abrir: () => void; menu?: ReactNode }) {
+  const col = o.inactiva ? null : columnaTablero(o);
   const segs = segmentos(o);
   const faltan = o.documentos.faltantes;
   return (
@@ -223,7 +262,7 @@ function TarjetaOperacion5({ o, i, nueva, abrir, borrar }: { o: OperacionResumen
       className={`clp-opc clp-opc-5 ${nueva ? "nueva" : ""}`}
       tabIndex={0}
       role="link"
-      aria-label={`${o.folio}, ${o.clienteNombre ?? "sin cliente"}, ${col ? NOMBRE_ESTADO[col] : "Cerrada"}`}
+      aria-label={`${o.folio}, ${o.clienteNombre ?? "sin cliente"}, ${o.inactiva ? "Inactiva" : col ? NOMBRE_ESTADO[col] : "Cerrada"}`}
       style={{ "--c": col ? COLOR_ESTADO[col] : "#A3ADBF", "--d": `${i * 55}ms` } as React.CSSProperties}
       onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button")) abrir(); }}
       onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) abrir(); }}
@@ -232,7 +271,8 @@ function TarjetaOperacion5({ o, i, nueva, abrir, borrar }: { o: OperacionResumen
         <div className="clp-opc-h">
           <b className="clp-mono">{o.folio}</b>
           <TipoOperacionTag tipo={o.tipo} />
-          <span className="clp-opc-est"><i />{tituloPalabras(col ? NOMBRE_ESTADO[col] : "Cerrada")}</span>
+          <span className="clp-opc-est"><i />{(o.inactiva ? "Inactiva" : tituloPalabras(col ? NOMBRE_ESTADO[col] : "Cerrada"))}</span>
+          {menu}
         </div>
         <div className="clp-opc-cli">
           <Avatar texto={o.clienteNombre ?? o.folio} />
@@ -256,7 +296,6 @@ function TarjetaOperacion5({ o, i, nueva, abrir, borrar }: { o: OperacionResumen
         <Semaforo valor={o.semaforo} />
         <span className="clp-opc-fecha"><Clock aria-hidden />{o.eta ? `ETA ${etaCorta(o.eta)}` : "Sin fecha"}</span>
         <span className="flex-1" />
-        {borrar}
         <Link href={`/operaciones/${o.id}`} className="clp-btn clp-btn-primary clp-btn-sm clp-opf-abrir clp-op5-abrir">Abrir <ExternalLink aria-hidden /></Link>
       </div>
     </article>
@@ -266,8 +305,8 @@ function TarjetaOperacion5({ o, i, nueva, abrir, borrar }: { o: OperacionResumen
 const PALETA_SERVICIOS = ["#2A48A6", "#7B9BE8", "#E0A33A", "#8C6FD1", "#4F9FC9", "#A3ADBF"];
 
 /** Ficha completa para 1, 2 o 3 operaciones en pantalla: indicadores, etapas, embarque, próximo paso y pagos. */
-function FichaOperacion({ o, n, i, ahora, abrir, borrar }: { o: OperacionResumen; n: 1 | 2 | 3; i: number; ahora: number; abrir: () => void; borrar?: ReactNode }) {
-  const col = columnaTablero(o);
+function FichaOperacion({ o, n, i, ahora, abrir, menu }: { o: OperacionResumen; n: 1 | 2 | 3; i: number; ahora: number; abrir: () => void; menu?: ReactNode }) {
+  const col = o.inactiva ? null : columnaTablero(o);
   const segs = segmentos(o);
   const nombres = FASES[o.tipo];
   const dias = Math.max(0, Math.floor((ahora - new Date(o.creadaEn).getTime()) / 864e5));
@@ -282,7 +321,7 @@ function FichaOperacion({ o, n, i, ahora, abrir, borrar }: { o: OperacionResumen
     <ol className="clp-opc-lista clp-opf-etapas">
       {nombres.map((nm, k) => (
         <li key={k} className={segs[k]} style={{ "--k": k } as React.CSSProperties}>
-          <i>{segs[k] === "ok" ? <Check aria-hidden /> : null}</i><span>{nm}</span><small className={segs[k] === "ok" ? "clp-mono" : ""}>{segs[k] === "ok" ? (o.finFase[k] ? etaCorta(o.finFase[k]) : "") : segs[k] === "act" ? "Actual" : ""}</small>
+          <i aria-hidden /><span>{nm}</span><small className={segs[k] === "ok" ? "clp-mono" : ""}>{segs[k] === "ok" ? (o.finFase[k] ? etaCorta(o.finFase[k]) : "") : segs[k] === "act" ? "Actual" : ""}</small>
         </li>
       ))}
     </ol>
@@ -314,7 +353,8 @@ function FichaOperacion({ o, n, i, ahora, abrir, borrar }: { o: OperacionResumen
           <h3 className="clp-mono">{o.folio}</h3>
           <div className="clp-opf-cli"><Avatar texto={o.clienteNombre ?? o.folio} /><span>{o.clienteNombre ?? "Sin cliente asignado"}</span></div>
         </div>
-        <span className="clp-opc-est"><i />{tituloPalabras(col ? NOMBRE_ESTADO[col] : "Cerrada")}</span>
+        <span className="clp-opc-est"><i />{(o.inactiva ? "Inactiva" : tituloPalabras(col ? NOMBRE_ESTADO[col] : "Cerrada"))}</span>
+        {menu}
       </div>
       <div className={`clp-fx-stats ${n === 1 ? "" : "s3"}`}>
         {stat(n === 1 ? <>{hechas} de {o.totalEtapas} <em>{pct} %</em></> : `${hechas} de ${o.totalEtapas}`, n === 1 ? "Avance" : `Avance · ${pct} %`)}
@@ -373,8 +413,6 @@ function FichaOperacion({ o, n, i, ahora, abrir, borrar }: { o: OperacionResumen
       <div className="clp-opc-pie">
         <Semaforo valor={o.semaforo} />
         <span className="flex-1" />
-        {/* Eliminar y abrir el expediente, juntos abajo a la derecha. */}
-        {borrar}
         <Link href={`/operaciones/${o.id}`} className="clp-btn clp-btn-primary clp-opf-abrir">Abrir Expediente <ExternalLink aria-hidden /></Link>
       </div>
     </article>
@@ -456,8 +494,8 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, paten
         {filas.length === 1 && !estadoSel ? null : franja}
         <div key={visibles.map((o) => o.id).join(",") + (estadoSel ?? "")} className={`clp-opg ${clase} animar`}>
           {n ? visibles.map((o, i) => detallada
-            ? <FichaOperacion key={o.id} o={o} n={n as 1 | 2 | 3} i={i} ahora={ahora} abrir={() => router.push(`/operaciones/${o.id}`)} borrar={<BotonEliminarOperacion o={o} />} />
-            : <TarjetaOperacion key={o.id} o={o} n={n} i={i} ahora={ahora} nueva={resaltar === o.id} abrir={() => router.push(`/operaciones/${o.id}`)} borrar={<BotonEliminarOperacion o={o} />} />) : (
+            ? <FichaOperacion key={o.id} o={o} n={n as 1 | 2 | 3} i={i} ahora={ahora} abrir={() => router.push(`/operaciones/${o.id}`)} menu={<MenuOperacion o={o} />} />
+            : <TarjetaOperacion key={o.id} o={o} n={n} i={i} ahora={ahora} nueva={resaltar === o.id} abrir={() => router.push(`/operaciones/${o.id}`)} menu={<MenuOperacion o={o} />} />) : (
             <div className="clp-opg-vacio"><BriefcaseBusiness aria-hidden /><b>Sin operaciones</b><small>No hay operaciones en este estado.</small></div>
           )}
         </div>
@@ -509,6 +547,7 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, paten
     { id: "expo", etiqueta: "Exportación", cumple: (o) => o.tipo === "EXPO" },
     { id: "rojo", etiqueta: "Semáforo Rojo", cumple: (o) => o.semaforo === "ROJO" && o.estado !== "CERRADA" },
     { id: "cerradas", etiqueta: "Cerradas", cumple: (o) => o.estado === "CERRADA" },
+    { id: "inactivas", etiqueta: "Inactivas", cumple: (o) => o.inactiva, incluyeOcultas: true },
   ], []);
 
   const expandir = (o: OperacionResumen) => {
@@ -596,6 +635,7 @@ export function OperacionesVista({ operaciones, opciones, aduanas, claves, paten
         nombreRegistros="operaciones"
         filtros={filtros}
         etiquetaTodos="Todas"
+        oculta={(o) => o.inactiva}
         ordenInicial={{ columna: "folio", dir: "desc" }}
         recordarComo="operaciones"
         vistaAlterna={{ etiqueta: "Tarjetas", icono: <LayoutGrid aria-hidden />, porPagina: 1000, paginar: false, render: cuadricula }}

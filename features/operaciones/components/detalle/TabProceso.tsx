@@ -22,7 +22,8 @@ import { etapaDelServicio } from "@/features/proveedores/servicios";
 import type { ArchivoEtapaVista, OperacionDetalle } from "../../types/vistas";
 
 /** Campos del pago dentro de la etapa con proforma (van debajo del título «Pago»). */
-const PAGO = new Set(["pagoRealizado", "fechaPago"]);
+/** El importe pagado se compara con los impuestos de la proforma (solo avisa). */
+const IMPORTE_PAGADO = "importePagado";
 const TONO: Record<EstadoEtapa, TonoPill> = { pen: "neutro", prc: "alerta", rec: "riesgo", ok: "ok" };
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const tipoArchivo = (a: ArchivoEtapaVista) => (a.mime.startsWith("image/") ? "Imagen" : "PDF");
@@ -210,8 +211,10 @@ function DocumentosEtapa({ op, proc, e, lectura }: { op: OperacionDetalle; proc:
   archivos.filter((a) => a.categoria === "otros").forEach((a) => pils.push(<RecuadroLleno key={a.id} a={a} titulo="Otros Documentos" lectura={lectura} alQuitar={quitar(a)} />));
   if (!lectura && e.docs.includes("otros")) pils.push(<RecuadroVacio key="v-otros" titulo="Otros Documentos" req={false} formato="PDF o Imagen" acepta={aceptaCategoria("otros")} alSubir={subir("otros")} />);
   if (!pils.length) return <div className="clp-et-pils n1"><div className="clp-et-pil sin-docs"><span className="clp-et-pil-ico"><Upload aria-hidden /></span><span className="clp-et-pil-t">Sin documentos en esta etapa</span></div></div>;
+  // Como los contenedores: se reparten el espacio según cuántos son; con 4 o más pasan a la forma compacta.
   const n = pils.length;
-  return <div className={`clp-et-pils ${n === 1 ? "n1" : n === 2 ? "n2" : n === 3 ? "tres" : ""}`}>{pils}</div>;
+  const clase = n === 1 ? "n1" : n === 2 ? "n2" : n === 3 ? "tres" : n === 4 ? "n4" : n <= 6 ? "n6" : n <= 8 ? "n8" : n <= 12 ? "n12" : "nmas";
+  return <div className={`clp-et-pils ${clase}`}>{pils}</div>;
 }
 
 /* ---------- Observaciones de la etapa ---------- */
@@ -275,7 +278,7 @@ function Campo({ f, k, valor, lectura, hoy, req, extraEtiqueta, alCambiar, ayuda
     input = (
       <div className="clp-et-select">
         <select id={id} className="clp-input" value={valor} disabled={lectura} onChange={(e) => alCambiar(e.target.value, true)}>
-          <option value="">Elige una opción</option>
+          <option value="">{f.ph ?? "Elige una opción"}</option>
           {f.op!.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
         </select>
         <ChevronDown aria-hidden />
@@ -297,11 +300,13 @@ function Campo({ f, k, valor, lectura, hoy, req, extraEtiqueta, alCambiar, ayuda
       <input id={id} className="clp-input clp-mono" inputMode="numeric" maxLength={21} placeholder="AA AA PPPP NNNNNNN" value={valor} disabled={lectura}
         onChange={(e) => alCambiar(e.target.value.replace(/[^\d ]/g, ""), false)} />
     );
+  } else if (f.t === "monto") {
+    input = <input id={id} className="clp-input clp-mono" inputMode="decimal" placeholder="0.00" value={valor} disabled={lectura} onChange={(e) => alCambiar(e.target.value.replace(/[^\d.,]/g, ""), false)} />;
   } else {
     const numerico = f.k === "fraccion" || f.k === "nico";
     input = <input id={id} className="clp-input" inputMode={numerico ? "numeric" : undefined} placeholder={f.ph} value={valor} disabled={lectura} maxLength={f.k === "nico" ? 2 : f.k === "fraccion" ? 11 : 200} onChange={(e) => alCambiar(e.target.value, false)} />;
   }
-  return <div className={`clp-et-campo ${f.ancho ? "ancho" : ""}`}>{etiqueta}{input}{ayuda}</div>;
+  return <div className={`clp-et-campo t-${f.t} ${f.ancho ? "ancho" : ""}`}>{etiqueta}{input}{ayuda}</div>;
 }
 
 /* ---------- Proforma (etapa de pago): conceptos con importe, como la maqueta ---------- */
@@ -320,13 +325,18 @@ function MontoConcepto({ op, id, concepto, monto }: { op: OperacionDetalle; id: 
     onChange={(ev) => setV(ev.target.value)} onBlur={() => void aplicar()} onKeyDown={(ev) => { if (ev.key === "Enter") (ev.target as HTMLInputElement).blur(); }} />;
 }
 
-function Proforma({ op, lectura }: { op: OperacionDetalle; lectura: boolean }) {
+/** Tipo corto para la columna de la proforma. */
+const TIPO_CORTO: Record<string, string> = { CONTRIBUCION: "Impuestos", HONORARIO: "Honorarios", OTRO: "Otro" };
+
+/** Proforma: conceptos con importe y subtotales por tipo. */
+function Proforma({ op, lectura, aviso }: { op: OperacionDetalle; lectura: boolean; aviso?: React.ReactNode }) {
   const { puede } = useSession();
   const avisar = useToast();
   const editable = !lectura && puede("cuenta.emitir");
   const [form, setForm] = useState({ tipo: "CONTRIBUCION" as keyof typeof TIPO_CONCEPTO, concepto: "", monto: "" });
   const [enviando, setEnviando] = useState(false);
-  const total = op.cargos.reduce((a, c) => a + c.monto, 0);
+  const suma = (t?: string) => op.cargos.filter((c) => !t || c.tipo === t).reduce((a, c) => a + c.monto, 0);
+  const total = suma(), impuestos = suma("CONTRIBUCION"), honorarios = suma("HONORARIO"), otros = suma("OTRO");
   const agregar = async () => {
     const monto = Number(form.monto.replace(/[$,\s]/g, ""));
     if (form.concepto.trim().length < 3) { avisar("Escribe el concepto (IGI, IVA, DTA, honorarios…).", "error"); return; }
@@ -338,37 +348,52 @@ function Proforma({ op, lectura }: { op: OperacionDetalle; lectura: boolean }) {
     setForm((f) => ({ ...f, concepto: "", monto: "" }));
   };
   const quitar = async (id: string) => { const r = await eliminarCargoAction(op.id, id); if (!r.ok) avisar(r.error, "error"); };
+
+  const columnas = (
+    <colgroup><col className="c-tipo" /><col /><col className="c-imp" />{editable ? <col className="c-acc" /> : null}</colgroup>
+  );
   return (
-    <div className="clp-et-bloque">
-      <div className="clp-ox-sub clp-et-sub">Proforma</div>
-      <table className="clp-et-tabla">
-        <thead><tr><th>Tipo</th><th>Concepto</th><th className="num">Importe (MXN)</th>{editable ? <th className="acc" /> : null}</tr></thead>
+    <div className="clp-et-bloque clp-et-pf-tabla">
+      <div className="clp-et-pf-h">
+        <div className="clp-et-pf-t"><div className="clp-ox-sub clp-et-sub">Proforma</div>{aviso}</div>
+      </div>
+      <div className="clp-et-pf-scroll">
+        <table className="clp-et-tabla">
+          {columnas}
+          <thead><tr><th>Tipo</th><th>Concepto</th><th className="num">Importe (MXN)</th>{editable ? <th className="acc" /> : null}</tr></thead>
+          <tbody>
+            {op.cargos.length ? op.cargos.map((c) => (
+              <tr key={c.id}>
+                <td>{TIPO_CORTO[c.tipo] ?? c.tipo}</td>
+                <td title={c.concepto}>{c.concepto}</td>
+                <td className="num">{editable ? <MontoConcepto op={op} id={c.id} concepto={c.concepto} monto={c.monto} /> : <span className="clp-mono">{formatoMoneda(c.monto)}</span>}</td>
+                {editable ? <td className="acc"><button type="button" className="clp-ib peligro" title="Quitar concepto" aria-label={`Quitar ${c.concepto}`} onClick={() => void quitar(c.id)}><Trash2 aria-hidden /></button></td> : null}
+              </tr>
+            )) : editable ? null : <tr className="vacia"><td colSpan={3}>Sin conceptos en la proforma.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <table className="clp-et-tabla clp-et-pf-pie">
+        {columnas}
         <tbody>
-          {op.cargos.length ? op.cargos.map((c) => (
-            <tr key={c.id}>
-              <td>{TIPO_CONCEPTO[c.tipo as keyof typeof TIPO_CONCEPTO] ?? c.tipo}</td>
-              <td>{c.concepto}</td>
-              <td className="num">{editable ? <MontoConcepto op={op} id={c.id} concepto={c.concepto} monto={c.monto} /> : <span className="clp-mono">{formatoMoneda(c.monto)}</span>}</td>
-              {editable ? <td className="acc"><button type="button" className="clp-ib peligro" title="Quitar concepto" aria-label={`Quitar ${c.concepto}`} onClick={() => void quitar(c.id)}><Trash2 aria-hidden /></button></td> : null}
+          {editable ? (
+            <tr className="nueva">
+              <td><div className="clp-et-select"><select className="clp-input" aria-label="Tipo de concepto" form="et-pf-form" value={form.tipo} onChange={(ev) => setForm({ ...form, tipo: ev.target.value as typeof form.tipo })}>
+                <option value="CONTRIBUCION">Impuestos</option><option value="HONORARIO">Honorarios</option><option value="OTRO">Otro concepto</option>
+              </select><ChevronDown aria-hidden /></div></td>
+              <td><input className="clp-input" aria-label="Concepto" form="et-pf-form" list="et-pf-sug" placeholder="IGI, IVA, DTA, honorarios…" maxLength={80} value={form.concepto} onChange={(ev) => setForm({ ...form, concepto: ev.target.value })} />
+                <datalist id="et-pf-sug"><option>IGI</option><option>IVA de importación</option><option>DTA</option><option>PRV</option><option>Honorarios del despacho</option><option>Validación electrónica</option></datalist></td>
+              <td><input className="clp-input clp-mono num" aria-label="Importe" form="et-pf-form" inputMode="decimal" placeholder="0.00" value={form.monto} onChange={(ev) => setForm({ ...form, monto: ev.target.value })} /></td>
+              <td className="acc"><button type="submit" form="et-pf-form" className="clp-ib" title="Agregar concepto" aria-label="Agregar concepto" disabled={enviando}>{enviando ? <Loader2 className="animate-spin" aria-hidden /> : <Plus aria-hidden />}</button></td>
             </tr>
-          )) : <tr className="vacia"><td colSpan={editable ? 4 : 3}>Agrega los impuestos, honorarios y otros conceptos estimados.</td></tr>}
-          <tr className="tot"><td colSpan={2}>Total de la proforma</td><td className="num clp-mono">{formatoMoneda(total)}</td>{editable ? <td /> : null}</tr>
+          ) : null}
+          <tr className="tot">
+            <td colSpan={2}>Total de la proforma<small className="clp-et-pf-subs">{[["Impuestos", impuestos], ["Honorarios", honorarios], ["Otros", otros]].filter(([, m]) => (m as number) > 0).map(([t, m]) => `${t} ${formatoMoneda(m as number)}`).join(" · ")}</small></td>
+            <td className="num clp-mono">{formatoMoneda(total)}</td>{editable ? <td /> : null}
+          </tr>
         </tbody>
       </table>
-      {editable ? (
-        <form className="clp-et-fila-form" onSubmit={(ev) => { ev.preventDefault(); void agregar(); }}>
-          <div className="clp-et-campo"><label className="clp-label" htmlFor="et-pf-tipo">Tipo</label>
-            <div className="clp-et-select"><select id="et-pf-tipo" className="clp-input" value={form.tipo} onChange={(ev) => setForm({ ...form, tipo: ev.target.value as typeof form.tipo })}>
-              <option value="CONTRIBUCION">Impuestos</option><option value="HONORARIO">Honorarios del despacho</option><option value="OTRO">Otro concepto</option>
-            </select><ChevronDown aria-hidden /></div></div>
-          <div className="clp-et-campo"><label className="clp-label" htmlFor="et-pf-concepto">Concepto</label>
-            <input id="et-pf-concepto" className="clp-input" list="et-pf-sug" placeholder="IGI, IVA, DTA, honorarios…" maxLength={80} value={form.concepto} onChange={(ev) => setForm({ ...form, concepto: ev.target.value })} />
-            <datalist id="et-pf-sug"><option>IGI</option><option>IVA de importación</option><option>DTA</option><option>PRV</option><option>Honorarios del despacho</option><option>Validación electrónica</option></datalist></div>
-          <div className="clp-et-campo"><label className="clp-label" htmlFor="et-pf-monto">Importe</label>
-            <input id="et-pf-monto" className="clp-input clp-mono" inputMode="decimal" placeholder="0.00" value={form.monto} onChange={(ev) => setForm({ ...form, monto: ev.target.value })} /></div>
-          <button type="submit" className="clp-btn clp-btn-secondary clp-et-agregar" disabled={enviando}>{enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus aria-hidden />}Agregar</button>
-        </form>
-      ) : null}
+      {editable ? <form id="et-pf-form" hidden onSubmit={(ev) => { ev.preventDefault(); void agregar(); }} /> : null}
     </div>
   );
 }
@@ -443,22 +468,24 @@ function Proceso({ op, i, estado, cerrada, alElegirFase, alIrDatos, alIrCuenta, 
   const confirmar = useConfirmar();
   const et = ETAPAS[op.tipo];
   const e = et[i];
-  const lectura = estado === "ok" || cerrada || !puede("operaciones.operar");
+  const lectura = estado === "ok" || cerrada || op.inactiva || !puede("operaciones.operar");
   // Los documentos los sube y quita quien tiene el permiso de documentos.
-  const docsLectura = estado === "ok" || cerrada || !puede("documentos.revisar");
+  const docsLectura = estado === "ok" || cerrada || op.inactiva || !puede("documentos.revisar");
   const hoy = hoyIso();
 
   // Lo capturado en esta etapa se guarda solo (al elegir, de inmediato; al escribir, al dejar de teclear).
-  const inicial = () => {
-    const d = { ...(op.proceso.datos[e.k] ?? {}) };
-    if (e.k === "entrega" && !d.lugar && op.cliente?.domicilio) d.lugar = op.cliente.domicilio;
-    return d;
+  // Sugerencias al abrir: el lugar de entrega con el domicilio del cliente, y la fecha de arribo con la ETA
+  // capturada en la apertura o en la nueva operación (se puede cambiar ahí mismo).
+  const sugeridos = (): Record<string, string> => {
+    const d = op.proceso.datos[e.k] ?? {};
+    const eta = op.proceso.datos.apertura?.eta || (op.eta ? op.eta.slice(0, 10) : "");
+    if (e.k === "entrega" && !d.lugar && op.cliente?.domicilio) return { lugar: op.cliente.domicilio };
+    if (e.k === "arribo" && !d.fechaArribo && eta) return { fechaArribo: eta };
+    return {};
   };
-  const [datos, setDatos] = useState<Record<string, string>>(inicial);
-  // Lo que se sugiere al abrir (el lugar de entrega con el domicilio del cliente) también se guarda.
-  const pendientes = useRef<Record<string, string>>(
-    !lectura && e.k === "entrega" && !op.proceso.datos.entrega?.lugar && op.cliente?.domicilio ? { lugar: op.cliente.domicilio } : {},
-  );
+  const [datos, setDatos] = useState<Record<string, string>>(() => ({ ...(op.proceso.datos[e.k] ?? {}), ...sugeridos() }));
+  // Lo sugerido también se guarda.
+  const pendientes = useRef<Record<string, string>>(lectura ? {} : sugeridos());
   const reloj = useRef<ReturnType<typeof setTimeout> | null>(null);
   const guardar = async () => {
     if (reloj.current) { clearTimeout(reloj.current); reloj.current = null; }
@@ -523,6 +550,15 @@ function Proceso({ op, i, estado, cerrada, alElegirFase, alIrDatos, alIrCuenta, 
       alCambiar={(v, inm) => cambiar(f.k, v, inm)} />;
   };
 
+  // Importe pagado del pedimento: se compara con los impuestos de la proforma (solo avisa).
+  const impuestosProforma = op.cargos.filter((c) => c.tipo === "CONTRIBUCION").reduce((a, c) => a + c.monto, 0);
+  const importe = Number((datos[IMPORTE_PAGADO] ?? "").replace(/[$,\s]/g, ""));
+  const avisoImporte = importe > 0 && impuestosProforma > 0
+    ? Math.abs(importe - impuestosProforma) < 0.005
+      ? <small className="clp-et-pf-ok"><Check aria-hidden />El importe pagado coincide con los impuestos</small>
+      : <small className="clp-et-pf-aviso">⚠ El importe pagado no coincide con los impuestos ({formatoMoneda(impuestosProforma)})</small>
+    : null;
+
   // Completar: si falta algo, el botón se sacude y avisa qué; si no, se llena de verde y la etapa se ilumina.
   const [completando, setCompletando] = useState(false);
   const boton = useRef<HTMLButtonElement>(null);
@@ -581,7 +617,7 @@ function Proceso({ op, i, estado, cerrada, alElegirFase, alIrDatos, alIrCuenta, 
           </select>
           <ChevronDown aria-hidden />
         </label>
-        <div ref={etapasRef} className="clp-pe-etapas" style={{ "--clp-pe-avance": `${(linea / et.length) * 100}%` } as React.CSSProperties}>
+        <div ref={etapasRef} className="clp-pe-etapas" style={{ "--clp-pe-avance": `${(linea / et.length) * 100}%`, "--clp-pe-frac": linea / et.length } as React.CSSProperties}>
           {et.map((x, j) => {
             const st = cerrada ? "ok" : op.proceso.estado[x.k] ?? "pen";
             const actual = !cerrada && j === op.proceso.actual;
@@ -613,7 +649,7 @@ function Proceso({ op, i, estado, cerrada, alElegirFase, alIrDatos, alIrCuenta, 
         </div>
       </nav>
 
-      <section ref={seccion} className={`clp-card clp-pe-etapa clp-et ${brillo ? "clp-ox-brillo" : ""}`} aria-label={e.n} data-etapa={e.k}>
+      <section ref={seccion} className={`clp-card clp-pe-etapa clp-et ${e.especial === "proforma" ? "clp-et-proforma" : ""} ${brillo ? "clp-ox-brillo" : ""}`} aria-label={e.n} data-etapa={e.k}>
         <div className="clp-pe-h">
           <div><h3 title={e.c}>{e.n}</h3></div>
           <span className={brillo ? "clp-ox-pill-ok" : undefined}><Pill tono={TONO[estado]}>{ETIQUETA_ESTADO_ETAPA[estado]}</Pill></span>
@@ -628,11 +664,7 @@ function Proceso({ op, i, estado, cerrada, alElegirFase, alIrDatos, alIrCuenta, 
             <div className="clp-et-zona">
               <div className="clp-et-izq">
                 {e.especial === "proforma" ? (
-                  <>
-                    {cortos.some((f) => !PAGO.has(f.k)) ? <div className="clp-et-grid col">{cortos.filter((f) => !PAGO.has(f.k)).map((f) => campo(f))}</div> : null}
-                    <div className="clp-ox-sub clp-et-sub">Pago</div>
-                    <div className="clp-et-grid col">{cortos.filter((f) => PAGO.has(f.k)).map((f) => campo(f))}</div>
-                  </>
+                  <div className="clp-et-grid pago">{cortos.map((f) => campo(f))}</div>
                 ) : e.k === "glosa" ? (
                   <div className="clp-et-grid col glosa">{cortos.map((f) => campo(f, f.k === "fraccion" ? { ancho: true } : undefined))}</div>
                 ) : cortos.length ? <div className="clp-et-grid col">{cortos.map((f) => campo(f))}</div> : null}
@@ -649,7 +681,7 @@ function Proceso({ op, i, estado, cerrada, alElegirFase, alIrDatos, alIrCuenta, 
           ) : campos.length ? <div className="clp-et-grid">{campos.map((f) => campo(f))}</div> : null}
           {conAnillo && anchos.length ? <div className="clp-et-grid">{anchos.map((f) => campo(f))}</div> : null}
 
-          {e.especial === "proforma" ? <Proforma op={op} lectura={lectura} /> : null}
+          {e.especial === "proforma" ? <Proforma op={op} lectura={lectura} aviso={avisoImporte} /> : null}
           {e.especial === "cierre" ? <ResumenCuenta op={op} alIrCuenta={alIrCuenta} /> : null}
           <ServiciosEtapa op={op} etapa={e.k} alIrGastos={alIrGastos} />
 
@@ -665,6 +697,8 @@ function Proceso({ op, i, estado, cerrada, alElegirFase, alIrDatos, alIrCuenta, 
               <span className="clp-et-cerrada"><Check aria-hidden />Operación cerrada{op.cerradaEn ? ` el ${formatoFechaHora(op.cerradaEn)}` : ""}</span>
               {e.k === "cierre" && puede("pasos.reabrir") ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => void reabrir()}>Reabrir Operación</button> : null}
             </>
+          ) : op.inactiva ? (
+            <span className="clp-et-fin">Operación inactiva: reactívala para trabajarla.</span>
           ) : estado === "ok" ? (
             fechaFin ? <span className="clp-et-fin">Completada el {formatoFechaHora(fechaFin)}</span> : null
           ) : !lectura ? (

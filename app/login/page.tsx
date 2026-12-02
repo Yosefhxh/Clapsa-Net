@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLogin } from "@/features/session";
 import { BrandMark } from "@/shared/components/layout/BrandMark";
-import { aterrizarLogo, despegarLogo } from "@/shared/utils/logoViajero";
+import { abrirCortina, aterrizando, aterrizarLogo, cerrarCortina, despegarLogo } from "@/shared/utils/logoViajero";
 
 const IcoCorreo = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></svg>
@@ -26,20 +26,27 @@ export default function LoginPage() {
   const [saliendo, setSaliendo] = useState(false);
   // Al entrar, el logo despega hacia el encabezado y la tarjeta se desvanece.
   const { form, errors, isSubmitting, updateField, submitLogin } = useLogin(() => {
+    // El fondo se queda azul: una cortina azul cubre el paso al sistema mientras el logo vuela al encabezado.
+    abrirCortina();
     despegarLogo(marca.current?.querySelector<HTMLElement>(":scope > div") ?? null, "entrar");
     setSaliendo(true);
   });
   const [verPass, setVerPass] = useState(false);
   /** Entrada suave: el fondo aparece y la tarjeta sube a su lugar (si viene de cerrar sesión, el logo aterriza aquí). */
   const [on, setOn] = useState(false);
+  /** Llega desde cerrar sesión: el fondo azul ya está (sin desvanecido) y la tarjeta sube cuando se va la cortina. */
+  // Solo en el navegador y al llegar navegando desde el sistema (en una carga normal no hay viaje pendiente).
+  const [llega] = useState(() => typeof window !== "undefined" && (window.__clpViaje?.sentido === "salir" || aterrizando("salir")));
   useEffect(() => {
-    const llega = aterrizarLogo(marca.current?.querySelector<HTMLElement>(":scope > div") ?? null, "salir", 100);
-    const t = setTimeout(() => setOn(true), llega ? 120 : 16);
+    const vuela = aterrizarLogo(marca.current?.querySelector<HTMLElement>(":scope > div") ?? null, "salir", 100) || aterrizando("salir");
+    // El logo baja en 0.1 s + 0.7 s; al aterrizar se retira la cortina (mismo azul) y entra la tarjeta.
+    cerrarCortina(vuela ? 800 : 0);
+    const t = setTimeout(() => setOn(true), vuela ? 820 : 16);
     return () => clearTimeout(t);
   }, []);
 
   return (
-    <div className={`clp-login clp-lg ${on && !saliendo ? "on" : ""} ${saliendo ? "saliendo" : ""}`}>
+    <div className={`clp-login clp-lg ${on ? "on" : ""} ${llega ? "llega" : ""} ${saliendo ? "saliendo" : ""}`}>
       <div className="clp-lg-grid">
         <section className="clp-lg-marca" ref={marca}>
           <BrandMark size="login" />

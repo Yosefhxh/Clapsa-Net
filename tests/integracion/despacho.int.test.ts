@@ -105,10 +105,10 @@ describe('despacho de importación por etapas', () => {
     await etapas.completarEtapaProceso(impo, 'glosa', admin)
     const o = await op()
     expect(o.numeroPedimento).toBe('26 16 3711 6000123')
-    // Con el pedimento capturado ya no se puede cambiar el importador.
+    // Como la maqueta: el cliente (y su importador) se fija al completar la apertura.
     const otro = await prisma.cliente.create({ data: { folio: `CLPD-O-${sufijo}`, razonSocial: 'Otra Importadora', rfc: `OIM${sufijo}AB1`, tipo: 'DIRECTO', encargoConferido: true, padronImportadores: true } })
     try {
-      await expect(servicio.asignarCliente(impo, forwarderId, otro.id, admin)).rejects.toThrow('no se puede cambiar el importador')
+      await expect(servicio.asignarCliente(impo, forwarderId, otro.id, admin)).rejects.toThrow('se fijó al completar la apertura')
     } finally {
       await prisma.cliente.delete({ where: { id: otro.id } })
     }

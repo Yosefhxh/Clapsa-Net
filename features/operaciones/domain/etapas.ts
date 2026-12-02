@@ -22,7 +22,7 @@ export const NOMBRE_CATEGORIA: Record<CategoriaDoc, string> = {
 export interface CampoEtapa {
   k: string
   l: string
-  t: 'date' | 'check' | 'select' | 'seg' | 'area' | 'text' | 'ped'
+  t: 'date' | 'check' | 'select' | 'seg' | 'area' | 'text' | 'ped' | 'monto'
   req?: boolean
   ph?: string
   /** Opciones de un select: [valor, texto]. */
@@ -54,6 +54,11 @@ export interface Etapa {
 const fechaPago: CampoEtapa[] = [
   { k: 'pagoRealizado', l: 'Estado del Pago', t: 'seg', op: [['Pendiente', 'Pendiente'], ['Realizado', 'Realizado']], req: true },
   { k: 'fechaPago', l: 'Fecha de Pago', t: 'date', reqSi: ['pagoRealizado', 'Realizado'] },
+  { k: 'formaPago', l: 'Forma de Pago', t: 'select', op: [['PECA', 'PECA · Electrónico'], ['Ventanilla', 'Ventanilla bancaria']], ph: 'Elegir' },
+  { k: 'banco', l: 'Banco', t: 'select', op: ['BBVA', 'Banamex', 'Banorte', 'Santander', 'HSBC', 'Scotiabank', 'Inbursa', 'Banregio', 'Banjército', 'Otro'].map((b) => [b, b] as [string, string]), ph: 'Elegir' },
+  { k: 'operacion', l: 'No. Operación', t: 'text', ph: 'Número' },
+  /** Se compara con los impuestos de la proforma (solo avisa si no coincide). */
+  { k: 'importePagado', l: 'Importe Pagado', t: 'monto' },
 ]
 const modulacion: CampoEtapa[] = [
   { k: 'fechaMod', l: 'Fecha de Modulación', t: 'date', req: true },
@@ -83,7 +88,6 @@ export const ETAPAS: Record<TipoOperacion, Etapa[]> = {
   ],
 }
 
-export const etapasDe = (tipo: TipoOperacion) => ETAPAS[tipo]
 export const totalEtapas = (tipo: TipoOperacion) => ETAPAS[tipo].length
 export const nombreEtapa = (tipo: TipoOperacion, i: number) => ETAPAS[tipo][Math.min(Math.max(i, 0), ETAPAS[tipo].length - 1)].n
 

@@ -11,7 +11,7 @@ import { PieRegistro, RegistroDividido, type EstadoBarra } from "@/shared/compon
 import { pesoArchivo } from "@/shared/components/registro/ConstanciaDrop";
 import { crearOperacionAction, subirArchivoEtapaAction } from "../actions/operaciones-actions";
 import { ETIQUETA_MEDIO, type OpcionCliente } from "../types/vistas";
-import { encargoVigente } from "./SelectorClienteImportador";
+import { encargoVigente } from "../utils/encargo";
 
 interface Props {
   opciones: OpcionCliente[];

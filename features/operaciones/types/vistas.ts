@@ -51,6 +51,8 @@ export interface OperacionResumen {
   contenedores: string[];
   creadaEn: string;
   cerradaEn: string | null;
+  /** Marcada inactiva: oculta de la lista principal y sin poder trabajarse. */
+  inactiva: boolean;
   /** Suma de los servicios de proveedores asignados (pagos a terceros) y cuántos son. */
   pagosTerceros: { total: number; cuantos: number; porServicio: { nombre: string; monto: number }[] };
   /** Total de la cuenta de gastos: servicios, contribuciones, otros, honorarios e IVA de honorarios. */
@@ -59,6 +61,8 @@ export interface OperacionResumen {
   impuestos: number;
   /** Documentos obligatorios aprobados de los requeridos, y cuáles faltan. */
   documentos: { aprobados: number; requeridos: number; faltantes: string[] };
+  /** Encargo conferido del importador (o del cliente directo); null sin cliente. */
+  encargo: { conferido: boolean; vence: string | null } | null;
   /** Último movimiento registrado en la bitácora. */
   ultimoMovimiento: { descripcion: string; fecha: string } | null;
 }
@@ -132,6 +136,8 @@ export interface OperacionDetalle {
   semaforo: Semaforo | null;
   ejecutivo: string | null;
   cerradaEn: string | null;
+  /** Marcada inactiva: no se puede trabajar hasta reactivarla. */
+  inactiva: boolean;
   creadaEn: string;
   cliente: ClienteOperacion | null;
   importador: ClienteOperacion | null;
@@ -149,7 +155,7 @@ export interface OperacionDetalle {
   archivos: ArchivoEtapaVista[];
   /** Lo siguiente que hay que hacer (misma regla que el tablero). */
   proximoPaso: string;
-  contenedores: { id: string; numero: string; tipo: string | null }[];
+  contenedores: { id: string; numero: string; tipo: string | null; precinto: string | null }[];
   eventos: EventoBitacora[];
   cargos: CargoCuenta[];
   /** Pagos a proveedores (pestaña «Pagos a terceros»). */

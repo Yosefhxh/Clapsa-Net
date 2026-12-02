@@ -199,7 +199,7 @@ function parseConstanciaFiscal(text: string): ExtractedPdfData {
     }
 
     // Quitar repeticiones extrañas como 'COMITAN DE DOMINGUEZ Nombre del COMITAN DE'
-    municipioClean = municipioClean.replace(/Nombre\s+del\s+[^,]+/i, '').replace(/Nombre\s+de\s+la\s+[^,]+/i, '').replace(/\b(\w+)\b(?:.*\b\1\b)/i, (m, p1) => p1).trim()
+    municipioClean = municipioClean.replace(/Nombre\s+del\s+[^,]+/i, '').replace(/Nombre\s+de\s+la\s+[^,]+/i, '').replace(/\b(\w+)\b(?:.*\b\1\b)/i, (_m, p1) => p1).trim()
 
     // Si municipio contiene coma con estado, intentar dividir
     if (!estadoClean && /,/.test(municipioClean)) {

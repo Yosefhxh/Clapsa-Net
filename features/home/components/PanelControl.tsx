@@ -42,6 +42,16 @@ interface Props {
 
 interface Tarea { o: OperacionResumen; u: number; col: string; ctx: string; aviso: boolean }
 
+/** Agenda de la semana: arribos (ETA), pagos de pedimento pendientes y encargos conferidos que vencen. */
+type TipoEvento = "arribo" | "pago" | "encargo";
+interface Evento { o: OperacionResumen; tipo: TipoEvento; ms: number; dia: string }
+const EVENTO: Record<TipoEvento, { nombre: string; color: string; orden: number }> = {
+  arribo: { nombre: "Arribo", color: "#2A48A6", orden: 0 },
+  pago: { nombre: "Pago de pedimento", color: "#E3A23B", orden: 1 },
+  encargo: { nombre: "Vence encargo", color: "#8C6FD1", orden: 2 },
+};
+
+
 /** Color del punto según la urgencia (como en el tablero): rojo, ámbar, azul o verde. */
 const COLOR_U = (u: number) => (u === 0 ? "#E0614F" : u <= 3 ? "#E3A23B" : u === 5 ? "#2E9E7A" : "#5B86E5");
 
@@ -97,7 +107,22 @@ export function PanelControl({ operaciones, movimientos, acomodoGuardado, ahoraS
     const diasClave = dias.map(diaMx);
     const arr = abiertas.filter((o) => o.eta && diaMx(new Date(o.eta).getTime()) >= hoy).sort((a, b) => new Date(a.eta!).getTime() - new Date(b.eta!).getTime());
     const enSemana = arr.filter((o) => diasClave.includes(diaMx(new Date(o.eta!).getTime())));
-    return { hoy, vivas, abiertas, porPagar, tareas, dias, diasClave, arr, enSemana };
+
+    // Agenda: arribos de la semana, pagos de pedimento pendientes (hoy) y encargos que vencen (uno por importador).
+    const eventos: Evento[] = [];
+    enSemana.forEach((o) => { const ms = new Date(o.eta!).getTime(); eventos.push({ o, tipo: "arribo", ms, dia: diaMx(ms) }); });
+    porPagar.forEach((o) => eventos.push({ o, tipo: "pago", ms: ahora, dia: hoy }));
+    const encargos = new Set<string>();
+    vivas.forEach((o) => {
+      const v = o.encargo?.conferido ? o.encargo.vence?.slice(0, 10) : null;
+      const quien = o.importadorNombre ?? o.clienteNombre ?? "";
+      if (!v || !diasClave.includes(v) || encargos.has(quien + v)) return;
+      encargos.add(quien + v);
+      eventos.push({ o, tipo: "encargo", ms: new Date(`${v}T12:00:00`).getTime(), dia: v });
+    });
+    eventos.sort((a, b) => a.dia.localeCompare(b.dia) || EVENTO[a.tipo].orden - EVENTO[b.tipo].orden || a.ms - b.ms);
+
+    return { hoy, vivas, abiertas, porPagar, tareas, dias, diasClave, arr, enSemana, eventos };
   }, [operaciones, ahora]);
 
   /* ---------- Widgets ---------- */
@@ -150,26 +175,33 @@ export function PanelControl({ operaciones, movimientos, acomodoGuardado, ahoraS
   };
 
   const semana = (t: Tamano) => {
-    const k = D.enSemana.length;
-    const cab = <Cab titulo="Próximos 7 Días" n={k ? `${k} ${plural(k, "arribo", "arribos")}` : null} />;
-    const de = (clave: string) => D.arr.filter((o) => diaMx(new Date(o.eta!).getTime()) === clave);
+    const k = D.eventos.length;
+    const cab = <Cab titulo="Agenda de la Semana" n={k ? `${k} ${plural(k, "evento", "eventos")}` : null} />;
+    const de = (clave: string) => D.eventos.filter((e) => e.dia === clave);
     const nomDia = (ms: number) => new Date(ms).toLocaleDateString("es-MX", { timeZone: ZONA, weekday: "short" }).replace(".", "").slice(0, 2);
     const numDia = (ms: number) => Number(new Date(ms).toLocaleDateString("en-US", { timeZone: ZONA, day: "numeric" }));
+    const color = (e: Evento) => ({ "--c": EVENTO[e.tipo].color }) as CSSProperties;
+    const ley = <div className="clp-hm-ag-ley">{(Object.keys(EVENTO) as TipoEvento[]).map((x) => <span key={x}><i style={{ background: EVENTO[x].color }} />{EVENTO[x].nombre}</span>)}</div>;
     if (t === "franja") return <>{cab}<div className="clp-hm-sem-f">{D.dias.map((ms, i) => (
       <div key={i} className={`clp-hm-sem-col ${i === 0 ? "hoy" : ""}`}><span className="clp-hm-sem-d"><small>{nomDia(ms)}</small><b>{numDia(ms)}</b></span>
-        {de(D.diasClave[i]).slice(0, 2).map((o) => <Link key={o.id} href={abrir(o)} className="clp-hm-chip-op">{folioCorto(o.folio)}</Link>)}
+        {de(D.diasClave[i]).slice(0, 2).map((e) => <Link key={`${e.tipo}-${e.o.id}`} href={abrir(e.o)} className="clp-hm-chip-op clp-hm-chip-ev" style={color(e)} title={EVENTO[e.tipo].nombre}>{folioCorto(e.o.folio)}</Link>)}
         {de(D.diasClave[i]).length ? null : <span className="clp-hm-sem-0">—</span>}
       </div>))}</div></>;
-    const dias = <div className="clp-hm-dias">{D.dias.map((ms, i) => { const c = de(D.diasClave[i]).length;
-      return <span key={i} className={`clp-hm-dia ${i === 0 ? "hoy" : ""} ${c ? "con" : ""}`}><small>{nomDia(ms)}</small><b>{numDia(ms)}</b><i>{c ? "●".repeat(Math.min(c, 3)) : ""}</i></span>; })}</div>;
-    const lim = t === "grande" ? 5 : 2;
-    return <>{cab}{dias}{k ? <ul className="clp-hm-arr">{D.enSemana.slice(0, lim).map((o) => {
-      const ms = new Date(o.eta!).getTime(), dd = D.diasClave.indexOf(diaMx(ms)), hora = horaMx(ms);
-      return <li key={o.id}><Link href={abrir(o)} className="clp-hm-arr-i">
-        <span className={`clp-hm-cuando ${dd === 0 ? "hoy" : ""}`}>{dd === 0 ? "Hoy" : dd === 1 ? "Mañana" : ddmm(ms)}{hora !== "00:00" ? <small>{hora}</small> : null}</span>
-        <span className="clp-hm-tx"><b className="clp-mono">{o.folio}</b><small>{o.clienteNombre ?? "Sin cliente asignado"} · {o.aduana}</small></span><Ship aria-hidden />
+    const dias = <div className="clp-hm-dias">{D.dias.map((ms, i) => { const ev = de(D.diasClave[i]);
+      return <span key={i} className={`clp-hm-dia ${i === 0 ? "hoy" : ""} ${ev.length ? "con" : ""}`}><small>{nomDia(ms)}</small><b>{numDia(ms)}</b>
+        <i>{ev.slice(0, 3).map((e, j) => <span key={j} style={{ color: EVENTO[e.tipo].color }}>●</span>)}</i></span>; })}</div>;
+    const lim = t === "grande" ? 5 : 3;
+    const detalle = (e: Evento) => e.tipo === "arribo" ? `${e.o.clienteNombre ?? "Sin cliente asignado"} · ${e.o.aduana}`
+      : e.tipo === "pago" ? (e.o.impuestos ? `Impuestos ${formatoMoneda(e.o.impuestos)}` : "Proforma por capturar")
+      : e.o.importadorNombre ?? e.o.clienteNombre ?? "";
+    // En tamaño mediano no cabe la leyenda: cada evento ya lleva su etiqueta de color.
+    return <>{cab}{dias}{t === "grande" ? ley : null}{k ? <ul className="clp-hm-arr">{D.eventos.slice(0, lim).map((e) => {
+      const dd = D.diasClave.indexOf(e.dia), hora = e.tipo === "arribo" ? horaMx(e.ms) : "00:00";
+      return <li key={`${e.tipo}-${e.o.id}`}><Link href={abrir(e.o)} className="clp-hm-arr-i">
+        <span className={`clp-hm-cuando ${dd === 0 ? "hoy" : ""}`}>{dd === 0 ? "Hoy" : dd === 1 ? "Mañana" : `${e.dia.slice(8, 10)}/${e.dia.slice(5, 7)}`}{hora !== "00:00" ? <small>{hora}</small> : null}</span>
+        <span className="clp-hm-tx"><b><span className="clp-mono">{e.o.folio}</span> <span className="clp-hm-ag-tipo" style={color(e)}>{EVENTO[e.tipo].nombre}</span></b><small>{detalle(e)}</small></span>{e.tipo === "arribo" ? <Ship aria-hidden /> : <Flecha />}
       </Link></li>; })}</ul>
-      : <div className="clp-hm-vacio clp-hm-vacio-s"><small>Sin arribos en los próximos 7 días{D.arr.length ? <> · siguiente: <b className="clp-mono">{D.arr[0].folio}</b> el {ddmm(new Date(D.arr[0].eta!).getTime())}</> : null}.</small></div>}</>;
+      : <div className="clp-hm-vacio clp-hm-vacio-s"><small>Nada en la agenda esta semana{D.arr.length ? <> · siguiente arribo: <b className="clp-mono">{D.arr[0].folio}</b> el {ddmm(new Date(D.arr[0].eta!).getTime())}</> : null}.</small></div>}</>;
   };
 
   const dinero = (t: Tamano) => {

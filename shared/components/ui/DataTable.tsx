@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { recordar } from "@/shared/hooks/useRecordado";
 import { ChevronUp, Download, List, Search } from "@/shared/components/ui/iconos";
@@ -24,6 +24,8 @@ export interface FiltroRapido<T> {
   id: string;
   etiqueta: string;
   cumple: (fila: T) => boolean;
+  /** Busca también entre las filas ocultas (p. ej. «Inactivas»). */
+  incluyeOcultas?: boolean;
 }
 
 /** Vista alterna a la tabla (por ejemplo, tarjetas), con su propia paginación. */
@@ -58,6 +60,8 @@ interface DataTableProps<T> {
   alPicarFila?: (fila: T) => void;
   /** Filtro aplicado desde fuera (por ejemplo, un widget del Home). */
   filtroExterno?: ((fila: T) => boolean) | null;
+  /** Filas que no se ven en «Todos» ni en los demás filtros, salvo en los que las incluyen. */
+  oculta?: (fila: T) => boolean;
   /** Nombre del filtro externo activo y cómo quitarlo (para «Limpiar Filtros»). */
   filtroExternoEtiqueta?: string | null;
   alLimpiarExterno?: () => void;
@@ -101,7 +105,7 @@ const ESPERA_CIERRE = 260;
 export function DataTable<T>({
   filas, columnas, idFila, textoBusqueda, placeholderBusqueda, nombreRegistros, filtros = [], etiquetaTodos = "Todos", ordenInicial,
   porPagina = 25, seleccionable, accionesLote, exportarComo, titulo, extraToolbar, vacio, alPicarFila, filtroExterno, filtroExternoEtiqueta, alLimpiarExterno, prioridad,
-  vistaAlterna, expandir, flotante, recordarComo, className, busquedaInicial,
+  vistaAlterna, expandir, flotante, recordarComo, className, busquedaInicial, oculta,
 }: DataTableProps<T>) {
   const [busqueda, setBusqueda] = useState(busquedaInicial ?? "");
   useEffect(() => { if (recordarComo) recordar(recordarComo, filas.length); }, [recordarComo, filas.length]);
@@ -116,15 +120,19 @@ export function DataTable<T>({
   const cuerpo = useRef<HTMLTableSectionElement>(null);
   /** Contenedor de la vista actual (tarjetas o tabla) para la transición entre ambas. */
   const vistaRef = useRef<HTMLDivElement>(null);
-  const entrando = useRef(false);
   const cambiando = useRef(false);
+  /** Cambio de vista en curso: sale la actual → esqueleto de la nueva → entra la nueva. */
+  const fase = useRef<null | "esqueleto" | "entra">(null);
+  const salidaAnim = useRef<Animation | null>(null);
+  const [esqueleto, setEsqueleto] = useState(false);
   /** Cambio de detalle pendiente: primero se cierra el abierto y luego se abre el nuevo. */
   const [cambio, setCambio] = useState<{ siguiente: string | number | null } | null>(null);
 
   const visibles = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
     const f = filtros.find((x) => x.id === filtro);
-    let res = filas.filter((fila) => (!q || textoBusqueda(fila).toLowerCase().includes(q)) && (!f || f.cumple(fila)) && (!filtroExterno || filtroExterno(fila)));
+    const fuente = oculta && !f?.incluyeOcultas ? filas.filter((x) => !oculta(x)) : filas;
+    let res = fuente.filter((fila) => (!q || textoBusqueda(fila).toLowerCase().includes(q)) && (!f || f.cumple(fila)) && (!filtroExterno || filtroExterno(fila)));
     const col = orden && columnas.find((c) => c.id === orden.columna);
     if (!col && prioridad) res = [...res].sort(prioridad);
     if (col?.orden) {
@@ -132,7 +140,7 @@ export function DataTable<T>({
       res = [...res].sort((a, b) => comparar(col.orden!(a), col.orden!(b)) * m);
     }
     return res;
-  }, [filas, busqueda, filtro, filtros, orden, columnas, textoBusqueda, filtroExterno, prioridad]);
+  }, [filas, busqueda, filtro, filtros, orden, columnas, textoBusqueda, filtroExterno, prioridad, oculta]);
 
   const totalPaginas = Math.max(1, Math.ceil(visibles.length / porPagina));
   const paginaActual = Math.min(pagina, totalPaginas - 1);
@@ -179,6 +187,8 @@ export function DataTable<T>({
   const reiniciar = () => { setPagina(0); setPaginaAlt(0); cerrarDetalle(); };
 
   /** Cambio entre tarjetas y tabla: lo actual se desvanece y lo nuevo entra escalonado. */
+  // Cambio entre tarjetas y tabla sin parpadeo: la vista actual se desvanece y se queda oculta, aparece el
+  // esqueleto de la nueva y luego entra el contenido. Todo se aplica antes de pintar (useLayoutEffect).
   const cambiarModo = (nuevo: "alt" | "tabla") => {
     if (nuevo === modo || cambiando.current) return;
     const el = vistaRef.current;
@@ -187,20 +197,32 @@ export function DataTable<T>({
     const mismaGuia = filas.length === 0 && vacio != null;
     if (!el || quieto || mismaGuia || !el.animate) { setModo(nuevo); cerrarDetalle(); return; }
     cambiando.current = true;
-    const salida = el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(6px)" }], { duration: 180, easing: "ease-in", fill: "forwards" });
-    const seguir = () => { salida.cancel(); entrando.current = true; setModo(nuevo); cerrarDetalle(); cambiando.current = false; };
+    const salida = el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(6px)" }], { duration: 170, easing: "ease-in", fill: "forwards" });
+    salidaAnim.current = salida;
+    const seguir = () => { fase.current = "esqueleto"; setEsqueleto(true); setModo(nuevo); cerrarDetalle(); };
     salida.finished.then(seguir, seguir);
   };
-  useEffect(() => {
-    if (!entrando.current) return;
-    entrando.current = false;
-    const el = vistaRef.current; if (!el?.animate) return;
-    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
-    const piezas = modo === "alt"
-      ? [...el.querySelectorAll<HTMLElement>(":scope > * > *")].filter((x) => !x.matches("nav")).slice(0, 18)
-      : [...el.querySelectorAll<HTMLElement>("thead tr, tbody > tr")].slice(0, 14);
-    piezas.forEach((x, i) => x.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 320, delay: 40 + i * 35, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" }));
-  }, [modo]);
+  useLayoutEffect(() => {
+    const el = vistaRef.current;
+    if (fase.current === "esqueleto" && esqueleto) {
+      // El contenedor puede ser el mismo elemento: se quita la salida en el mismo cuadro en que entra el esqueleto.
+      salidaAnim.current?.cancel(); salidaAnim.current = null;
+      el?.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 160, easing: "ease-out", fill: "backwards" });
+      fase.current = "entra";
+      const t = setTimeout(() => setEsqueleto(false), 260);
+      return () => clearTimeout(t);
+    }
+    if (fase.current === "entra" && !esqueleto) {
+      fase.current = null;
+      cambiando.current = false;
+      if (!el?.animate) return;
+      el.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 220, easing: "ease-out", fill: "backwards" });
+      const piezas = modo === "alt"
+        ? [...el.querySelectorAll<HTMLElement>(":scope > * > *")].filter((x) => !x.matches("nav")).slice(0, 18)
+        : [...el.querySelectorAll<HTMLElement>("thead tr, tbody > tr")].slice(0, 14);
+      piezas.forEach((x, i) => x.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 320, delay: i * 30, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" }));
+    }
+  }, [modo, esqueleto]);
   const alternarOrden = (id: string) => {
     cerrarDetalle();
     setOrden((o) => (o?.columna === id ? { columna: id, dir: o.dir === "asc" ? "desc" : "asc" } : { columna: id, dir: "asc" }));
@@ -248,11 +270,11 @@ export function DataTable<T>({
         {filtros.length > 0 ? (
           <div className="clp-dt-chips" role="group" aria-label="Filtros">
             <button type="button" className="clp-dt-chip" aria-pressed={filtro === null} onClick={() => { setFiltro(null); reiniciar(); }}>
-              {etiquetaTodos} <span>{filas.length}</span>
+              {etiquetaTodos} <span>{oculta ? filas.filter((x) => !oculta(x)).length : filas.length}</span>
             </button>
             {filtros.map((f) => (
               <button key={f.id} type="button" className="clp-dt-chip" aria-pressed={filtro === f.id} onClick={() => { setFiltro(filtro === f.id ? null : f.id); reiniciar(); }}>
-                {f.etiqueta} <span>{filas.filter(f.cumple).length}</span>
+                {f.etiqueta} <span>{(oculta && !f.incluyeOcultas ? filas.filter((x) => !oculta(x)) : filas).filter(f.cumple).length}</span>
               </button>
             ))}
           </div>
@@ -286,7 +308,7 @@ export function DataTable<T>({
       ) : null}
 
       {comoFichas ? (
-        <div className="clp-dt-altcont" ref={vistaRef}>
+        <div className={`clp-dt-altcont ${esqueleto ? "clp-dt-esq-alt" : ""}`} ref={vistaRef} aria-busy={esqueleto || undefined}>
           {!visibles.length ? <div className="clp-dt-alt-vacia">{sinResultados}</div> : vistaAlterna!.paginar === false ? vistaAlterna!.render(visibles) : vistaAlterna!.render(enPaginaAlt)}
           {vistaAlterna!.paginar !== false && visibles.length && (flotante || totalAlt > 1) ? (
             <nav className="clp-alt-pag" aria-label="Paginación">
@@ -297,8 +319,15 @@ export function DataTable<T>({
           ) : null}
         </div>
       ) : (
-        <div className="clp-dt-scroll" ref={vistaRef}>
-          <table className="clp-dt-tabla">
+        <div className="clp-dt-scroll" ref={vistaRef} aria-busy={esqueleto || undefined}>
+          {esqueleto ? (
+            // Esqueleto de la tabla mientras entra: encabezado y filas con brillo, como la carga de la página.
+            <div className="clp-esq clp-esq-tabla clp-dt-esq-tabla" aria-hidden>
+              <div className="clp-esq-fila h"><i /><i /><i /><i /><i /></div>
+              {Array.from({ length: Math.max(3, Math.min(8, enPagina.length)) }, (_, k) => <div key={k} className="clp-esq-fila"><i className="l" /><i /><i className="l" /><i /><i className="p" /></div>)}
+            </div>
+          ) : null}
+          <table className="clp-dt-tabla" hidden={esqueleto}>
             <thead>
               <tr>
                 {expandir ? <th className="clp-dt-exp" aria-label="Desplegar" /> : null}

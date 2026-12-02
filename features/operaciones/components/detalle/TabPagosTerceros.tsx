@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { Check, X } from "lucide-react";
 import { Pencil, Search, Trash2, Upload, FileText } from "@/shared/components/ui/iconos";
 import { Avatar } from "@/shared/components/ui/Avatar";
-import { useConfirmar } from "@/shared/components/ui/Confirmar";
+import { useEliminar } from "@/shared/components/ui/ConfirmarEliminar";
 import { useSession } from "@/features/session";
 import { useAccion } from "@/shared/hooks/useAccion";
 import { formatoMoneda } from "@/shared/utils/formato";
@@ -31,7 +31,7 @@ const VACIO: Borrador = { id: null, proveedorId: null, servicio: "", monto: "", 
 /** «Pagos a terceros»: gastos de proveedores como tarjetas, resumen por servicio y panel para agregar o editar. */
 export function TabPagosTerceros({ op, proveedores }: { op: OperacionDetalle; proveedores: ProveedorParaGasto[] }) {
   const { puede } = useSession();
-  const confirmar = useConfirmar();
+  const pedirEliminar = useEliminar();
   const { pendiente, ejecutar } = useAccion();
   const [b, setB] = useState<Borrador>(VACIO);
   const [q, setQ] = useState("");
@@ -39,7 +39,7 @@ export function TabPagosTerceros({ op, proveedores }: { op: OperacionDetalle; pr
   const [recien, setRecien] = useState<string | null>(null);
   const archivo = useRef<HTMLInputElement>(null);
   const cerrada = op.estado === "CERRADA";
-  const editable = !cerrada && puede("operaciones.operar");
+  const editable = !cerrada && !op.inactiva && puede("operaciones.operar");
   const gastos = op.gastos;
   const n = gastos.length;
   const total = gastos.reduce((a, g) => a + g.monto, 0);
@@ -56,14 +56,15 @@ export function TabPagosTerceros({ op, proveedores }: { op: OperacionDetalle; pr
   const editar = (g: GastoVista) => { setError(""); setB({ id: g.id, proveedorId: g.proveedor.id, servicio: g.servicioClave, monto: String(g.monto), fecha: g.fecha, nota: g.nota ?? "", notaAbierta: !!g.nota, archivo: null, facturaActual: g.factura, quitarFactura: false }); };
   const cancelar = () => { setError(""); setB(VACIO); };
 
-  const eliminar = async (g: GastoVista) => {
-    const ok = await confirmar({ titulo: "¿Eliminar este gasto?", texto: `${g.proveedor.razonSocial} · ${g.servicio} · ${formatoMoneda(g.monto)}`, ok: "Eliminar", peligro: true });
-    if (!ok) return;
-    ejecutar(async () => {
-      const r = await eliminarGastoAction(op.id, g.id);
-      return r.ok ? { ...r, mensaje: "Gasto eliminado." } : r;
-    }, (bien) => { if (bien && b.id === g.id) setB(VACIO); });
-  };
+  // Igual que en Clientes: la cápsula abajo al centro pregunta, muestra «Eliminando…» y confirma.
+  const eliminar = (g: GastoVista, ancla: HTMLElement) => pedirEliminar({
+    ancla,
+    titulo: `¿Eliminar ${g.servicio}?`,
+    texto: `${g.proveedor.razonSocial} · ${formatoMoneda(g.monto)}. Se quita de Pagos a Terceros y de la cuenta de gastos. No se puede deshacer.`,
+    accion: () => eliminarGastoAction(op.id, g.id),
+    mensaje: `${g.servicio} se eliminó correctamente.`,
+    despues: () => setB((actual) => (actual.id === g.id ? VACIO : actual)),
+  });
 
   const guardar = () => {
     if (!b.proveedorId) return;
@@ -110,7 +111,7 @@ export function TabPagosTerceros({ op, proveedores }: { op: OperacionDetalle; pr
         {editable ? (
           <span className="clp-ox-gc-acc">
             <button type="button" className="clp-ib" title="Editar gasto" aria-label="Editar gasto" onClick={() => editar(g)}><Pencil aria-hidden /></button>
-            <button type="button" className="clp-ib peligro" title="Eliminar gasto" aria-label="Eliminar gasto" onClick={() => eliminar(g)}><Trash2 aria-hidden /></button>
+            <button type="button" className="clp-ib peligro" title="Eliminar gasto" aria-label="Eliminar gasto" onClick={(e) => eliminar(g, e.currentTarget)}><Trash2 aria-hidden /></button>
           </span>
         ) : null}
       </div>
@@ -151,7 +152,7 @@ export function TabPagosTerceros({ op, proveedores }: { op: OperacionDetalle; pr
     panel = (
       <section className="clp-card clp-ox-card clp-ox-dg">
         <div className="clp-ox-card-h"><h3>Pagos a Terceros</h3></div>
-        <div className="clp-ox-card-cuerpo"><div className="clp-ox-cerrada"><Check aria-hidden />{cerrada ? "Operación cerrada: los gastos son de solo lectura." : "Tu rol solo permite consultar los gastos."}</div></div>
+        <div className="clp-ox-card-cuerpo"><div className="clp-ox-cerrada"><Check aria-hidden />{cerrada ? "Operación cerrada: los gastos son de solo lectura." : op.inactiva ? "Operación inactiva: reactívala para registrar gastos." : "Tu rol solo permite consultar los gastos."}</div></div>
       </section>
     );
   } else if (!b.proveedorId) {
