@@ -38,60 +38,6 @@ enum TipoOperacion {
   EXPO
 }
 
-/// Pasos del proceso de despacho. Los 11 originales más los 5 que pide un despacho completo.
-enum HitoOperativo {
-  PREVIO_ORIGEN
-  FLETE_MARITIMO
-  FLETE_AEREO
-  FT_INTERMODAL
-  DESPACHO_ADUANERO
-  FT_NACIONAL
-  UVA
-  ALMACENAJE
-  MANIOBRAS_ALMACEN
-  MANIOBRAS_PORTUARIAS
-  OTRAS
-  CLASIFICACION
-  REVALIDACION_BL
-  PAGO_CONTRIBUCIONES
-  MODULACION
-  CUENTA_GASTOS
-}
-
-enum EstadoPaso {
-  PENDIENTE
-  EN_PROCESO
-  RECONOCIMIENTO
-  COMPLETADO
-  NO_APLICA
-}
-
-enum EstadoDocumento {
-  PENDIENTE
-  POR_REVISAR
-  APROBADO
-  RECHAZADO
-}
-
-enum TipoDocumento {
-  FACTURA
-  BL
-  PL
-  CO
-  PERMISOS
-  CM
-  HT
-  HS
-  FOTOS
-  OTROS
-}
-
-enum RequisitoDocumento {
-  OBLIGATORIO
-  SI_APLICA
-  NO_APLICA
-}
-
 enum MedioTransporte {
   MARITIMO
   AEREO
@@ -169,7 +115,7 @@ model Proveedores {
   /// Constancia de situación fiscal guardada al registrarlo (opcional).
   pdfConstanciaUrl String?
   servicios        ProveedorServicio[]
-  traficoPasos     TraficoPaso[]
+  gastos           GastoTercero[]
 
   @@index([tipoProveedor])
   @@index([estado])
@@ -179,14 +125,14 @@ model Proveedores {
 model ProveedorServicio {
   id          Int      @id @default(autoincrement())
   proveedorId Int
-  pasoId      String
+  /// Clave del servicio en la lista fija (features/proveedores/servicios.ts): FLETE_MARITIMO, UVA, ALMACENAJE…
+  servicio    String
   tarifaBase  Decimal? @db.Decimal(14, 2)
 
   proveedor Proveedores @relation(fields: [proveedorId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  paso      Paso        @relation(fields: [pasoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
-  @@unique([proveedorId, pasoId])
-  @@index([pasoId])
+  @@unique([proveedorId, servicio])
+  @@index([servicio])
 }
 
 model Usuario {
@@ -205,9 +151,8 @@ model Usuario {
   widgets             WidgetUsuario[]
   preferencias        PreferenciaUsuario[]
   traficosEjecutivo   Trafico[]            @relation("EjecutivoTrafico")
-  pasosResponsable    TraficoPaso[]        @relation("ResponsablePaso")
-  documentosSubidos   DocumentoOperacion[] @relation("DocumentoSubidoPor")
-  documentosRevisados DocumentoOperacion[] @relation("DocumentoRevisadoPor")
+  gastosRegistrados   GastoTercero[]       @relation("GastoRegistradoPor")
+  archivosSubidos     ArchivoEtapa[]       @relation("ArchivoSubidoPor")
 
   @@index([tipoUsuario, estado])
 }
@@ -237,6 +182,8 @@ model Trafico {
   eta                  DateTime?
   etd                  DateTime?
   folioManual          String?
+  /// Instrucciones del cliente o datos del embarque, capturadas al abrir la operación.
+  observaciones        String?
   referenciaAutomatica String          @unique
   clavePedimento       String?
   numeroPedimento      String?
@@ -252,6 +199,18 @@ model Trafico {
   semaforo             Semaforo?
   ejecutivoId          Int?
   cerradaEn            DateTime?
+  /// Marcada inactiva: no se ve en la lista principal ni se puede trabajar hasta reactivarla.
+  inactivaEn           DateTime?
+  /// Proceso por etapas, como la maqueta (8 en importación, 6 en exportación; ver domain/etapas.ts).
+  /// Índice (desde 0) de la etapa actual.
+  etapaActual          Int             @default(0)
+  /// Estado de cada etapa por clave: pen (pendiente), prc (en proceso), rec (en reconocimiento), ok (completada).
+  etapasEstado         Json            @default("{}")
+  /// Datos capturados en cada etapa por clave (fechas, BL revalidado, fracción, NICO, observaciones…).
+  etapasDatos          Json            @default("{}")
+  /// Fecha y hora (ISO) en que inició y terminó cada etapa, por clave.
+  etapasInicio         Json            @default("{}")
+  etapasFin            Json            @default("{}")
   createdAt            DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
 
@@ -259,12 +218,11 @@ model Trafico {
   importador   Cliente?             @relation("ImportadorTrafico", fields: [importadorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   ejecutivo    Usuario?             @relation("EjecutivoTrafico", fields: [ejecutivoId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   contenedores Contenedor[]
-  documento    Documento?
-  documentos   DocumentoOperacion[]
-  pasos        TraficoPaso[]
   depositos    Deposito[]
   eventos      EventoOperacion[]
   cargos       CargoOperacion[]
+  gastos       GastoTercero[]
+  archivos     ArchivoEtapa[]
 
   @@index([clienteId])
   @@index([importadorId])
@@ -289,112 +247,25 @@ model Contenedor {
   @@index([traficoId])
 }
 
-/// Catálogo de pasos del proceso. Se edita en Configuración → Proceso y etapas.
-model Paso {
-  id          String            @id @default(uuid())
-  clave       HitoOperativo     @unique
+/// Documento subido en una etapa del proceso (varios por categoría, como las fotos del previo).
+model ArchivoEtapa {
+  id          String   @id @default(uuid())
+  traficoId   String
+  /// Clave de la etapa donde se subió (apertura, arribo, previo, glosa…).
+  etapa       String
+  /// Categoría del documento (factura, pl, bl, transporte, fotos, inspeccion, pedimento, pago, pedmod, acta, entrega, cierre, otros).
+  categoria   String
   nombre      String
-  descripcion String?
-  orden       Int               @unique
-  ordenExpo   Int?
-  /// Fase (1 a 8) en una importación y en una exportación. 0 = no aplica a ese tipo.
-  faseImpo    Int               @default(0)
-  faseExpo    Int               @default(0)
-  slaHoras    Int?
-  /// Lo hace un proveedor externo; se le puede asignar proveedor y costo.
-  esServicio  Boolean           @default(false)
-  /// Medios de transporte a los que aplica. Vacío = todos.
-  medios      MedioTransporte[] @default([])
-  activo      Boolean           @default(true)
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+  url         String
+  tamano      Int
+  mime        String
+  subidoPorId Int?
+  createdAt   DateTime @default(now())
 
-  traficoPasos TraficoPaso[]
-  servicios    ProveedorServicio[]
-}
+  trafico   Trafico  @relation(fields: [traficoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  subidoPor Usuario? @relation("ArchivoSubidoPor", fields: [subidoPorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
-model TraficoPaso {
-  id              String     @id @default(uuid())
-  traficoId       String
-  pasoId          String
-  estado          EstadoPaso @default(PENDIENTE)
-  fechaInicio     DateTime?
-  fechaFin        DateTime?
-  tiempoInvertido Int?
-  observaciones   String?
-  proveedorId     Int?
-  costo           Decimal?   @db.Decimal(14, 2)
-  responsableId   Int?
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
-
-  trafico     Trafico      @relation(fields: [traficoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  paso        Paso         @relation(fields: [pasoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  proveedor   Proveedores? @relation(fields: [proveedorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  responsable Usuario?     @relation("ResponsablePaso", fields: [responsableId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-
-  @@unique([traficoId, pasoId])
-  @@index([traficoId])
-  @@index([pasoId])
-  @@index([estado])
-  @@index([fechaInicio])
-  @@index([proveedorId])
-}
-
-/// @deprecated Reemplazado por DocumentoOperacion. Se conserva hasta confirmar la migración de datos.
-model Documento {
-  id             String   @id @default(uuid())
-  traficoId      String   @unique
-  facturaExiste  Boolean  @default(false)
-  facturaUrl     String?
-  blExiste       Boolean  @default(false)
-  blUrl          String?
-  plExiste       Boolean  @default(false)
-  plUrl          String?
-  coExiste       Boolean  @default(false)
-  coUrl          String?
-  permisosExiste Boolean  @default(false)
-  permisosUrl    String?
-  cmExiste       Boolean  @default(false)
-  cmUrl          String?
-  htExiste       Boolean  @default(false)
-  htUrl          String?
-  hsExiste       Boolean  @default(false)
-  hsUrl          String?
-  fotosExiste    Boolean  @default(false)
-  fotosUrl       String?
-  otrosExiste    Boolean  @default(false)
-  otrosUrl       String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  trafico Trafico @relation(fields: [traficoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-
-  @@index([traficoId])
-}
-
-/// Un documento del expediente con su estado de revisión.
-model DocumentoOperacion {
-  id            String          @id @default(uuid())
-  traficoId     String
-  tipo          TipoDocumento
-  estado        EstadoDocumento @default(PENDIENTE)
-  url           String?
-  nombreArchivo String?
-  motivoRechazo String?
-  subidoPorId   Int?
-  subidoEn      DateTime?
-  revisadoPorId Int?
-  revisadoEn    DateTime?
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
-
-  trafico     Trafico  @relation(fields: [traficoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  subidoPor   Usuario? @relation("DocumentoSubidoPor", fields: [subidoPorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  revisadoPor Usuario? @relation("DocumentoRevisadoPor", fields: [revisadoPorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-
-  @@unique([traficoId, tipo])
-  @@index([estado])
+  @@index([traficoId, etapa])
 }
 
 /// Bitácora de la operación.
@@ -486,14 +357,6 @@ model ClavePedimento {
   activa      Boolean @default(true)
 }
 
-model DocumentoConfig {
-  tipo          TipoDocumento      @id
-  nombre        String
-  descripcion   String?
-  requisitoImpo RequisitoDocumento @default(SI_APLICA)
-  requisitoExpo RequisitoDocumento @default(SI_APLICA)
-}
-
 /// Permiso de un rol, editable en Configuración. El Administrador siempre tiene todos;
 /// si falta un renglón, se usa el valor por omisión del código (shared/auth/permisos.ts).
 model PermisoRol {
@@ -537,4 +400,30 @@ model WidgetUsuario {
 
   @@unique([usuarioId, widget])
   @@index([usuarioId])
+}
+
+/// Pago a un proveedor dentro de una operación (pestaña «Pagos a terceros»).
+/// Si nació de asignar un proveedor a un paso en Proceso, queda ligado a ese paso.
+model GastoTercero {
+  id              String   @id @default(uuid())
+  traficoId       String
+  proveedorId     Int
+  /// Clave del servicio en la lista fija (features/proveedores/servicios.ts).
+  servicio        String
+  monto           Decimal  @db.Decimal(14, 2)
+  fecha           DateTime @db.Date
+  nota            String?
+  facturaUrl      String?
+  facturaNombre   String?
+  facturaTamano   Int?
+  registradoPorId Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  trafico       Trafico      @relation(fields: [traficoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  proveedor     Proveedores  @relation(fields: [proveedorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  registradoPor Usuario?     @relation("GastoRegistradoPor", fields: [registradoPorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([traficoId])
+  @@index([proveedorId])
 }

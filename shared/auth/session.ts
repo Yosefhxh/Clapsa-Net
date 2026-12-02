@@ -74,6 +74,16 @@ export async function requerirUsuario(permiso?: Permiso): Promise<UsuarioSesion>
   return usuario
 }
 
+/**
+ * Solo el Administrador (super admin) puede eliminar registros. No depende de la matriz de permisos
+ * de Configuración, para que nadie pueda concedérselo a otro rol.
+ */
+export async function requerirAdministrador(): Promise<UsuarioSesion> {
+  const usuario = await requerirUsuario()
+  if (usuario.tipoUsuario !== 'ADMIN') throw new ErrorAutorizacion('Solo un administrador puede eliminar registros.')
+  return usuario
+}
+
 /** Cierra todas las sesiones de un usuario (al desactivarlo o cambiar su contraseña). */
 export async function cerrarSesionesDeUsuario(usuarioId: number) {
   await prisma.sesion.deleteMany({ where: { usuarioId } })

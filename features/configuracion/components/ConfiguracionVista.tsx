@@ -1,24 +1,22 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Check, Eye, Pencil, Plus, Shield } from "lucide-react";
-import type { HitoOperativo, MedioTransporte, RequisitoDocumento, TipoDocumento, TipoUsuario } from "@prisma/client";
+import { Check, Plus } from "lucide-react";
+import { Eye, Pencil, Shield } from "@/shared/components/ui/iconos";
+import type { TipoUsuario } from "@prisma/client";
+import { catalogoDocumentos } from "@/features/operaciones/domain/etapas";
 import { useSession } from "@/features/session";
 import { LISTA_PERMISOS, PERMISOS, PERMISOS_BASE, type Permiso } from "@/shared/auth/permisos";
 import { useAccion } from "@/shared/hooks/useAccion";
-import { FASES } from "@/features/operaciones/domain/proceso";
 import { ETIQUETA_MEDIO } from "@/features/operaciones/types/vistas";
-import { PASOS_ESENCIALES } from "../reglas";
 import {
   activarAduanaAction, activarAlertaAction, activarClaveAction, agregarAduanaAction, agregarClaveAction,
-  guardarAgenciaAction, guardarDocumentoAction, guardarPasoAction, guardarPermisoRolAction,
+  guardarAgenciaAction, guardarPermisoRolAction,
 } from "../actions";
 
 export interface DatosConfiguracion {
   agencia: { razonSocial: string; rfc: string | null; agenteAduanal: string | null; patente: string | null; honorariosBase: number; ivaHonorarios: number };
   aduanas: { id: number; clave: string; nombre: string; activa: boolean }[];
-  pasos: { clave: HitoOperativo; nombre: string; descripcion: string | null; faseImpo: number; faseExpo: number; slaHoras: number | null; esServicio: boolean; medios: MedioTransporte[]; activo: boolean; requisitosImpo: string; requisitosExpo: string }[];
-  documentos: { tipo: TipoDocumento; nombre: string; descripcion: string | null; requisitoImpo: RequisitoDocumento; requisitoExpo: RequisitoDocumento }[];
   claves: { clave: string; descripcion: string; aplicaImpo: boolean; aplicaExpo: boolean; activa: boolean }[];
   alertas: { clave: string; nombre: string; descripcion: string; activa: boolean }[];
   /** Permisos efectivos de cada rol y cuántos usuarios tiene. */
@@ -28,16 +26,14 @@ export interface DatosConfiguracion {
 
 type Seccion = "agencia" | "proceso" | "documentos" | "catalogos" | "alertas" | "cuenta" | "roles";
 const SECCIONES: { id: Seccion; titulo: string; detalle: string }[] = [
-  { id: "agencia", titulo: "Agencia aduanal", detalle: "Patente, agente y aduanas" },
-  { id: "proceso", titulo: "Proceso y etapas", detalle: "Fases, pasos y SLA" },
-  { id: "documentos", titulo: "Documentos", detalle: "Expediente por operación" },
-  { id: "catalogos", titulo: "Catálogos aduaneros", detalle: "Claves y medios de transporte" },
-  { id: "alertas", titulo: "Alertas y avisos", detalle: "Qué se avisa en el Home" },
-  { id: "cuenta", titulo: "Cuenta de gastos", detalle: "Honorarios e IVA" },
-  { id: "roles", titulo: "Roles y permisos", detalle: "Quién puede hacer qué" },
+  { id: "agencia", titulo: "Agencia Aduanal", detalle: "Patente, agente y aduanas" },
+  { id: "documentos", titulo: "Documentos", detalle: "Lo que pide cada etapa" },
+  { id: "catalogos", titulo: "Catálogos Aduaneros", detalle: "Claves y medios de transporte" },
+  { id: "alertas", titulo: "Alertas y Avisos", detalle: "Qué se avisa en el Home" },
+  { id: "cuenta", titulo: "Cuenta de Gastos", detalle: "Honorarios e IVA" },
+  { id: "roles", titulo: "Roles y Permisos", detalle: "Quién puede hacer qué" },
 ];
 
-const REQUISITO: Record<RequisitoDocumento, string> = { OBLIGATORIO: "Obligatorio", SI_APLICA: "Si aplica", NO_APLICA: "No se pide" };
 const ROLES: { id: TipoUsuario; nombre: string; descripcion: string; icono: ReactNode }[] = [
   { id: "ADMIN", nombre: "Administrador", descripcion: "Control total del sistema y la configuración.", icono: <Shield aria-hidden /> },
   { id: "EDITOR", nombre: "Editor", descripcion: "Opera el despacho día a día.", icono: <Pencil aria-hidden /> },
@@ -80,7 +76,7 @@ function Agencia({ datos, prefijoFolio, editable }: { datos: DatosConfiguracion[
   );
   return (
     <Tarjeta
-      titulo="Datos de la agencia"
+      titulo="Datos de la Agencia"
       texto="Aparecen en la operación, el pedimento y la cuenta de gastos."
       accion={editable && !editando ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => { setForm(inicial); setEditando(true); }}><Pencil className="h-4 w-4" />Editar</button> : null}
     >
@@ -101,11 +97,11 @@ function Agencia({ datos, prefijoFolio, editable }: { datos: DatosConfiguracion[
         </>
       ) : (
         <div className="clp-cfg-campos">
-          <Campo etiqueta="Razón social">{datos.razonSocial}</Campo>
+          <Campo etiqueta="Razón Social">{datos.razonSocial}</Campo>
           <Campo etiqueta="RFC de la agencia" mono={!!datos.rfc}>{porCapturar(datos.rfc)}</Campo>
-          <Campo etiqueta="Agente aduanal">{porCapturar(datos.agenteAduanal)}</Campo>
+          <Campo etiqueta="Agente Aduanal">{porCapturar(datos.agenteAduanal)}</Campo>
           <Campo etiqueta="Patente" mono={!!datos.patente}>{porCapturar(datos.patente)}</Campo>
-          <Campo etiqueta="Formato de folios" mono>{prefijoFolio}</Campo>
+          <Campo etiqueta="Formato de Folios" mono>{prefijoFolio}</Campo>
         </div>
       )}
     </Tarjeta>
@@ -118,9 +114,9 @@ function Aduanas({ aduanas, editable }: { aduanas: DatosConfiguracion["aduanas"]
   const [nueva, setNueva] = useState({ clave: "", nombre: "" });
   return (
     <Tarjeta
-      titulo="Aduanas donde opera"
+      titulo="Aduanas Donde Opera"
       texto="Solo las activas aparecen al crear una operación y al registrar la cobertura de un proveedor."
-      accion={editable && !agregando ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => setAgregando(true)}><Plus className="h-4 w-4" />Agregar aduana</button> : null}
+      accion={editable && !agregando ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => setAgregando(true)}><Plus className="h-4 w-4" />Agregar Aduana</button> : null}
     >
       {agregando ? (
         <form className="clp-cfg-alta" onSubmit={(e) => { e.preventDefault(); ejecutar(() => agregarAduanaAction(nueva), (ok) => { if (ok) { setNueva({ clave: "", nombre: "" }); setAgregando(false); } }); }}>
@@ -144,40 +140,16 @@ function Aduanas({ aduanas, editable }: { aduanas: DatosConfiguracion["aduanas"]
   );
 }
 
-function FilaPaso({ p, tipo, editable }: { p: DatosConfiguracion["pasos"][number]; tipo: "IMPO" | "EXPO"; editable: boolean }) {
-  const { pendiente, ejecutar } = useAccion();
-  const [nombre, setNombre] = useState(p.nombre);
-  const [sla, setSla] = useState(p.slaHoras?.toString() ?? "");
-  const cambio = nombre !== p.nombre || sla !== (p.slaHoras?.toString() ?? "");
-  const guardar = (activo = p.activo) => ejecutar(() => guardarPasoAction(p.clave, { nombre, descripcion: p.descripcion ?? "", slaHoras: sla ? Number(sla) : null, activo }));
-  const fase = tipo === "IMPO" ? p.faseImpo : p.faseExpo;
-  const requisitos = tipo === "IMPO" ? p.requisitosImpo : p.requisitosExpo;
-  const esencial = PASOS_ESENCIALES.includes(p.clave);
-  return (
-    <tr className={p.activo ? "" : "apagado"}>
-      <td className="nowrap">{fase} · {FASES[tipo][fase - 1]}</td>
-      <td>{editable ? <input className="clp-cfg-in clp-cfg-nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} aria-label={`Nombre de ${p.nombre}`} /> : p.nombre}</td>
-      <td>{editable ? <span className="clp-cfg-sla"><input className="clp-cfg-in tabular-nums" inputMode="numeric" value={sla} onChange={(e) => setSla(e.target.value.replace(/\D/g, ""))} placeholder="—" aria-label={`SLA de ${p.nombre} en horas`} />h</span> : p.slaHoras ? `${p.slaHoras} h` : "—"}</td>
-      <td>{p.medios.length ? p.medios.map((m) => ETIQUETA_MEDIO[m]).join(", ") : "Todos"}{p.esServicio ? <span className="clp-cfg-tenue"> · proveedor</span> : null}</td>
-      <td>{requisitos || "—"}</td>
-      <td className="der nowrap">
-        {editable && cambio ? <button type="button" className="clp-btn clp-btn-primary clp-btn-sm mr-2" disabled={pendiente} onClick={() => guardar()}>Guardar</button> : null}
-        <Interruptor etiqueta={`Activar ${p.nombre}`} activo={p.activo} disabled={!editable || pendiente || esencial} onChange={(v) => guardar(v)} />
-      </td>
-    </tr>
-  );
-}
-
-function Proceso({ pasos, editable }: { pasos: DatosConfiguracion["pasos"]; editable: boolean }) {
+/** Documentos que pide cada etapa del proceso (solo lectura: son las mismas reglas que Proceso). */
+function DocumentosEtapas() {
   const [tipo, setTipo] = useState<"IMPO" | "EXPO">("IMPO");
-  const fase = (p: DatosConfiguracion["pasos"][number]) => (tipo === "IMPO" ? p.faseImpo : p.faseExpo);
-  const lista = pasos.filter((p) => fase(p) > 0).sort((a, b) => fase(a) - fase(b));
+  const etapas = catalogoDocumentos(tipo);
   return (
     <Tarjeta
-      titulo="Proceso por tipo de operación"
-      texto="Cada operación nueva copia este proceso. El orden de las fases y los candados son reglas del despacho; aquí se ajustan nombres, tiempos (SLA) y qué pasos se usan."
+      titulo="Documentos por Etapa"
+      texto="Lo que pide cada etapa del proceso al operar. Los obligatorios se piden para completar la etapa; los demás se pueden subir si se tienen."
       accion={
-        <span className="clp-rc-seg clp-cfg-seg" role="group" aria-label="Tipo de operación">
+        <span className="clp-rc-seg clp-cfg-seg" role="group" aria-label="Tipo de Operación">
           <button type="button" aria-pressed={tipo === "IMPO"} onClick={() => setTipo("IMPO")}>Importación</button>
           <button type="button" aria-pressed={tipo === "EXPO"} onClick={() => setTipo("EXPO")}>Exportación</button>
         </span>
@@ -185,33 +157,21 @@ function Proceso({ pasos, editable }: { pasos: DatosConfiguracion["pasos"]; edit
     >
       <div className="clp-cfg-tabla">
         <table>
-          <thead><tr><th>Fase</th><th>Paso</th><th>SLA</th><th>Aplica a</th><th>Bloqueado hasta</th><th className="der">Activo</th></tr></thead>
-          <tbody>{lista.map((p) => <FilaPaso key={`${tipo}-${p.clave}`} p={p} tipo={tipo} editable={editable} />)}</tbody>
+          <thead><tr><th>Etapa</th><th>Documento</th><th>Requisito</th><th>Formatos</th></tr></thead>
+          <tbody>
+            {etapas.map(({ etapa, docs }, i) => docs.map((d, j) => (
+              <tr key={`${tipo}-${etapa.k}-${d.cat}`} className={j === 0 ? "clp-cfg-grupo" : ""}>
+                {j === 0 ? <td rowSpan={docs.length} className="nowrap"><b>{i + 1} · {etapa.n}</b></td> : null}
+                <td>{d.nombre}</td>
+                <td><span className={`clp-cfg-req ${d.obligatorio ? "obligatorio" : d.requisito === "Opcional" ? "no_aplica" : "si_aplica"}`}>{d.requisito}</span></td>
+                <td className="clp-cfg-tenue nowrap">{d.formato}</td>
+              </tr>
+            )))}
+          </tbody>
         </table>
       </div>
-      <p className="clp-cfg-nota">Los pasos esenciales (clasificación, pedimento, pago, modulación y cuenta de gastos) no se pueden desactivar.</p>
+      <p className="clp-cfg-nota">Para cambiar qué pide una etapa hay que ajustar el proceso del sistema; aquí solo se consulta.</p>
     </Tarjeta>
-  );
-}
-
-function FilaDocumento({ d, editable }: { d: DatosConfiguracion["documentos"][number]; editable: boolean }) {
-  const { pendiente, ejecutar } = useAccion();
-  const base = { nombre: d.nombre, descripcion: d.descripcion ?? "", requisitoImpo: d.requisitoImpo, requisitoExpo: d.requisitoExpo };
-  const [form, setForm] = useState(base);
-  const cambio = JSON.stringify(form) !== JSON.stringify(base);
-  const req = (k: "requisitoImpo" | "requisitoExpo") => editable ? (
-    <select className="clp-cfg-in" value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value as RequisitoDocumento })} aria-label={`${k === "requisitoImpo" ? "Importación" : "Exportación"}: ${d.nombre}`}>
-      {(Object.keys(REQUISITO) as RequisitoDocumento[]).map((r) => <option key={r} value={r}>{REQUISITO[r]}</option>)}
-    </select>
-  ) : <span className={`clp-cfg-req ${d[k].toLowerCase()}`}>{REQUISITO[d[k]]}</span>;
-  return (
-    <tr>
-      <td>{editable ? <input className="clp-cfg-in w-28 font-semibold" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} aria-label={`Sigla de ${d.tipo}`} /> : <b>{d.nombre}</b>}</td>
-      <td>{editable ? <input className="clp-cfg-in min-w-[14rem]" value={form.descripcion} placeholder={d.tipo === "CM" ? "Escribe qué es este documento" : ""} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} aria-label={`Nombre completo de ${d.tipo}`} /> : d.descripcion || <span className="clp-cfg-tenue">Por definir</span>}</td>
-      <td>{req("requisitoImpo")}</td>
-      <td>{req("requisitoExpo")}</td>
-      <td className="der">{editable && cambio ? <button type="button" className="clp-btn clp-btn-primary clp-btn-sm" disabled={pendiente} onClick={() => ejecutar(() => guardarDocumentoAction(d.tipo, form))}>Guardar</button> : null}</td>
-    </tr>
   );
 }
 
@@ -222,9 +182,9 @@ function Claves({ claves, editable }: { claves: DatosConfiguracion["claves"]; ed
   const [nueva, setNueva] = useState(vacia);
   return (
     <Tarjeta
-      titulo="Claves de pedimento"
+      titulo="Claves de Pedimento"
       texto="La operación solo deja elegir las claves activas que aplican a su tipo."
-      accion={editable && !agregando ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => setAgregando(true)}><Plus className="h-4 w-4" />Agregar clave</button> : null}
+      accion={editable && !agregando ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => setAgregando(true)}><Plus className="h-4 w-4" />Agregar Clave</button> : null}
     >
       {agregando ? (
         <form className="clp-cfg-alta" onSubmit={(e) => { e.preventDefault(); ejecutar(() => agregarClaveAction(nueva), (ok) => { if (ok) { setNueva(vacia); setAgregando(false); } }); }}>
@@ -293,6 +253,35 @@ function Roles({ roles, editable }: { roles: DatosConfiguracion["roles"]; editab
   );
 }
 
+/**
+ * Esqueleto de Configuración: el menú de secciones es el real y la primera sección (Agencia) muestra
+ * sus dos tarjetas con títulos; solo los datos esperan.
+ */
+export function ConfiguracionEsqueleto() {
+  return (
+    <div className="clp-cfg-pagina clp-esq-raiz" aria-busy="true" aria-label="Cargando Configuración">
+      <div className="clp-page-head"><h1 className="clp-page-title">Configuración</h1></div>
+      <div className="clp-cfg">
+        <nav className="clp-card clp-cfg-nav" aria-hidden="true" inert>
+          {SECCIONES.map((s, i) => <button key={s.id} type="button" aria-current={i === 0}>{s.titulo}<small>{s.detalle}</small></button>)}
+        </nav>
+        <div className="clp-cfg-body clp-esq">
+          <section className="clp-card clp-cfg-card">
+            <h3>Datos de la Agencia</h3>
+            <p>Aparecen en la operación, el pedimento y la cuenta de gastos.</p>
+            <div className="clp-cfg-campos">{Array.from({ length: 5 }, (_, k) => <div key={k} className="clp-cfg-campo"><i className="et" /><i className="va" /></div>)}</div>
+          </section>
+          <section className="clp-card clp-cfg-card">
+            <h3>Aduanas Donde Opera</h3>
+            <p>Solo las activas aparecen al crear una operación y al registrar la cobertura de un proveedor.</p>
+            <div className="clp-cfg-esq-filas">{Array.from({ length: 5 }, (_, k) => <i key={k} />)}</div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ConfiguracionVista({ datos }: { datos: DatosConfiguracion }) {
   const { puede, user } = useSession();
   const editable = puede("configuracion.editar");
@@ -306,7 +295,7 @@ export function ConfiguracionVista({ datos }: { datos: DatosConfiguracion }) {
         {editable ? null : <p className="clp-page-sub mt-0.5 text-sm">Solo un administrador puede cambiar la configuración.</p>}
       </div>
       <div className="clp-cfg">
-        <nav className="clp-card clp-cfg-nav" aria-label="Secciones de configuración">
+        <nav className="clp-card clp-cfg-nav" aria-label="Secciones de Configuración">
           {SECCIONES.map((s) => (
             <button key={s.id} type="button" aria-current={seccion === s.id} onClick={() => setSeccion(s.id)}>
               {s.titulo}<small>{s.detalle}</small>
@@ -316,27 +305,17 @@ export function ConfiguracionVista({ datos }: { datos: DatosConfiguracion }) {
 
         <div className="clp-cfg-body" key={seccion}>
           {seccion === "agencia" ? <><Agencia datos={datos.agencia} prefijoFolio={datos.prefijoFolio} editable={editable} /><Aduanas aduanas={datos.aduanas} editable={editable} /></> : null}
-          {seccion === "proceso" ? <Proceso pasos={datos.pasos} editable={editable} /> : null}
-          {seccion === "documentos" ? (
-            <Tarjeta titulo="Documentos del expediente" texto="Qué se pide en cada operación y si es obligatorio. Los obligatorios deben estar aprobados para hacer el pedimento. Aquí se pone el nombre completo de cada sigla.">
-              <div className="clp-cfg-tabla">
-                <table>
-                  <thead><tr><th>Sigla</th><th>Nombre</th><th>IMPO</th><th>EXPO</th><th /></tr></thead>
-                  <tbody>{datos.documentos.map((d) => <FilaDocumento key={d.tipo} d={d} editable={editable} />)}</tbody>
-                </table>
-              </div>
-            </Tarjeta>
-          ) : null}
+          {seccion === "documentos" ? <DocumentosEtapas /> : null}
           {seccion === "catalogos" ? (
             <>
               <Claves claves={datos.claves} editable={editable} />
-              <Tarjeta titulo="Otros catálogos" texto="Listas que alimentan los campos de la operación.">
-                <div className="clp-cfg-campos"><Campo etiqueta="Medios de transporte">{Object.values(ETIQUETA_MEDIO).join(" · ")}</Campo></div>
+              <Tarjeta titulo="Otros Catálogos" texto="Listas que alimentan los campos de la operación.">
+                <div className="clp-cfg-campos"><Campo etiqueta="Medios de Transporte">{Object.values(ETIQUETA_MEDIO).join(" · ")}</Campo></div>
               </Tarjeta>
             </>
           ) : null}
           {seccion === "alertas" ? (
-            <Tarjeta titulo="Alertas automáticas" texto="Las alertas activas aparecen en “Pendientes de hoy” del Home.">
+            <Tarjeta titulo="Alertas Automáticas" texto="Las alertas activas aparecen en “Pendientes de hoy” del Home.">
               <div className="clp-cfg-tabla">
                 <table>
                   <thead><tr><th>Alerta</th><th>Cuándo</th><th className="der">En Home</th></tr></thead>
@@ -364,7 +343,7 @@ function CuentaGastos({ datos, editable }: { datos: DatosConfiguracion["agencia"
   const [form, setForm] = useState(inicial);
   const cambio = JSON.stringify(form) !== JSON.stringify(inicial);
   return (
-    <Tarjeta titulo="Honorarios e IVA" texto="Los honorarios se sugieren al armar la cuenta y el IVA se aplica sobre ellos. Los costos de proveedores asignados en cada paso y las contribuciones se suman solos.">
+    <Tarjeta titulo="Honorarios e IVA" texto="Los honorarios se sugieren al armar la cuenta y el IVA se aplica sobre ellos. Los pagos a terceros y los impuestos de la proforma se suman solos.">
       <div className="clp-cfg-form">
         <div className="clp-rf"><label htmlFor="cg-hon">Honorarios base (MXN)</label><input id="cg-hon" className="clp-rc-input tabular-nums" inputMode="decimal" disabled={!editable} value={form.honorariosBase} onChange={(e) => setForm({ ...form, honorariosBase: e.target.value })} /></div>
         <div className="clp-rf"><label htmlFor="cg-iva">IVA sobre honorarios <span className="clp-rf-opc">0.16 = 16%</span></label><input id="cg-iva" className="clp-rc-input tabular-nums" inputMode="decimal" disabled={!editable} value={form.ivaHonorarios} onChange={(e) => setForm({ ...form, ivaHonorarios: e.target.value })} /></div>
@@ -379,7 +358,7 @@ function CuentaGastos({ datos, editable }: { datos: DatosConfiguracion["agencia"
       <div className="clp-cfg-conceptos">
         <div className="clp-perm-gt">Cómo se arma la cuenta</div>
         <ul>
-          <li><b>Pagos hechos por cuenta del cliente</b><span>Costos de proveedores (por paso) y contribuciones del pedimento.</span></li>
+          <li><b>Pagos hechos por cuenta del cliente</b><span>Pagos a terceros y contribuciones del pedimento.</span></li>
           <li><b>Servicios de la agencia</b><span>Honorarios del agente aduanal más su IVA.</span></li>
         </ul>
       </div>

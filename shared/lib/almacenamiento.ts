@@ -1,9 +1,9 @@
 import 'server-only'
 
 import { randomUUID } from 'node:crypto'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { put } from '@vercel/blob'
+import { get, put } from '@vercel/blob'
 import { ErrorNegocio } from './resultado'
 
 export const TAMANO_MAXIMO_BYTES = 5 * 1024 * 1024
@@ -19,26 +19,57 @@ export function validarPdf(archivo: unknown): File {
   return archivo
 }
 
+/** Prefijo de la ruta protegida que entrega los archivos (revisa la sesión antes). */
+export const RUTA_ARCHIVOS = '/api/archivos/'
+
+/** Carpeta local fuera de public/: en desarrollo, sin token, los archivos no se sirven sin sesión. */
+export const CARPETA_LOCAL = path.join(process.cwd(), 'almacen')
+
+/** Ruta interna válida: segmentos con letras, números, punto, guion y guion bajo (sin «..»). */
+export function rutaValida(ruta: string): boolean {
+  return ruta.length > 0 && ruta.length <= 400 && ruta.split('/').every((s) => /^[a-zA-Z0-9._-]+$/.test(s) && s !== '.' && s !== '..')
+}
+
 /**
- * Guarda el archivo y devuelve su URL. Usa Vercel Blob cuando hay token; en desarrollo,
- * sin token, lo guarda en public/uploads para poder probar sin tocar el almacenamiento real.
+ * Guarda el archivo como privado y devuelve la dirección con la que se abre en el sistema
+ * (`/api/archivos/...`, que exige sesión). Con token va a Vercel Blob (almacén privado); en desarrollo,
+ * sin token, a la carpeta `almacen/` fuera de public.
  */
 export async function guardarArchivo(archivo: File, carpeta: string, prefijo: string): Promise<string> {
   const nombre = archivo.name.replace(/[^a-zA-Z0-9._-]/g, '_').toLowerCase()
   const ruta = `${slug(carpeta)}/${slug(prefijo)}-${randomUUID()}-${nombre}`
-  const token = process.env.BLOB_READ_WRITE_TOKEN
-
-  if (token) {
-    const blob = await put(ruta, archivo, { access: 'public', token, contentType: archivo.type || 'application/pdf' })
-    return blob.url
-  }
-
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('BLOB_READ_WRITE_TOKEN no está configurado.')
-  }
-
-  const destino = path.join(process.cwd(), 'public', 'uploads', ruta)
-  await mkdir(path.dirname(destino), { recursive: true })
-  await writeFile(destino, Buffer.from(await archivo.arrayBuffer()))
-  return `/uploads/${ruta}`
+  await guardarBytes(ruta, archivo, archivo.type || 'application/pdf')
+  return RUTA_ARCHIVOS + ruta
 }
+
+/** Escribe el contenido en el almacén privado (Blob o carpeta local) con esa ruta interna. */
+export async function guardarBytes(ruta: string, contenido: Blob | Buffer, tipo: string): Promise<void> {
+  const token = process.env.BLOB_READ_WRITE_TOKEN
+  if (token) {
+    await put(ruta, contenido, { access: 'private', token, contentType: tipo, addRandomSuffix: false, allowOverwrite: true })
+    return
+  }
+  if (process.env.NODE_ENV === 'production') throw new Error('BLOB_READ_WRITE_TOKEN no está configurado.')
+  const destino = path.join(CARPETA_LOCAL, ruta)
+  await mkdir(path.dirname(destino), { recursive: true })
+  await writeFile(destino, contenido instanceof Blob ? Buffer.from(await contenido.arrayBuffer()) : contenido)
+}
+
+/** Lee un archivo del almacén privado: su contenido y tipo, o null si no existe. */
+export async function leerArchivo(ruta: string): Promise<{ cuerpo: ReadableStream | Buffer; tipo: string; tamano: number | null } | null> {
+  const token = process.env.BLOB_READ_WRITE_TOKEN
+  if (token) {
+    const r = await get(ruta, { access: 'private', token })
+    if (!r || r.statusCode !== 200 || !r.stream) return null
+    return { cuerpo: r.stream, tipo: r.blob.contentType ?? 'application/octet-stream', tamano: r.blob.size ?? null }
+  }
+  try {
+    const b = await readFile(path.join(CARPETA_LOCAL, ruta))
+    return { cuerpo: b, tipo: tipoPorExtension(ruta), tamano: b.length }
+  } catch {
+    return null
+  }
+}
+
+const TIPOS: Record<string, string> = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' }
+const tipoPorExtension = (ruta: string) => TIPOS[ruta.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream'

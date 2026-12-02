@@ -1,0 +1,167 @@
+/* =====================================================================
+   Ficha de 1 registro igual a la maqueta (Clientes, Proveedores, Operaciones y Usuarios)
+   ===================================================================== */
+@layer components {
+  /* Eliminar siempre a la vista en la ficha completa (en las demás aparece al pasar el cursor). */
+  .clp-mc-full .clp-btn-eliminar { opacity: 1; }
+  /* Operación (1 ficha): títulos de sección y datos con las medidas de la maqueta. */
+  .clp-opc-full:not(.clp-opc-media) .clp-mm-t { font-size: 12px; letter-spacing: 0.04em; }
+  .clp-opc-full:not(.clp-opc-media) .clp-fx-fila b { font-size: 15.5px; }
+  .clp-opf-vacio { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px 20px; border: 1.5px dashed #D5DCE8; border-radius: 12px; text-align: center; color: var(--color-texto-tenue); }
+  .clp-opf-vacio small { font-size: 14px; }
+  .clp-opc-full:not(.clp-opc-media) .clp-opf-mov { padding: 14px 18px; }
+  .clp-opf-mov span { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; color: var(--color-texto-suave); }
+  .clp-opc-full:not(.clp-opc-media) .clp-opf-mov span { display: block; }
+}
+@layer components {
+  /* Último movimiento: fecha, acción y referencia repartidas en el recuadro, como en la maqueta. */
+  .clp-fx-crece > .clp-opf-mov { justify-content: space-evenly; }
+  .clp-fx-crece > .clp-opf-mov > * { display: block; flex: none; }
+  /* Permisos: todas las filas caben en el recuadro; se reparten el alto disponible. */
+  .clp-mc-full .clp-fx-permisos > .clp-fx-check { min-height: 0; flex: 1 1 0; padding-top: 0; padding-bottom: 0; }
+}
+
+/* Ficha de 1 registro en pantallas bajas (laptop de 13"): la maqueta se dibuja a 1720×1080 y se encoge;
+   aquí la ficha conserva el diseño pero compacta márgenes, cifras y filas para que todo quepa sin scroll. */
+@media (min-width: 1024px) and (max-height: 960px) {
+  @layer components {
+    main:has(.clp-mgrid.ad1 > .clp-mc-full, .clp-opg.g1) .clp-cli-tabla { margin-top: 12px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mcf-head { padding: 14px 28px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mcf-head .clp-av { width: 48px; height: 48px; font-size: 16px; border-radius: 13px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mcf-head h3 { font-size: 20px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mcf-body { padding: 14px 28px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mcf-body:has(> .clp-fx-stats) { gap: 14px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-stat { gap: 2px; padding: 8px 16px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-stat b { font-size: 20px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-stat small { font-size: 12px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mm-t { margin-bottom: 6px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mcf-acc { padding: 10px 28px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-fila { padding-top: 4px; padding-bottom: 4px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-check { padding-top: 6px; padding-bottom: 6px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-act li { padding: 7px 14px; gap: 1px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-prep { gap: 6px; padding: 10px 14px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-prep-h { padding-bottom: 6px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-prep-ico { width: 30px; height: 30px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-prep-lista .clp-fx-check { padding: 1px 2px; }
+    /* Operación */
+    .clp-opg.g1 .clp-opc.clp-opc-full { gap: 10px; padding-bottom: 10px; }
+    .clp-opg.g1 .clp-opc-full .clp-opf-head { padding-top: 12px; padding-bottom: 10px; }
+    .clp-opg.g1 .clp-opc-full .clp-opf-ico { width: 48px; height: 48px; border-radius: 13px; }
+    .clp-opg.g1 .clp-opc-full .clp-opf-id h3 { margin: 1px 0 3px; font-size: 19px; }
+    .clp-opg.g1 .clp-opc-full .clp-fx-stat { gap: 2px; padding: 7px 16px; }
+    .clp-opg.g1 .clp-opc-full .clp-fx-stat b { font-size: 19px; }
+    .clp-opg.g1 .clp-opc-full .clp-fx-stat small { font-size: 12px; }
+    .clp-opg.g1 .clp-opc-full .clp-opf-etapas li { padding-top: 1px; padding-bottom: 1px; font-size: 13.5px; }
+    .clp-opg.g1 .clp-opc-full .clp-opf-sig, .clp-opg.g1 .clp-opc-full .clp-opf-mov { padding: 8px 16px; gap: 3px; }
+    .clp-opg.g1 .clp-opc-full .clp-opf-vacio { padding: 8px 16px; }
+    .clp-opg.g1 .clp-opc-full .clp-opc-pie { padding-top: 8px; }
+  }
+}
+/* Pantallas aún más bajas (laptop de 13", 920 px o menos): un escalón más compacto. */
+@media (min-width: 1024px) and (max-height: 920px) {
+  @layer components {
+    main:has(.clp-mgrid.ad1 > .clp-mc-full, .clp-opg.g1) .clp-cli-tabla { margin-top: 10px; }
+    main:has(.clp-mgrid.ad1 > .clp-mc-full, .clp-opg.g1) .clp-alt-pag { padding-top: 10px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mcf-head { padding: 9px 26px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mcf-head .clp-av { width: 42px; height: 42px; font-size: 15px; border-radius: 11px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mcf-head h3 { margin-top: 1px; font-size: 18px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mcf-body { padding: 10px 26px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mcf-body:has(> .clp-fx-stats) { gap: 10px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-stats { gap: 12px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-stat { flex-direction: row; align-items: baseline; gap: 8px; padding: 7px 14px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-stat b { font-size: 18px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mm-t { margin-bottom: 4px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-col { gap: 6px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mcf-acc { padding: 7px 26px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mcf-acc .clp-btn { min-height: 34px; padding-top: 5px; padding-bottom: 5px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-fila { padding-top: 2px; padding-bottom: 2px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-check { padding-top: 3px; padding-bottom: 3px; font-size: 13.5px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-act li { padding: 5px 14px; font-size: 13.5px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-prep { gap: 4px; padding: 8px 12px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-prep-h { gap: 10px; padding-bottom: 4px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-prep-ico { width: 26px; height: 26px; border-radius: 8px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-prep-ico svg { width: 14px; height: 14px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-prep-lista .clp-fx-check { padding: 0 2px; font-size: 13px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-prep-cta { padding-top: 4px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-ct { padding-top: 5px; padding-bottom: 5px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-chips span { padding: 3px 12px; font-size: 13.5px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-doc { gap: 12px; padding: 8px 14px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-doc-ico { width: 36px; height: 42px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fxs-t { padding-top: 8px; padding-bottom: 8px; }
+    .clp-opg.g1 .clp-opc.clp-opc-full { gap: 8px; }
+    .clp-opg.g1 .clp-opc-full .clp-fx-stat { flex-direction: row; align-items: baseline; gap: 8px; padding: 6px 14px; }
+    .clp-opg.g1 .clp-opc-full .clp-fx-stat b { font-size: 18px; }
+    .clp-opg.g1 .clp-opc-full .clp-fx-fila { padding-top: 2px; padding-bottom: 2px; }
+    .clp-opg.g1 .clp-opc-full .clp-fx-col { gap: 6px; }
+  }
+}
+/* Laptop chica (800 px de alto): último ajuste para que la ficha de cliente quepa completa. */
+@media (min-width: 1024px) and (max-height: 820px) {
+  @layer components {
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mcf-head { padding-top: 6px; padding-bottom: 6px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mcf-body { padding-top: 8px; padding-bottom: 8px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mcf-body:has(> .clp-fx-stats) { gap: 8px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-stat { padding-top: 5px; padding-bottom: 5px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mcf-acc { padding-top: 5px; padding-bottom: 5px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-mm-t { margin-bottom: 2px; }
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-prep { gap: 3px; }
+    /* El folio ya está en el encabezado de la ficha. */
+    .clp-mgrid.ad1 .clp-mc-full:not(.clp-mp-full) .clp-fx-prep-h small { display: none; }
+    .clp-opg.g1 .clp-opc-full .clp-opf-mov { gap: 1px; padding-top: 5px; padding-bottom: 5px; }
+    .clp-opg.g1 .clp-opc-full .clp-opf-mov span { display: none; }
+  }
+}
+
+/* «Preparación para operar» (cliente sin operaciones): todo en azul, el mismo punto en cada requisito
+   y a la derecha lo cumplido o lo que le falta. */
+@layer components {
+  :where(.clp-mc-full) .clp-fx-prep-ico { background: #EAF0FC; color: var(--color-aduanaBlue); }
+  :where(.clp-mc-full) .clp-fx-prep-t b, :where(.clp-mc-full) .clp-fx-prep-t b.pen { color: var(--color-aduanaBlue); }
+  :where(.clp-mc-full) .clp-fx-prep-barra { background: #E3EAF8; }
+  :where(.clp-mc-full) .clp-fx-prep-barra i, :where(.clp-mc-full) .clp-fx-prep-barra.pen i { background: var(--color-aduanaBlue); }
+  :where(.clp-mc-full) .clp-fx-prep-lista .clp-fx-req { grid-template-columns: 22px minmax(0, 1fr) auto; color: var(--color-texto); }
+  :where(.clp-mc-full) .clp-fx-prep-lista .clp-fx-req i { display: grid; width: 22px; height: 22px; place-items: center; border-radius: 50%; background: #EAF0FC; }
+  :where(.clp-mc-full) .clp-fx-prep-lista .clp-fx-req i::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--color-aduanaBlue); }
+  :where(.clp-mc-full) .clp-fx-prep-lista .clp-fx-req span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :where(.clp-mc-full) .clp-fx-prep-lista .clp-fx-req b { font-size: 12.5px; font-weight: 500; white-space: nowrap; color: var(--color-texto-suave); }
+  :where(.clp-mc-full) .clp-fx-prep-lista .clp-fx-req.falta b { font-weight: 600; color: var(--color-aduanaBlue); }
+  /* Ficha horizontal (poco espacio): solo lo que le falta. */
+  .clp-mc-hor .clp-fx-prep-lista .clp-fx-req.si { display: none; }
+}
+
+/* Las fichas nunca tienen scroll interno: su contenido se acomoda (y, si hace falta, el bloque se encoge con useSinRecorte). */
+@layer components {
+  .clp-mcard .clp-mm-body, .clp-mc-full .clp-mcf-body, .clp-mgrid.ad1 .clp-mcard.clp-mc-full .clp-mcf-body { overflow: hidden; }
+  :where(.clp-mc-full) .clp-fxs.s6 { overflow: hidden; }
+}
+/* Ficha horizontal (4 registros) en pantallas bajas: la preparación muestra solo su avance y lo que falta
+   (el recuadro entero sigue abriendo una operación nueva). */
+@media (min-width: 1024px) and (max-height: 920px) {
+  @layer components {
+    .clp-mc-hor .clp-fx-prep-h, .clp-mc-hor .clp-fx-prep-cta { display: none; }
+    .clp-mc-hor .clp-fx-prep.clp-fx-prep-ir { justify-content: flex-start; gap: 5px; padding: 7px 12px; }
+    .clp-mc-hor .clp-fx-prep-lista .clp-fx-req { padding: 1px 2px; }
+  }
+}
+@media (min-width: 1024px) and (max-height: 920px) {
+  @layer components {
+    /* Cliente que ya cumple todo: en lugar del recuadro vacío se ve «Listo para Operar». */
+    .clp-mc-hor .clp-fx-prep:has(.clp-fx-prep-listo) .clp-fx-prep-h { display: flex; padding-bottom: 0; border-bottom: 0; }
+    .clp-mc-hor .clp-fx-prep:has(.clp-fx-prep-listo) .clp-fx-prep-h small { display: none; }
+  }
+}
+@media (min-width: 1024px) and (max-height: 920px) {
+  @layer components {
+    /* Fichas de 2 a 4 registros: la preparación pierde lo repetido (el folio ya está arriba y el pie trae
+       «Nueva Operación»), para que la ficha casi no tenga que encogerse. */
+    .clp-mc-media .clp-fx-prep-h small, .clp-mc-media .clp-fx-prep-cta { display: none; }
+    .clp-mc-media .clp-fx-prep.clp-fx-prep-ir, .clp-mc-media .clp-fx-prep { gap: 5px; padding: 8px 12px; }
+    .clp-mc-media .clp-fx-prep-h { gap: 8px; padding-bottom: 5px; }
+    .clp-mc-media .clp-fx-prep-ico { width: 26px; height: 26px; border-radius: 8px; }
+    .clp-mc-media .clp-fx-prep-ico svg { width: 14px; height: 14px; }
+    .clp-mc-media .clp-fx-prep-lista .clp-fx-req { padding: 1px 2px; }
+    .clp-mc-media .clp-fx-prep-lista .clp-fx-req i { width: 18px; height: 18px; }
+  }
+}
+/* Solo durante la medición de useSinRecorte (no llega a pintarse): sin desplazamientos de las entradas animadas. */
+.clp-midiendo, .clp-midiendo * { transform: none !important; translate: none !important; scale: none !important; }

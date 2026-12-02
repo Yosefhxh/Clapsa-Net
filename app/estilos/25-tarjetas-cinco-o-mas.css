@@ -1,0 +1,129 @@
+/* =====================================================================
+   Tarjetas de 5 o más (Clientes y Proveedores): avatar junto al nombre, bloques que se reparten el alto
+   y pie con 3 datos en columnas.
+   ===================================================================== */
+@layer components {
+  .clp-mcard.clp-mc5 { justify-content: space-between; gap: 12px; padding: 18px 20px; }
+  .clp-mc5-h { display: flex; min-width: 0; align-items: center; gap: 12px; }
+  .clp-mc5-h .clp-av { flex-shrink: 0; }
+  .clp-mc5-id { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+  .clp-mc5-id .clp-mc-nom { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .clp-mc5-id small { font-size: 12.5px; color: var(--color-texto-tenue); }
+  .clp-mc5-h .clp-mc-der { display: flex; flex-shrink: 0; align-items: center; gap: 6px; margin-left: auto; align-self: flex-start; }
+  .clp-mc5-cuerpo { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; justify-content: space-between; gap: 10px; }
+  .clp-mc5-ren { display: flex; min-width: 0; align-items: center; gap: 8px; font-size: 13px; color: var(--color-texto-suave); }
+  .clp-mc5-ren svg { width: 15px; height: 15px; flex-shrink: 0; color: #8F9AB3; }
+  .clp-mc5-ren span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .clp-mc5-ren em { font-style: normal; color: var(--color-texto-tenue); }
+  .clp-mc5-contacto { display: flex; flex-direction: column; gap: 5px; }
+  .clp-mc5-bloque { display: flex; flex-direction: column; gap: 6px; }
+  .clp-mc5-t { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--color-texto-tenue); }
+  .clp-mc5-op { display: flex; flex-direction: column; gap: 8px; padding: 9px 12px; border: 1px solid var(--color-linea); border-radius: 10px; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+  .clp-mc5-op:is(:hover, :focus-visible) { border-color: #BFCCEB; background: #F9FBFF; outline: none; }
+  .clp-mc5-op-h { display: flex; min-width: 0; align-items: center; gap: 8px; }
+  .clp-mc5-op-h > b { font-size: 13.5px; font-weight: 700; white-space: nowrap; color: var(--color-titulo); }
+  .clp-mc5-op-h .clp-pill { margin-left: auto; overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+  .clp-mc5-op-av { display: flex; align-items: center; gap: 10px; }
+  .clp-mc5-op-av .clp-opc-segs { flex: 1; }
+  .clp-mc5-op-av small { font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--color-aduanaBlue); }
+  .clp-mc5-vacio { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1.5px dashed #D5DCE8; border-radius: 10px; font-size: 13px; color: var(--color-texto-tenue); }
+  .clp-mc5-vacio .clp-fx-link { all: unset; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--color-aduanaBlue); }
+  .clp-mc5-vacio .clp-fx-link:hover { text-decoration: underline; }
+  .clp-mc5-vacio .clp-fx-link svg { width: 13px; height: 13px; }
+  .clp-mc5-serv { display: flex; flex-direction: column; padding: 4px 12px; border: 1px solid var(--color-linea); border-radius: 10px; }
+  .clp-mc5-serv > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid var(--color-linea-suave); font-size: 13px; color: var(--color-texto); }
+  .clp-mc5-serv > div:first-child { border-top: 0; }
+  .clp-mc5-serv > div span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .clp-mc5-serv b { font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--color-titulo); }
+  .clp-mc5-serv small { padding: 3px 0 2px; font-size: 12px; color: var(--color-texto-tenue); }
+  .clp-mc5-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .clp-mc5-chips span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border: 1px solid #E3E8F1; border-radius: 99px; background: #F7F9FC; font-size: 12px; font-weight: 600; color: var(--color-texto-suave); }
+  .clp-mc5-chips span svg { width: 12px; height: 12px; }
+  .clp-mc5-chips span b { font-size: 12px; font-weight: 800; }
+  .clp-mc5-chips span.ok svg { color: #23805F; stroke-width: 3; }
+  .clp-mc5-chips span.pen { border-color: #F2DDB4; background: #FDF8EE; color: #8F5A0A; }
+  .clp-mc5-chips span.pen b { color: #B26A12; }
+  .clp-mc5-chips span.neu svg { color: #8F9AB3; }
+  .clp-mc5-chips span em { font-style: normal; color: var(--color-texto-tenue); }
+  .clp-mc5-pie { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 10px; border-top: 1px solid var(--color-linea-suave); }
+  .clp-mc5-pie > div { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+  .clp-mc5-pie > div:nth-child(2) { align-items: center; text-align: center; }
+  .clp-mc5-pie > div:last-child { align-items: flex-end; text-align: right; }
+  .clp-mc5-pie small { font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--color-texto-tenue); }
+  .clp-mc5-pie b { overflow: hidden; font-size: 13.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; color: var(--color-titulo); }
+
+  /* Operaciones · 5 o más: una columna con avance, próximo paso y documentos. */
+  .clp-opc.clp-opc-5 { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+  .clp-opc-5 .clp-opc-cli small { white-space: nowrap; }
+  .clp-op5-bloque { display: flex; flex-direction: column; gap: 5px; }
+  .clp-op5-docs { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; }
+  .clp-op5-docs small { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; color: var(--color-texto-suave); }
+  .clp-op5-docs small svg { width: 13px; height: 13px; }
+  .clp-opc-5 .clp-opc-pie { align-items: center; gap: 8px; }
+  .clp-opc-5 .clp-opc-pie .clp-opc-del { width: 30px; height: 30px; margin: 0; border-radius: 8px; opacity: 1; }
+  .clp-opc-5 .clp-opc-pie .clp-opc-del:hover { background: #FBEDEB; }
+}
+@media (min-width: 1024px) and (max-height: 920px) {
+  @layer components {
+    /* 6 a 8 tarjetas en pantallas bajas: el bloque del medio se oculta antes de encogerlas (se ve al abrirlas). */
+    .clp-mgrid:has(> .clp-mc5:nth-child(6)) .clp-mc5-bloque { display: none; }
+    .clp-opg:has(> .clp-opc-5:nth-child(6)) .clp-op5-sig { display: none; }
+  }
+}
+@media (min-width: 1024px) and (max-height: 920px) {
+  @layer components {
+    /* Tarjetas de 5 o más en pantallas bajas: mismos bloques, más juntos, para no tener que encogerlas. */
+    .clp-mcard.clp-mc5 { gap: 6px; padding: 11px 16px; }
+    .clp-mc5-h .clp-av { width: 36px; height: 36px; font-size: 13px; border-radius: 10px; }
+    .clp-mc5-cuerpo { gap: 6px; }
+    .clp-mc5-bloque { gap: 4px; }
+    .clp-mc5-op { gap: 5px; padding: 6px 10px; }
+    .clp-mc5-vacio { padding: 6px 10px; }
+    .clp-mc5-serv { padding: 1px 10px; }
+    .clp-mc5-serv > div { padding: 3px 0; }
+    .clp-mc5-chips span { padding: 1px 8px; }
+    .clp-mc5-pie { padding-top: 6px; }
+    .clp-opc.clp-opc-5 { gap: 6px; }
+    .clp-opc-5 .clp-op5-bloque { gap: 3px; }
+    /* Sin los títulos «Avance» y «Próximo paso»: la barra y el texto se explican solos. */
+    .clp-opc-5 .clp-op5-bloque > .clp-op4-t { display: none; }
+    .clp-opc-5 .clp-opc-cli .clp-av { width: 30px; height: 30px; font-size: 11px; }
+  }
+}
+
+/* Clientes · tarjetas de 5 o más: «Sin operaciones todavía» mide lo mismo que el recuadro de la operación,
+   con su contenido en dos renglones. */
+@layer components {
+  .clp-mc5-op, .clp-mc5 .clp-mc5-vacio { box-sizing: border-box; min-height: 68px; }
+  .clp-mc5 .clp-mc5-bloque .clp-mc5-vacio { flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; }
+}
+@media (min-width: 1024px) and (max-height: 920px) {
+  @layer components {
+    .clp-mc5-op, .clp-mc5 .clp-mc5-vacio { min-height: 58px; }
+    .clp-mc5 .clp-mc5-bloque .clp-mc5-vacio { gap: 4px; }
+  }
+}
+
+/* Clientes · 5 o más: «Sin operaciones todavía» con el mismo acomodo que la operación (identidad arriba,
+   barra abajo): ícono, título y «Registrar operación»; debajo la preparación con su avance. */
+@layer components {
+  .clp-mc5 .clp-mc5-bloque .clp-mc5-vacio.clp-mc5-sinop { align-items: stretch; justify-content: center; gap: 8px; padding: 9px 12px; color: var(--color-texto-suave); }
+  .clp-mc5-sinop .clp-mc5-op-h > b { font-size: 13.5px; font-weight: 600; color: var(--color-titulo); }
+  .clp-mc5-sinop .clp-mc5-op-h .clp-fx-link { margin-left: auto; white-space: nowrap; }
+  .clp-mc5-sinop-ico { display: grid; width: 22px; height: 22px; flex-shrink: 0; place-items: center; border-radius: 6px; background: #EEF1F6; color: #8F9AB3; }
+  .clp-mc5-sinop-ico svg { width: 13px; height: 13px; }
+  .clp-mc5-sinop-t { font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; color: var(--color-texto-tenue); }
+  .clp-mc5-sinop-barra { display: block; height: 6px; flex: 1; overflow: hidden; border-radius: 99px; background: #E3EAF8; }
+  .clp-mc5-sinop-barra i { display: block; height: 100%; border-radius: 99px; background: var(--color-aduanaBlue); }
+}
+@media (min-width: 1024px) and (max-height: 920px) {
+  @layer components {
+    .clp-mc5 .clp-mc5-bloque .clp-mc5-vacio.clp-mc5-sinop { gap: 5px; padding: 6px 10px; }
+  }
+}
+/* «Sin operaciones todavía» se marca en azul al pasar el cursor, como el recuadro de la operación. */
+@layer components {
+  .clp-mc5 .clp-mc5-bloque .clp-mc5-vacio.clp-mc5-sinop.ir { cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+  .clp-mc5 .clp-mc5-bloque .clp-mc5-vacio.clp-mc5-sinop.ir:is(:hover, :focus-visible) { border-color: #BFCCEB; background: #F9FBFF; outline: none; }
+  .clp-mc5-sinop.ir:is(:hover, :focus-visible) .clp-fx-link { text-decoration: underline; }
+}

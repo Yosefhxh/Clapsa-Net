@@ -1,0 +1,35 @@
+/* =====================================================================
+   Registro como la maqueta: barra en una línea, viaje de entrada y salida, esqueleto
+   ===================================================================== */
+@layer components {
+  /* Barra en una sola línea (op-barra.rcb de la maqueta). */
+  .clp-rc-barra.clp-rcb { gap: 0; justify-content: flex-start; margin-bottom: 0; padding: 14px 16px; background: #fff; }
+  .clp-rcb > .clp-ob3-volver { margin-right: 6px; }
+  .clp-rcb > .clp-ob3-i:not(.clp-ob3-ref) { flex-grow: 1; justify-content: center; text-align: center; }
+  .clp-rcb .clp-ob3-i b { font-weight: inherit; }
+  .clp-rcb .clp-ob3-ref b { font-weight: 700; }
+  .clp-rcb .clp-ob3-cli b { font-weight: 600; color: var(--color-titulo); }
+  .clp-rcb .clp-ob3-suave b.clp-mono { font-size: 1rem; color: var(--color-texto); }
+  .clp-rcb .clp-rcf-pend { font-family: inherit; font-weight: 500 !important; color: #A3ADBF !important; }
+  .clp-rcb .clp-rcf-av { display: inline-flex; flex-shrink: 0; }
+  .clp-rcb .clp-rcf-av .clp-av { width: 32px; height: 32px; border-radius: 9px; font-size: 0.78rem; }
+  .clp-rcb > .clp-pill { flex-shrink: 0; margin-left: 20px; padding: 7px 14px; font-size: 0.875rem; }
+  .clp-rcb-tag { display: inline-block; padding: 2px 7px; border-radius: 5px; background: var(--color-tinte); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.04em; color: var(--color-aduanaBlue); }
+  .clp-rc { gap: 16px; }
+
+  /* Con la entrada por partes el registro no usa su fundido propio: cada parte entra por su cuenta. */
+  .clp-rc[data-anim] { position: relative; opacity: 1; transform: none; transition: none; }
+
+  /* Ficha recién guardada: primero esqueleto 0.9 s y luego se revela resaltada. */
+  :is(.clp-mcard, .clp-opc).nueva { animation: clp-ficha-cargando 0.9s linear, clp-tarjeta-nueva 1.8s var(--ease-clp) 0.9s backwards; }
+  :is(.clp-mcard, .clp-opc).nueva > * { animation: clp-ficha-oculta 0.9s step-end; }
+
+  @media (prefers-reduced-motion: reduce) {
+    :is(.clp-mcard, .clp-opc).nueva, :is(.clp-mcard, .clp-opc).nueva > * { animation: none !important; }
+  }
+}
+@keyframes clp-ficha-cargando { from, to { background: linear-gradient(90deg, #EEF2F7 0%, #F8FAFC 40%, #EEF2F7 80%) 0 0 / 200% 100%; border-color: var(--color-linea); box-shadow: none; } }
+@keyframes clp-ficha-oculta { from { visibility: hidden; } to { visibility: visible; } }
+@layer components {
+  .clp-ro-obs { min-height: 88px; padding-top: 10px; padding-bottom: 10px; resize: vertical; line-height: 1.45; }
+}

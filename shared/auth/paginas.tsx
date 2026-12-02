@@ -21,7 +21,7 @@ export function SinPermiso() {
   return (
     <div className="clp-card mx-auto mt-10 max-w-lg p-8 text-center">
       <ShieldAlert className="mx-auto h-10 w-10 text-aduanaBlue" aria-hidden />
-      <h1 className="clp-page-title mt-3">No tienes acceso a esta sección</h1>
+      <h1 className="clp-page-title mt-3">No Tienes Acceso a Esta Sección</h1>
       <p className="clp-page-sub mt-2 text-sm">Pide a un administrador que revise tu rol en Usuarios.</p>
     </div>
   )

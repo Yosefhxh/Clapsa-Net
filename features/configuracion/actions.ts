@@ -1,13 +1,12 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { HitoOperativo, RequisitoDocumento, TipoDocumento, TipoUsuario } from '@prisma/client';
+import { TipoUsuario } from '@prisma/client';
 import { z } from 'zod';
 import prisma from '@/shared/lib/prisma';
 import { ErrorAutorizacion, requerirUsuario } from '@/shared/auth/session';
 import { esPermiso, PERMISOS, PERMISOS_BASE } from '@/shared/auth/permisos';
 import { ejecutar, ErrorNegocio, type Resultado } from '@/shared/lib/resultado';
-import { PASOS_ESENCIALES } from './reglas';
 
 function validar<T>(esquema: z.ZodType<T>, datos: unknown): T {
   const r = esquema.safeParse(datos);
@@ -63,42 +62,6 @@ export async function activarAduanaAction(id: number, activa: boolean): Promise<
     refrescar();
     return undefined;
   }, activa ? 'Aduana activada.' : 'Aduana desactivada: ya no aparece en operaciones nuevas.');
-}
-
-const esquemaPaso = z.object({
-  nombre: z.string().trim().min(2, 'El nombre del paso es obligatorio.').max(60),
-  descripcion: opcional,
-  slaHoras: z.number().int().min(1, 'El SLA es de al menos 1 hora.').max(2000).nullable(),
-  activo: z.boolean(),
-});
-
-export async function guardarPasoAction(clave: HitoOperativo, datos: z.input<typeof esquemaPaso>): Promise<Resultado> {
-  return ejecutar('guardarPaso', async () => {
-    await requerirUsuario('configuracion.editar');
-    if (!Object.values(HitoOperativo).includes(clave)) throw new ErrorNegocio('Paso no válido.');
-    const d = validar(esquemaPaso, datos);
-    if (!d.activo && PASOS_ESENCIALES.includes(clave)) throw new ErrorNegocio('Este paso es parte esencial del proceso y no se puede desactivar.');
-    await prisma.paso.update({ where: { clave }, data: d });
-    refrescar();
-    return undefined;
-  }, 'Paso actualizado.');
-}
-
-const esquemaDocumento = z.object({
-  nombre: z.string().trim().min(1, 'El nombre es obligatorio.').max(40),
-  descripcion: opcional,
-  requisitoImpo: z.enum(RequisitoDocumento),
-  requisitoExpo: z.enum(RequisitoDocumento),
-});
-
-export async function guardarDocumentoAction(tipo: TipoDocumento, datos: z.input<typeof esquemaDocumento>): Promise<Resultado> {
-  return ejecutar('guardarDocumento', async () => {
-    await requerirUsuario('configuracion.editar');
-    if (!Object.values(TipoDocumento).includes(tipo)) throw new ErrorNegocio('Documento no válido.');
-    await prisma.documentoConfig.update({ where: { tipo }, data: validar(esquemaDocumento, datos) });
-    refrescar();
-    return undefined;
-  }, 'Documento actualizado. Aplica a operaciones nuevas y a las que aún no lo tienen.');
 }
 
 const esquemaClave = z.object({

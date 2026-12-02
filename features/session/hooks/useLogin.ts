@@ -26,7 +26,7 @@ const INITIAL_ERRORS: LoginErrors = {
   password: "",
 };
 
-export function useLogin() {
+export function useLogin(antesDeEntrar?: () => void) {
   const router = useRouter();
   const [form, setForm] = useState<LoginFormState>(INITIAL_FORM);
   const [errors, setErrors] = useState<LoginErrors>(INITIAL_ERRORS);
@@ -72,6 +72,8 @@ export function useLogin() {
       }
 
       setForm(INITIAL_FORM);
+      // Animación de salida del login (el logo viaja al encabezado); no cambia el flujo de sesión.
+      antesDeEntrar?.();
       router.replace("/");
       router.refresh();
       return true;

@@ -6,25 +6,21 @@ interface MenuItemProps {
   label: string;
   icon: LucideIcon;
   isActive: boolean;
-  /** Punto de aviso con su texto (por ejemplo, "2 urgentes"). */
-  aviso?: { tono: "ambar" | "coral"; texto: string } | null;
 }
 
-export function MenuItem({ href, label, icon: Icon, isActive, aviso }: MenuItemProps) {
-  const etiqueta = aviso ? `${label} · ${aviso.texto}` : label;
+export function MenuItem({ href, label, icon: Icon, isActive }: MenuItemProps) {
   return (
-    <li className="shrink-0 md:w-11">
+    <li className="shrink-0 sm:w-11">
       <Link
         href={href}
-        className={`clp-nav-item justify-start py-2.5 pl-3 pr-3 space-x-3 md:h-11 md:justify-center md:space-x-0 md:p-0 ${isActive ? "clp-nav-item-activa" : ""}`}
+        className={`clp-nav-item justify-start py-2.5 pl-3 pr-3 space-x-3 sm:h-11 sm:justify-center sm:space-x-0 sm:p-0 ${isActive ? "clp-nav-item-activa" : ""}`}
       >
         <span className="relative inline-flex">
-          <Icon className="w-[18px] h-[18px] md:w-[25px] md:h-[25px]" />
-          {aviso ? <i className={`clp-punto-aviso ${aviso.tono}`} aria-hidden="true" /> : null}
+          <Icon className="w-[18px] h-[18px] sm:w-[25px] sm:h-[25px]" />
         </span>
-        <span className="font-medium text-sm md:sr-only">{etiqueta}</span>
-        <span aria-hidden="true" className="clp-nav-tip hidden md:block">
-          {etiqueta}
+        <span className="font-medium text-sm sm:sr-only">{label}</span>
+        <span aria-hidden="true" className="clp-nav-tip hidden sm:block">
+          {label}
         </span>
       </Link>
     </li>

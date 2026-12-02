@@ -1,0 +1,18 @@
+/* =====================================================================
+   Registro a tamaño fijo (escritorio): ocupa justo el alto del marco y no crece al cargar un documento.
+   La página nunca hace scroll; si en una pantalla baja los datos no caben, solo se desplaza su columna.
+   ===================================================================== */
+@layer components {
+  @media (min-width: 64rem) {
+    main:has(.clp-rc) { overflow: hidden; }
+    main div:has(.clp-rc) { min-height: 0; }
+    .clp-rc-split { grid-template-rows: minmax(0, 1fr); }
+    .clp-rc-der { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 3px 4px 3px 3px; margin: -3px -4px -3px -3px; }
+    .clp-rc-der > *, .clp-rc-der .clp-rc-card:last-of-type { flex-shrink: 0; overflow: visible; }
+    /* Si la columna se desplaza, Guardar y Cancelar quedan siempre a la vista. */
+    .clp-rc-der .clp-rc-acciones { position: sticky; bottom: -3px; z-index: 2; }
+  }
+  /* El aviso del RFC («✓ Persona moral») va a la derecha de su etiqueta: aparece sin mover el formulario. */
+  .clp-rc .clp-rf:has(> small.clp-rf-ayuda) { position: relative; }
+  .clp-rc .clp-rf > small.clp-rf-ayuda { position: absolute; top: 0; right: 0; max-width: 60%; overflow: hidden; line-height: inherit; text-overflow: ellipsis; white-space: nowrap; }
+}

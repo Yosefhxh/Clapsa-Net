@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { EstadoCatalogo, TipoCliente } from '@prisma/client';
 import { z } from 'zod';
 import prisma from '@/shared/lib/prisma';
-import { requerirUsuario } from '@/shared/auth/session';
+import { requerirAdministrador, requerirUsuario } from '@/shared/auth/session';
 import { guardarArchivo, validarPdf } from '@/shared/lib/almacenamiento';
 import { ejecutar, ErrorNegocio, type Resultado } from '@/shared/lib/resultado';
 import { generarSiguienteFolio } from '@/shared/utils/folios';
@@ -112,10 +112,13 @@ export async function cambiarEstadoClientes(ids: number[], estado: EstadoCatalog
 
 export async function eliminarCliente(id: number): Promise<Resultado> {
   return ejecutar('eliminarCliente', async () => {
-    await requerirUsuario('catalogos.eliminar');
-    const usos = await prisma.trafico.count({ where: { OR: [{ clienteId: id }, { importadorId: id }] } });
-    if (usos) throw new ErrorNegocio(`No se puede eliminar: el cliente tiene ${usos} operación(es) registradas.`);
-    await prisma.cliente.delete({ where: { id } });
+    await requerirAdministrador();
+    // Por ahora se permite aunque tenga operaciones: quedan sin cliente asignado (en espera de cliente).
+    await prisma.$transaction([
+      prisma.trafico.updateMany({ where: { clienteId: id }, data: { clienteId: null, importadorId: null } }),
+      prisma.trafico.updateMany({ where: { importadorId: id }, data: { importadorId: null } }),
+      prisma.cliente.delete({ where: { id } }),
+    ]);
     refrescar();
     return undefined;
   }, 'Cliente eliminado.');

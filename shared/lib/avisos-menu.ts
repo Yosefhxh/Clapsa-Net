@@ -18,14 +18,14 @@ export async function obtenerAvisosMenu(): Promise<AvisosMenu> {
   const limite = new Date(ahora.getTime() + DIAS_AVISO_ENCARGO * 86_400_000)
   const [encargosPorVencer, enReconocimiento, porPagar] = await Promise.all([
     prisma.cliente.count({ where: { estado: 'ACTIVO', encargoConferido: true, fechaVigenciaEncargo: { gte: ahora, lte: limite } } }),
-    prisma.trafico.count({ where: { cerradaEn: null, pasos: { some: { estado: 'RECONOCIMIENTO', paso: { clave: 'MODULACION' } } } } }),
+    // Proceso por etapas: semáforo rojo en reconocimiento, y glosa lista sin pago (importación).
+    prisma.trafico.count({ where: { cerradaEn: null, etapasEstado: { path: ['modulacion'], equals: 'rec' } } }),
     prisma.trafico.count({
       where: {
         cerradaEn: null,
-        AND: [
-          { pasos: { some: { estado: 'COMPLETADO', paso: { clave: 'DESPACHO_ADUANERO' } } } },
-          { pasos: { some: { estado: { not: 'COMPLETADO' }, paso: { clave: 'PAGO_CONTRIBUCIONES' } } } },
-        ],
+        tipoOperacion: 'IMPO',
+        etapasEstado: { path: ['glosa'], equals: 'ok' },
+        NOT: { etapasEstado: { path: ['pago'], equals: 'ok' } },
       },
     }),
   ])

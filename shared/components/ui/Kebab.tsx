@@ -7,7 +7,10 @@ export interface AccionKebab {
   icono: ReactNode;
   texto: string;
   peligro?: boolean;
-  alElegir: () => void;
+  /** Línea divisoria antes de esta acción (p. ej. «Eliminar», al final y aparte). */
+  separar?: boolean;
+  /** Recibe el botón de los 3 puntos, para colocar junto a él una confirmación. */
+  alElegir: (ancla: HTMLElement | null) => void;
 }
 
 /** Menú de 3 puntos. No deja pasar el clic a la tarjeta o fila que lo contiene. */
@@ -34,7 +37,7 @@ export function Kebab({ acciones, etiqueta = "Acciones" }: { acciones: AccionKeb
       {abierto ? (
         <div className="clp-menu-pop" role="menu">
           {acciones.map((a) => (
-            <button key={a.texto} type="button" role="menuitem" className={a.peligro ? "clp-menu-peligro" : ""} onClick={() => { setAbierto(false); a.alElegir(); }}>
+            <button key={a.texto} type="button" role="menuitem" className={`${a.peligro ? "clp-menu-peligro" : ""} ${a.separar ? "clp-menu-sep" : ""}`} onClick={() => { setAbierto(false); a.alElegir(raiz.current?.querySelector("button") ?? null); }}>
               {a.icono}
               {a.texto}
             </button>

@@ -2,7 +2,8 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, FileText, IdCard, Loader2, Pencil, Upload } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
+import { FileText, IdCard, Pencil, Upload } from "@/shared/components/ui/iconos";
 import type { TipoCliente } from "@prisma/client";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { MorphModal } from "@/shared/components/ui/MorphModal";
@@ -90,7 +91,7 @@ export function RegistroCliente({ tipoInicial, editando, forwarders, siguientesF
     : form.razonSocial.trim() && rfc.valido ? (editando ? { texto: "Cambios sin guardar", tono: "alerta" } : { texto: "Listo para guardar", tono: "ok" })
     : form.rfc && !rfc.valido ? { texto: "Revisa el RFC", tono: "alerta" }
     : form.razonSocial || form.rfc ? { texto: "Faltan datos", tono: "neutro" }
-    : { texto: "Sin constancia", tono: "neutro" };
+    : { texto: "Sin Constancia", tono: "neutro" };
 
   // Constancia de situación fiscal: llena razón social, RFC y domicilio con la extracción real.
   const procesar = async (archivo: File) => {
@@ -161,11 +162,11 @@ export function RegistroCliente({ tipoInicial, editando, forwarders, siguientesF
     <>
       <RegistroDividido
         avatar={form.razonSocial.trim() ? <Avatar key={form.razonSocial.trim().slice(0, 12)} texto={form.razonSocial} className="clp-rcf-entra" /> : <span className="clp-av clp-rcf-vacio"><IdCard aria-hidden /></span>}
+        folio={editando ? editando.folio : siguientesFolios[form.tipo]}
+        nombre={{ valor: form.razonSocial.trim(), vacio: "Razón social" }}
         datos={[
-          { etiqueta: "Folio", valor: editando ? editando.folio : siguientesFolios[form.tipo], mono: true },
-          { etiqueta: "Razón social", valor: form.razonSocial.trim(), vacio: "Por capturar", ancho: true },
-          { etiqueta: "RFC", valor: form.rfc.trim().toUpperCase(), mono: true },
-          { etiqueta: "Tipo", valor: directo ? "Directo" : "Forwarder" },
+          { etiqueta: "RFC", valor: form.rfc.trim().toUpperCase(), vacio: "por capturar", mono: true },
+          { valor: (directo ? "Directo" : "Forwarder") + (rfc.valido ? ` · Persona ${form.rfc.trim().length === 13 ? "física" : "moral"}` : "") },
         ]}
         estado={estadoBarra}
         editando={editando != null}
@@ -189,10 +190,10 @@ export function RegistroCliente({ tipoInicial, editando, forwarders, siguientesF
         )}
       >
         <div className={`clp-rc-card ${leyendo ? "escaneando" : ""}`}>
-          <div className="clp-rc-card-h"><h3>Datos fiscales</h3></div>
+          <div className="clp-rc-card-h"><h3>Datos Fiscales</h3></div>
           <div className="clp-rc-grid">
             <div className="clp-rf ancho" data-campo>
-              <label htmlFor="rc-razon">Razón social <em>*</em></label>
+              <label htmlFor="rc-razon">Razón Social <em>*</em></label>
               <div className={campo("razonSocial")}><input id="rc-razon" className="clp-rc-input" maxLength={200} placeholder="Nombre de la empresa o persona" value={form.razonSocial} onChange={(e) => set("razonSocial", e.target.value)} /></div>
             </div>
             <div className="clp-rf" data-campo>
@@ -201,8 +202,8 @@ export function RegistroCliente({ tipoInicial, editando, forwarders, siguientesF
               {form.rfc ? <small className={`clp-rf-ayuda ${rfc.valido ? "ok" : "mal"}`}>{rfc.valido ? `✓ Persona ${rfc.persona === "MORAL" ? "moral" : "física"}` : "RFC de 12 o 13 caracteres"}</small> : null}
             </div>
             <div className="clp-rf">
-              <label>Tipo de cliente</label>
-              <div className="clp-rc-seg" role="group" aria-label="Tipo de cliente">
+              <label>Tipo de Cliente</label>
+              <div className="clp-rc-seg" role="group" aria-label="Tipo de Cliente">
                 {(["DIRECTO", "FORWARDER"] as const).map((t) => (
                   <button key={t} type="button" aria-pressed={form.tipo === t} disabled={editando != null} title={editando ? "El tipo no se cambia al editar" : undefined} onClick={() => set("tipo", t)}>{t === "DIRECTO" ? "Directo" : "Forwarder"}</button>
                 ))}
@@ -211,7 +212,7 @@ export function RegistroCliente({ tipoInicial, editando, forwarders, siguientesF
             {directo ? (
               <>
                 <div className="clp-rf">
-                  <label htmlFor="rc-padron">Padrón de importadores</label>
+                  <label htmlFor="rc-padron">Padrón de Importadores</label>
                   <div className="clp-rf-in">
                     <select id="rc-padron" className="clp-rc-input" value={form.padron} onChange={(e) => set("padron", e.target.value)}>
                       <option value="">Sin verificar</option>
@@ -221,7 +222,7 @@ export function RegistroCliente({ tipoInicial, editando, forwarders, siguientesF
                   </div>
                 </div>
                 <div className="clp-rf">
-                  <label htmlFor="rc-fwd">Forwarder que lo atiende <span className="clp-rf-opc">Opcional</span></label>
+                  <label htmlFor="rc-fwd">Forwarder que lo Atiende <span className="clp-rf-opc">Opcional</span></label>
                   <div className="clp-rf-in">
                     <select id="rc-fwd" className="clp-rc-input" value={form.clientePadreId ?? ""} onChange={(e) => set("clientePadreId", e.target.value ? Number(e.target.value) : null)}>
                       <option value="">Ninguno</option>
@@ -232,16 +233,16 @@ export function RegistroCliente({ tipoInicial, editando, forwarders, siguientesF
               </>
             ) : null}
             <div className="clp-rf ancho clp-rc-encargo">
-              <label className="clp-rc-check"><input type="checkbox" checked={form.encargoConferido} onChange={(e) => set("encargoConferido", e.target.checked)} /> El cliente tiene encargo conferido vigente</label>
+              <label className="clp-rc-check"><input type="checkbox" checked={form.encargoConferido} onChange={(e) => set("encargoConferido", e.target.checked)} /> El Cliente Tiene Encargo Conferido Vigente</label>
               {form.encargoConferido ? (
                 <div className="clp-rc-vig">
                   <span className="clp-rc-vig-l">Vigente hasta</span>
-                  <div className="clp-rf-in"><input type="date" className="clp-rc-input" aria-label="Vigente hasta" title="Se avisa en el Home 30 días antes de que venza." value={form.fechaVigenciaEncargo} onChange={(e) => set("fechaVigenciaEncargo", e.target.value)} /></div>
+                  <div className="clp-rf-in"><input type="date" className="clp-rc-input" aria-label="Vigente Hasta" title="Se avisa en el Home 30 días antes de que venza." value={form.fechaVigenciaEncargo} onChange={(e) => set("fechaVigenciaEncargo", e.target.value)} /></div>
                   {editando ? (
                     <>
                       <input ref={archivoEncargo} type="file" accept="application/pdf,.pdf" className="sr-only" aria-label="PDF del encargo conferido"
                         onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; const fd = new FormData(); fd.set("file", f); encargo.ejecutar(() => subirEncargoAction(editando.id, fd)); e.target.value = ""; }} />
-                      {editando.pdfEncargoUrl ? <a className="clp-btn clp-btn-secondary clp-btn-sm" href={editando.pdfEncargoUrl} target="_blank" rel="noreferrer"><FileText className="h-4 w-4" />Ver encargo</a> : null}
+                      {editando.pdfEncargoUrl ? <a className="clp-btn clp-btn-secondary clp-btn-sm" href={editando.pdfEncargoUrl} target="_blank" rel="noreferrer"><FileText className="h-4 w-4" />Ver Encargo</a> : null}
                       <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" disabled={encargo.pendiente} onClick={() => archivoEncargo.current?.click()}>
                         {encargo.pendiente ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} {editando.pdfEncargoUrl ? "Reemplazar PDF" : "Subir PDF del encargo"}
                       </button>
@@ -254,10 +255,10 @@ export function RegistroCliente({ tipoInicial, editando, forwarders, siguientesF
         </div>
 
         <div className={`clp-rc-card ${leyendo ? "escaneando" : ""}`}>
-          <div className="clp-rc-card-h"><h3>Domicilio y contacto</h3></div>
+          <div className="clp-rc-card-h"><h3>Domicilio y Contacto</h3></div>
           <div className="clp-rc-grid">
             <div className="clp-rf ancho" data-campo>
-              <label htmlFor="rc-calle">Calle y número</label>
+              <label htmlFor="rc-calle">Calle y Número</label>
               <div className={campo("calle")}><input id="rc-calle" className="clp-rc-input" placeholder="Calle y número" value={form.calle} onChange={(e) => set("calle", e.target.value)} /></div>
             </div>
             <div className="clp-rf" data-campo>
@@ -270,15 +271,15 @@ export function RegistroCliente({ tipoInicial, editando, forwarders, siguientesF
               </div>
             </div>
             <div className="clp-rf" data-campo>
-              <label htmlFor="rc-cp">Código postal</label>
+              <label htmlFor="rc-cp">Código Postal</label>
               <div className={campo("codigoPostal")}><input id="rc-cp" className="clp-rc-input clp-mono" inputMode="numeric" maxLength={5} placeholder="00000" value={form.codigoPostal} onChange={(e) => set("codigoPostal", e.target.value.replace(/\D/g, ""))} /></div>
             </div>
             <div className="clp-rf ancho" data-campo>
-              <label htmlFor="rc-dom">Domicilio completo</label>
+              <label htmlFor="rc-dom">Domicilio Completo</label>
               <div className={campo("domicilio")}><input id="rc-dom" className="clp-rc-input" placeholder="Se arma con calle, estado y código postal" value={form.domicilio} onChange={(e) => set("domicilio", e.target.value)} /></div>
             </div>
             <div className="clp-rf ancho">
-              <label htmlFor="rc-correo">Correo de contacto <span className="clp-rf-opc">Propuesta</span></label>
+              <label htmlFor="rc-correo">Correo de Contacto <span className="clp-rf-opc">Propuesta</span></label>
               <div className="clp-rf-in"><input id="rc-correo" type="email" className="clp-rc-input" placeholder="A dónde llegan los avisos · avisos@empresa.com" value={form.correo} onChange={(e) => set("correo", e.target.value)} /></div>
             </div>
           </div>
@@ -307,8 +308,8 @@ export function RegistroCliente({ tipoInicial, editando, forwarders, siguientesF
             icono: <span className="clp-av clp-mm-doc-ico"><FileText aria-hidden /></span>,
             eyebrow: `Constancia de situación fiscal · ${constancia.info.peso}`,
             titulo: constancia.info.nombre,
-            pills: <span className="clp-pill clp-pill-ok">Datos tomados</span>,
-            cuerpo: <div className="clp-mm-doc">{constancia.info.miniatura ? <img src={constancia.info.miniatura} alt="Constancia de situación fiscal" /> : <p className="p-6 text-sm text-slate-500">Sin vista previa.</p>}</div>,
+            pills: <span className="clp-pill clp-pill-ok">Datos Tomados</span>,
+            cuerpo: <div className="clp-mm-doc">{constancia.info.miniatura ? <img src={constancia.info.miniatura} alt="Constancia de situación fiscal" /> : <p className="p-6 text-sm text-texto-tenue">Sin vista previa.</p>}</div>,
             acciones: (cerrar) => <button type="button" className="clp-btn clp-btn-secondary" onClick={() => cerrar()}>Cerrar</button>,
           }}
         />

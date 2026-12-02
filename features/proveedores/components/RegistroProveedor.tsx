@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, FileText, Pencil, Truck } from "lucide-react";
+import { Check, Truck } from "lucide-react";
+import { FileText, Pencil } from "@/shared/components/ui/iconos";
 import type { TipoProveedor } from "@prisma/client";
 import { Avatar } from "@/shared/components/ui/Avatar";
 import { MorphModal } from "@/shared/components/ui/MorphModal";
@@ -12,11 +13,14 @@ import { leerConstancia } from "@/shared/utils/extractPdfData";
 import { validarRfc } from "@/shared/utils/validaciones";
 import { actualizarProveedor, registrarProveedor } from "../actions/proveedores";
 import type { ProveedorVista } from "../dal/proveedores-dal";
-import { ETIQUETA_TIPO_PROVEEDOR, SUGERIDOS_PROVEEDOR, type PasoServicio } from "../types";
+import { ETIQUETA_TIPO_PROVEEDOR, SUGERIDOS_PROVEEDOR } from "../types";
+import { SERVICIOS, type ClaveServicio } from "../servicios";
+
+/** Lista fija de servicios (igual que la maqueta). */
+const pasos = SERVICIOS.map((s) => ({ id: s.clave as string, clave: s.clave as ClaveServicio, nombre: s.nombre }));
 
 interface Props {
   editando: ProveedorVista | null;
-  pasos: PasoServicio[];
   aduanas: string[];
   /** Regresa a la lista; si se guardó, con el id para resaltarlo y si se pidió registrar otro. */
   onVolver: (guardado?: { id: number; otro: boolean }) => void;
@@ -39,7 +43,7 @@ function formInicial(p: ProveedorVista | null) {
 }
 type Form = ReturnType<typeof formInicial>;
 
-const serviciosIniciales = (p: ProveedorVista | null) => new Map(p?.servicios.map((s) => [s.pasoId, s.tarifa?.toString() ?? ""]) ?? []);
+const serviciosIniciales = (p: ProveedorVista | null) => new Map(p?.servicios.map((s) => [s.servicio, s.tarifa?.toString() ?? ""]) ?? []);
 const firma = (f: Form, serv: Map<string, string>, ad: Set<string>) => JSON.stringify([f, [...serv.entries()].sort(), [...ad].sort()]);
 
 /** Qué le falta al proveedor para poder guardarse (mismas reglas que el servidor). */
@@ -54,7 +58,7 @@ function faltante(f: Form, servicios: number) {
 }
 
 /** Registrar o editar proveedor en vista dividida: constancia a la izquierda, datos y servicios a la derecha. */
-export function RegistroProveedor({ editando, pasos, aduanas, onVolver }: Props) {
+export function RegistroProveedor({ editando, aduanas, onVolver }: Props) {
   const avisar = useToast();
   const [guardando, iniciar] = useTransition();
   const [form, setForm] = useState(() => formInicial(editando));
@@ -91,7 +95,7 @@ export function RegistroProveedor({ editando, pasos, aduanas, onVolver }: Props)
     : !falta ? (editando ? { texto: "Cambios sin guardar", tono: "alerta" } : { texto: "Listo para guardar", tono: "ok" })
     : form.rfc && !rfc.valido ? { texto: "Revisa el RFC", tono: "alerta" }
     : form.razonSocial || form.rfc ? { texto: "Faltan datos", tono: "neutro" }
-    : { texto: "Sin constancia", tono: "neutro" };
+    : { texto: "Sin Constancia", tono: "neutro" };
 
   // Constancia de situación fiscal (opcional): llena razón social, RFC y dirección con la extracción real.
   const procesar = async (archivo: File) => {
@@ -121,7 +125,7 @@ export function RegistroProveedor({ editando, pasos, aduanas, onVolver }: Props)
   const guardar = () => {
     if (guardando || leyendo) return;
     if (falta) { setError(falta[0]!); if (falta[1]) document.getElementById(falta[1])?.focus(); return; }
-    const lista = [...servicios.entries()].map(([pasoId, t]) => ({ pasoId, tarifa: t.trim() === "" ? null : Number(t.replace(/,/g, "")) }));
+    const lista = [...servicios.entries()].map(([servicio, t]) => ({ servicio, tarifa: t.trim() === "" ? null : Number(t.replace(/,/g, "")) }));
     if (lista.some((s) => s.tarifa != null && (!Number.isFinite(s.tarifa) || s.tarifa < 0))) return setError("Revisa las tarifas: deben ser números positivos.");
     setError("");
     const datos = {
@@ -136,13 +140,13 @@ export function RegistroProveedor({ editando, pasos, aduanas, onVolver }: Props)
       if (editando) {
         const r = await actualizarProveedor(editando.id, datos, archivo);
         if (!r.ok) return setError(r.error);
-        avisar(`Cambios guardados en ${form.razonSocial.trim()}.`);
+        avisar(`Cambios guardados en ${form.razonSocial.trim().replace(/\.$/, "")}.`);
         onVolver({ id: editando.id, otro: false });
         return;
       }
       const r = await registrarProveedor(datos, archivo);
       if (!r.ok) return setError(r.error);
-      avisar(`Proveedor ${form.razonSocial.trim()} registrado.`);
+      avisar(`Proveedor ${form.razonSocial.trim().replace(/\.$/, "")} registrado.`);
       onVolver({ id: r.data.id, otro });
     });
   };
@@ -153,11 +157,11 @@ export function RegistroProveedor({ editando, pasos, aduanas, onVolver }: Props)
     <>
       <RegistroDividido
         avatar={form.razonSocial.trim() ? <Avatar key={form.razonSocial.trim().slice(0, 12)} texto={form.razonSocial} className="clp-rcf-entra" /> : <span className="clp-av clp-rcf-vacio"><Truck aria-hidden /></span>}
+        nombre={{ valor: form.razonSocial.trim(), vacio: "Razón social" }}
         datos={[
-          { etiqueta: "Razón social", valor: form.razonSocial.trim(), vacio: "Por capturar", ancho: true },
-          { etiqueta: "RFC", valor: form.rfc.trim().toUpperCase(), mono: true },
-          { etiqueta: "Tipo", valor: ETIQUETA_TIPO_PROVEEDOR[form.tipoProveedor] },
-          { etiqueta: "Servicios", valor: servicios.size ? `${servicios.size} marcado${servicios.size === 1 ? "" : "s"}` : "", vacio: "Ninguno" },
+          { etiqueta: "RFC", valor: form.rfc.trim().toUpperCase(), vacio: "por capturar", mono: true },
+          { valor: ETIQUETA_TIPO_PROVEEDOR[form.tipoProveedor] },
+          { valor: servicios.size ? `${servicios.size} ${servicios.size === 1 ? "servicio" : "servicios"}` : "", vacio: "Sin servicios" },
         ]}
         estado={estadoBarra}
         editando={editando != null}
@@ -181,10 +185,10 @@ export function RegistroProveedor({ editando, pasos, aduanas, onVolver }: Props)
         )}
       >
         <div className={`clp-rc-card clp-rc-prov-datos ${leyendo ? "escaneando" : ""}`}>
-          <div className="clp-rc-card-h"><h3>Datos del proveedor</h3></div>
+          <div className="clp-rc-card-h"><h3>Datos del Proveedor</h3></div>
           <div className="clp-rc-grid">
             <div className="clp-rf ancho" data-campo>
-              <label htmlFor="rc-razon">Razón social <em>*</em></label>
+              <label htmlFor="rc-razon">Razón Social <em>*</em></label>
               <div className={campo("razonSocial")}><input id="rc-razon" className="clp-rc-input" maxLength={200} placeholder="Nombre legal" value={form.razonSocial} onChange={(e) => set("razonSocial", e.target.value)} /></div>
             </div>
             <div className="clp-rf" data-campo>
@@ -194,7 +198,7 @@ export function RegistroProveedor({ editando, pasos, aduanas, onVolver }: Props)
             </div>
             <div className="clp-rf">
               <label>Tipo <em>*</em></label>
-              <div className="clp-rc-seg" role="group" aria-label="Tipo de proveedor">
+              <div className="clp-rc-seg" role="group" aria-label="Tipo de Proveedor">
                 {TIPOS.map((t) => <button key={t} type="button" aria-pressed={form.tipoProveedor === t} onClick={() => set("tipoProveedor", t)}>{ETIQUETA_TIPO_PROVEEDOR[t]}</button>)}
               </div>
             </div>
@@ -214,13 +218,13 @@ export function RegistroProveedor({ editando, pasos, aduanas, onVolver }: Props)
         </div>
 
         <div className="clp-rc-card clp-rc-prov-serv">
-          <div className="clp-rc-card-h"><h3>Servicios y cobertura</h3><span className="clp-pv-leyenda"><i />Sugerido para el tipo</span></div>
+          <div className="clp-rc-card-h"><h3>Servicios y Cobertura</h3><span className="clp-pv-leyenda"><i />Sugerido para el tipo</span></div>
           <div className="clp-pv-bloque">
             <span className="clp-pv-l">
               Servicios que presta {form.tipoProveedor !== "GENERALES" ? <em>*</em> : null}
               {marcados.length ? <span className="clp-rf-opc">Tarifa base en MXN, editable en cada operación</span> : null}
             </span>
-            <div className="clp-pv-chips" role="group" aria-label="Servicios que presta">
+            <div className="clp-pv-chips" role="group" aria-label="Servicios que Presta">
               {pasos.map((p) => (
                 <button key={p.id} type="button" className={`clp-pv-chip ${sugeridos.includes(p.clave) ? "sug" : ""}`} aria-pressed={servicios.has(p.id)} onClick={() => { alternarServicio(p.id); setError(""); }}>
                   {servicios.has(p.id) ? "✓ " : ""}{p.nombre}
@@ -239,8 +243,8 @@ export function RegistroProveedor({ editando, pasos, aduanas, onVolver }: Props)
             </div>
           ) : null}
           <div className="clp-pv-bloque clp-pv-aduanas">
-            <span className="clp-pv-l">Aduanas donde da servicio <span className="clp-rf-opc">Si no marcas ninguna, son todas</span></span>
-            <div className="clp-pv-chips" role="group" aria-label="Aduanas donde da servicio">
+            <span className="clp-pv-l">Aduanas Donde Da Servicio <span className="clp-rf-opc">Si No Marcas Ninguna, Son Todas</span></span>
+            <div className="clp-pv-chips" role="group" aria-label="Aduanas Donde Da Servicio">
               {aduanas.map((a) => <button key={a} type="button" className="clp-pv-chip" aria-pressed={aduanasSel.has(a)} onClick={() => alternarAduana(a)}>{aduanasSel.has(a) ? "✓ " : ""}{a}</button>)}
             </div>
           </div>
@@ -248,7 +252,7 @@ export function RegistroProveedor({ editando, pasos, aduanas, onVolver }: Props)
             {editando ? (
               <span className="clp-rc-edit-nota"><Pencil aria-hidden />Estás editando un registro existente</span>
             ) : (
-              <label className="clp-rc-crear-op"><input type="checkbox" checked={otro} onChange={(e) => setOtro(e.target.checked)} disabled={guardando} /> Registrar otro proveedor al guardar</label>
+              <label className="clp-rc-crear-op"><input type="checkbox" checked={otro} onChange={(e) => setOtro(e.target.checked)} disabled={guardando} /> Registrar Otro Proveedor al Guardar</label>
             )}
             <button type="button" className="clp-btn clp-btn-secondary" onClick={() => onVolver()} disabled={guardando}>Cancelar</button>
             <button type="button" className="clp-btn clp-btn-primary" onClick={guardar} disabled={guardando || leyendo || !cambios} aria-busy={guardando || undefined}>
@@ -269,8 +273,8 @@ export function RegistroProveedor({ editando, pasos, aduanas, onVolver }: Props)
             icono: <span className="clp-av clp-mm-doc-ico"><FileText aria-hidden /></span>,
             eyebrow: `Constancia de situación fiscal · ${constancia.info.peso}`,
             titulo: constancia.info.nombre,
-            pills: <span className="clp-pill clp-pill-ok">Datos tomados</span>,
-            cuerpo: <div className="clp-mm-doc">{constancia.info.miniatura ? <img src={constancia.info.miniatura} alt="Constancia de situación fiscal" /> : <p className="p-6 text-sm text-slate-500">Sin vista previa.</p>}</div>,
+            pills: <span className="clp-pill clp-pill-ok">Datos Tomados</span>,
+            cuerpo: <div className="clp-mm-doc">{constancia.info.miniatura ? <img src={constancia.info.miniatura} alt="Constancia de situación fiscal" /> : <p className="p-6 text-sm text-texto-tenue">Sin vista previa.</p>}</div>,
             acciones: (cerrar) => <button type="button" className="clp-btn clp-btn-secondary" onClick={() => cerrar()}>Cerrar</button>,
           }}
         />

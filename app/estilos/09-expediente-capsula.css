@@ -1,0 +1,27 @@
+/* =====================================================================
+   Rediseño general · Fase 4A: cápsula del expediente
+   ===================================================================== */
+@layer components {
+  .clp-op-barra.clp-ob3 { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 0; padding: 14px 16px; }
+  .clp-ob3 .clp-ob3-cli { flex-shrink: 1; }
+  .clp-ob3-volver { display: grid; width: 32px; height: 32px; flex-shrink: 0; place-items: center; margin-right: 6px; border-radius: 8px; color: var(--color-texto-suave); }
+  .clp-ob3-volver:hover { background: var(--color-tinte); color: var(--color-aduanaBlue); }
+  .clp-ob3-volver svg { width: 18px; height: 18px; }
+  .clp-ob3-i { display: flex; min-width: 0; flex: 0 1 auto; align-items: center; gap: 8px; padding: 2px 20px; border-left: 1px solid var(--color-linea); font-size: 1.0625rem; white-space: nowrap; }
+  .clp-ob3 > .clp-ob3-i:not(.clp-ob3-ref) { flex-grow: 1; justify-content: center; text-align: center; }
+  .clp-ob3-ref { flex-shrink: 0; padding-left: 4px; border-left: 0; }
+  .clp-ob3-ref b { font-size: 1.1875rem; font-weight: 700; color: var(--color-titulo); }
+  .clp-ob3-cli { gap: 10px; font-weight: 600; color: var(--color-titulo); }
+  .clp-ob3-cli .clp-av { width: 32px; height: 32px; flex-shrink: 0; border-radius: 9px; font-size: 0.78rem; }
+  .clp-ob3-cli-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .clp-ob3-suave { flex-shrink: 0; color: var(--color-texto-suave); }
+  .clp-ob3-suave em { font-size: 0.8125rem; font-style: normal; font-weight: 600; color: var(--color-texto-tenue); }
+  .clp-ob3-suave .clp-mono { font-size: 1rem; color: var(--color-texto); }
+  .clp-ob3-tenue { font-weight: 500; color: #A3ADBF; }
+  .clp-ob2-etapa { all: unset; display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; margin-left: 20px; padding: 4px 12px; border-radius: 999px; background: var(--color-primario-claro); font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--color-aduanaBlue); cursor: pointer; transition: background 0.15s; }
+  .clp-ob2-etapa i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .clp-ob2-etapa:hover, .clp-ob2-etapa:focus-visible { background: var(--color-primario-claro-hover); }
+  .clp-ob2-etapa.rec { background: #FDF1E2; color: #B26A12; }
+  .clp-ob2-etapa.ok { background: #E4F4EE; color: #23805F; }
+  @media (max-width: 1023px) { .clp-op-barra.clp-ob3 { flex-wrap: wrap; row-gap: 8px; } .clp-ob3-i { padding: 2px 12px; } }
+}

@@ -1,0 +1,42 @@
+/* =====================================================================
+   Maqueta aprobada · Home
+   ===================================================================== */
+@layer components {
+  .clp-home { position: relative; }
+  /* El panel de control llega hasta el fondo del marco, como en la maqueta. */
+  @media (min-width: 80rem) {
+    main:has(.clp-home) { display: flex; flex-direction: column; }
+    main div:has(.clp-home) { display: flex; flex: 1; flex-direction: column; }
+    .clp-home { display: flex; flex: 1; flex-direction: column; }
+  }
+
+  /* Enlaces «Ver …» y botones de «Personalizar orden» */
+  .clp-lnk-ver { font-size: 13px; font-weight: 600; color: var(--color-aduanaBlue); }
+  .clp-lnk-ver:hover { text-decoration: underline; }
+  .clp-ord-estado { margin-right: 6px; font-size: 13px; color: var(--color-texto-tenue); }
+  .clp-ord-btn { display: inline-flex; height: 36px; align-items: center; gap: 6px; padding: 0 12px; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--color-texto-suave); transition: background 0.15s, color 0.15s; }
+  .clp-ord-btn svg { width: 16px; height: 16px; }
+  .clp-ord-btn:hover { background: var(--color-tinte); color: var(--color-aduanaBlue); }
+  .clp-ord-btn:focus-visible { outline: 2px solid var(--color-aduanaBlue); outline-offset: 2px; }
+
+  /* Esqueletos (solo mientras se cargan datos reales) */
+  .clp-esq i { background: linear-gradient(90deg, #EEF2F7 0%, #F8FAFC 40%, #EEF2F7 80%) 0 0 / 200% 100%; animation: clp-esq-brillo 1.1s linear infinite; }
+  .clp-esq i { display: block; height: 10px; border-radius: 6px; }
+  
+  .clp-esq-tabla { display: flex; flex-direction: column; }
+  .clp-esq-fila { display: grid; grid-template-columns: 1fr 2fr 1.2fr 1fr 0.8fr; align-items: center; gap: 24px; padding: 15px 16px; border-bottom: 1px solid var(--color-linea-suave); }
+  .clp-esq-fila.h { padding: 12px 16px; background: #F8FAFC; }
+  .clp-esq-fila.h i { width: 50%; height: 8px; }
+  .clp-esq-fila i.l { width: 80%; }
+  .clp-esq-fila i.p { width: 70%; height: 18px; border-radius: 999px; }
+  .clp-esq-fila i.c { width: 60%; justify-self: end; }
+  /* Al cambiar del esqueleto a los datos la página solo se funde, sin desplazarse: las fichas ponen el movimiento. */
+  .clp-esq-oculto { display: none !important; }
+}
+@keyframes clp-esq-brillo { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+/* Durante el fundido cruzado (.clp-cruce) lo que entra no parte de transparente: el esqueleto que se disuelve encima ya hace el fundido. */
+@keyframes clp-esq-aparece { from { opacity: var(--entra-op, 0); transform: translateY(var(--entra-y, 6px)); } }
+@keyframes clp-funde { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .clp-esq i { animation: none !important; }
+}

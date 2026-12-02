@@ -4,6 +4,7 @@ import type { EstadoCatalogo, TipoCliente } from '@prisma/client';
 import prisma from '@/shared/lib/prisma';
 import { PREFIJO_FOLIO, verSiguienteFolio } from '@/shared/utils/folios';
 import { dalListarOperaciones } from '@/features/operaciones/dal/operaciones-dal';
+import type { OperacionResumen } from '@/features/operaciones/types/vistas';
 
 export interface OperacionReciente {
   id: string;
@@ -32,6 +33,12 @@ export interface ClienteVista {
   ultimaOperacion: string | null;
   /** Hasta 4 operaciones abiertas más recientes, con su situación. */
   recientes: OperacionReciente[];
+  /** Operación más reciente (abierta o cerrada) con su situación. */
+  ultima: OperacionReciente | null;
+  /** Suma de las cuentas de gastos de sus operaciones como cliente. */
+  facturado: number;
+  /** Sus 5 operaciones más recientes como cliente (abiertas o cerradas), para las fichas. */
+  fichaOps: OperacionResumen[];
 }
 
 /** Clientes de un tipo con su uso en operaciones (como cliente o como importador). */
@@ -53,6 +60,7 @@ export async function dalListarClientes(tipo: TipoCliente): Promise<ClienteVista
     const comoImportador = c.traficosImportador.filter((t) => t.clienteId !== c.id);
     const todas = [...c.traficos, ...comoImportador];
     const ultima = todas.reduce<Date | null>((max, t) => (!max || t.createdAt > max ? t.createdAt : max), null);
+    const suyas = operaciones.filter((o) => o.clienteFolio === c.folio).sort((a, b) => b.creadaEn.localeCompare(a.creadaEn));
     const recientes = operaciones
       .filter((o) => o.clienteFolio === c.folio && o.estado !== 'CERRADA')
       .sort((a, b) => b.creadaEn.localeCompare(a.creadaEn))
@@ -78,6 +86,9 @@ export async function dalListarClientes(tipo: TipoCliente): Promise<ClienteVista
       operacionesAbiertas: todas.filter((t) => !t.cerradaEn).length,
       ultimaOperacion: ultima?.toISOString() ?? null,
       recientes,
+      ultima: suyas[0] ? { id: suyas[0].id, folio: suyas[0].folio, situacion: suyas[0].situacion } : null,
+      facturado: Math.round(suyas.reduce((a, o) => a + o.cuentaTotal, 0) * 100) / 100,
+      fichaOps: suyas.slice(0, 5),
     };
   });
 }

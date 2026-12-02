@@ -5,51 +5,34 @@ import { z } from 'zod';
 import prisma from '@/shared/lib/prisma';
 import { requerirUsuario } from '@/shared/auth/session';
 import { ejecutar, ErrorNegocio, type Resultado } from '@/shared/lib/resultado';
-import { WIDGET } from './widgets';
-import { PREFERENCIA_SECCIONES, SECCIONES_AVISOS, SECCIONES_GRID, TABLERO_HOME } from './orden';
+import { PREFERENCIA_PANEL, WIDGETS_PANEL } from './panel';
 
-/** Una permutación exacta de la lista base (mismos elementos, sin repetir). */
-const permutacion = (base: readonly string[]) =>
-  z.array(z.string()).refine((l) => l.length === base.length && new Set(l).size === l.length && l.every((x) => base.includes(x)), 'Orden no válido.');
+const lugar = z.enum(WIDGETS_PANEL).nullable();
+const esquema = z
+  .object({ s1: lugar, s2: lugar, s3: lugar, s4: lugar, s5: lugar })
+  .refine((a) => { const w = Object.values(a).filter(Boolean); return new Set(w).size === w.length; }, 'Acomodo no válido.');
 
-const esquema = z.object({
-  kpis: permutacion(TABLERO_HOME),
-  grid: permutacion(SECCIONES_GRID),
-  avisos: permutacion(SECCIONES_AVISOS),
-});
-
-/** Guarda el acomodo del Home del usuario actual (solo afecta su propia vista). */
-export async function guardarOrdenHomeAction(orden: z.input<typeof esquema>): Promise<Resultado> {
-  return ejecutar('guardarOrdenHome', async () => {
+/** Guarda el acomodo del panel de control del usuario actual (solo afecta su propia vista). */
+export async function guardarPanelAction(acomodo: z.input<typeof esquema>): Promise<Resultado> {
+  return ejecutar('guardarPanel', async () => {
     const usuario = await requerirUsuario();
-    const r = esquema.safeParse(orden);
-    if (!r.success) throw new ErrorNegocio(r.error.issues[0]?.message ?? 'Revisa el orden.');
-    const { kpis, grid, avisos } = r.data;
-
-    await prisma.$transaction([
-      prisma.widgetUsuario.deleteMany({ where: { usuarioId: usuario.id } }),
-      prisma.widgetUsuario.createMany({
-        data: kpis.map((widget, orden) => ({ usuarioId: usuario.id, widget, orden, tono: WIDGET(widget)!.tono, umbral: null })),
-      }),
-      prisma.preferenciaUsuario.upsert({
-        where: { usuarioId_clave: { usuarioId: usuario.id, clave: PREFERENCIA_SECCIONES } },
-        create: { usuarioId: usuario.id, clave: PREFERENCIA_SECCIONES, valor: { grid, avisos } },
-        update: { valor: { grid, avisos } },
-      }),
-    ]);
+    const r = esquema.safeParse(acomodo);
+    if (!r.success) throw new ErrorNegocio(r.error.issues[0]?.message ?? 'Revisa el acomodo.');
+    await prisma.preferenciaUsuario.upsert({
+      where: { usuarioId_clave: { usuarioId: usuario.id, clave: PREFERENCIA_PANEL } },
+      create: { usuarioId: usuario.id, clave: PREFERENCIA_PANEL, valor: r.data },
+      update: { valor: r.data },
+    });
     revalidatePath('/');
     return undefined;
   });
 }
 
-/** Regresa el Home del usuario actual al acomodo original. */
-export async function restablecerOrdenHomeAction(): Promise<Resultado> {
-  return ejecutar('restablecerOrdenHome', async () => {
+/** Regresa el panel del usuario actual al acomodo original. */
+export async function restablecerPanelAction(): Promise<Resultado> {
+  return ejecutar('restablecerPanel', async () => {
     const usuario = await requerirUsuario();
-    await prisma.$transaction([
-      prisma.widgetUsuario.deleteMany({ where: { usuarioId: usuario.id } }),
-      prisma.preferenciaUsuario.deleteMany({ where: { usuarioId: usuario.id, clave: PREFERENCIA_SECCIONES } }),
-    ]);
+    await prisma.preferenciaUsuario.deleteMany({ where: { usuarioId: usuario.id, clave: PREFERENCIA_PANEL } });
     revalidatePath('/');
     return undefined;
   });

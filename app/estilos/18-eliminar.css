@@ -1,0 +1,64 @@
+/* =====================================================================
+   Eliminar (solo administrador): confirmación sutil junto al botón
+   ===================================================================== */
+@layer components {
+  /* Aviso de eliminar: píldora blanca dentro del recuadro claro (como la cápsula del avatar), centrada
+     abajo. Pregunta y, ahí mismo, pasa a «Eliminando…» y a «… se eliminó correctamente». */
+  .clp-elim-zona { position: fixed; bottom: 24px; left: 50%; z-index: 120; transform: translateX(-50%); pointer-events: none; }
+  .clp-elim-aviso { overflow: hidden; border: 1px solid var(--color-linea); border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgb(21 48 121 / 0.06), 0 14px 32px -14px rgb(21 48 121 / 0.38); pointer-events: auto; width: min(520px, calc(100vw - 48px)); animation: clp-elim-entra 0.3s var(--ease-clp); transition: opacity 0.22s ease, transform 0.22s ease; }
+  .clp-elim-aviso.saliendo { opacity: 0; transform: translateY(14px); }
+  /* Misma píldora en los tres pasos: mismo ancho y 44 px de alto, una sola línea; solo cambia el contenido. */
+  .clp-elim-cont { display: flex; height: 44px; align-items: center; gap: 10px; padding: 0 18px 0 7px; animation: clp-funde 0.25s ease; }
+  .clp-elim-cont.con-acciones { padding-right: 7px; }
+  .clp-elim-ico { display: grid; width: 30px; height: 30px; flex-shrink: 0; place-items: center; border-radius: 50%; background: #FDF0EE; color: #C0392B; transition: background 0.3s, color 0.3s; }
+  .clp-elim-ico svg { width: 15px; height: 15px; }
+  .clp-elim-ico b { font-size: 15px; font-weight: 700; }
+  .clp-elim-aviso.eliminando .clp-elim-ico { background: #EEF1F6; }
+  .clp-elim-aviso.listo .clp-elim-ico { background: #2E9E7A; color: #fff; }
+  .clp-elim-aviso.listo .clp-elim-ico svg { stroke-width: 3; }
+  .clp-elim-aviso.error .clp-elim-ico { background: #FCEBE8; color: #B42318; }
+  .clp-elim-spin { width: 14px; height: 14px; border: 2px solid #C9D1E0; border-top-color: var(--color-aduanaBlue); border-radius: 50%; animation: clp-gira 0.8s linear infinite; }
+  .clp-elim-tx { min-width: 0; flex: 1; }
+  .clp-elim-tx b { display: block; overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; color: var(--color-titulo); }
+  .clp-elim-aviso.error .clp-elim-tx b { color: #B42318; }
+  .clp-elim-acc { display: flex; flex-shrink: 0; align-items: center; gap: 2px; margin-left: 6px; }
+  .clp-elim-acc button { height: 30px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 600; transition: background 0.15s, color 0.15s; }
+  .clp-elim-no { color: var(--color-texto-suave); }
+  .clp-elim-no:hover { background: var(--color-tinte); color: var(--color-texto); }
+  .clp-elim-si { background: #E0614F; color: #fff; }
+  .clp-elim-si:hover { background: #CB4F3E; }
+  .clp-elim-acc button:focus-visible { outline: 2px solid var(--color-aduanaBlue); outline-offset: 2px; }
+  @media (max-width: 560px) { .clp-elim-acc button { padding: 0 10px; } }
+
+  /* Ficha o fila mientras se elimina: se atenúa y al revalidar desaparece. */
+  .clp-eliminando { opacity: 0.35; filter: grayscale(0.4); pointer-events: none; transform: scale(0.985); transition: opacity 0.25s ease, transform 0.25s var(--ease-clp), filter 0.25s; }
+
+  /* Menú de acciones: «Eliminar» al final, separado. */
+  .clp-menu-pop button.clp-menu-sep { position: relative; margin-top: 7px; }
+  .clp-menu-pop button.clp-menu-sep::before { content: ""; position: absolute; top: -4px; left: 6px; right: 6px; height: 1px; background: var(--color-linea-suave); }
+  .clp-menu-pop button.clp-menu-peligro, .clp-menu-pop button.clp-menu-peligro svg { color: var(--color-texto); }
+  .clp-menu-pop button.clp-menu-peligro svg { color: var(--color-texto-tenue); }
+  .clp-menu-pop button.clp-menu-peligro:hover, .clp-menu-pop button.clp-menu-peligro:hover svg, .clp-menu-pop button.clp-menu-peligro:focus-visible, .clp-menu-pop button.clp-menu-peligro:focus-visible svg { color: #C0392B; }
+
+  /* Eliminar como en la maqueta (.ib.peligro): botón de 30 px con ícono de 16 px en gris #6B7385 que se
+     pone rojo al pasar el cursor; sin fondo. Solo aparece al pasar el cursor por la ficha o fila. */
+  .clp-btn-eliminar, .clp-opc-del { display: inline-grid; width: 30px; height: 30px; flex-shrink: 0; place-items: center; border-radius: 6px; color: #6B7385; opacity: 0; transition: color 0.15s, opacity 0.15s; }
+  .clp-btn-eliminar svg, .clp-opc-del svg { width: 16px; height: 16px; }
+  .clp-btn-eliminar:hover, .clp-opc-del:hover { color: #B83A2B; }
+  .clp-btn-eliminar:focus-visible, .clp-opc-del:focus-visible { color: #B83A2B; opacity: 1; outline: 2px solid var(--color-aduanaBlue); outline-offset: 1px; }
+  /* Clientes, proveedores y usuarios: pegado al borde izquierdo del pie de la ficha. */
+  .clp-btn-eliminar { margin: 0 auto 0 -7px; }
+  :is(.clp-mcard, .clp-morph):is(:hover, :focus-within) .clp-btn-eliminar { opacity: 1; }
+  /* Operaciones: pegado al borde derecho del encabezado de la ficha. */
+  .clp-opc .clp-opc-del { margin: 0 -7px 0 2px; }
+  .clp-opc-menu { display: inline-flex; flex-shrink: 0; margin: -4px -8px -4px 0; }
+  .clp-opc-menu .clp-menu-pop { z-index: 6; }
+  .clp-opc:is(:hover, :focus-within) .clp-opc-del { opacity: 1; }
+  .clp-tabla-acc { display: inline-flex; align-items: center; gap: 2px; }
+  tr:hover .clp-tabla-acc .clp-opc-del, .clp-tabla-acc .clp-opc-del:focus-visible { opacity: 1; }
+  .clp-ob3:is(:hover, :focus-within) .clp-opc-del { opacity: 1; }
+  .clp-ob3-del { margin-left: 10px; }
+  @media (hover: none) { .clp-btn-eliminar, .clp-opc-del { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .clp-elim-aviso, .clp-elim-cont, .clp-elim-ico, .clp-eliminando { animation: none; transition: none; } }
+}
+@keyframes clp-elim-entra { from { opacity: 0; transform: translateY(16px); } }
