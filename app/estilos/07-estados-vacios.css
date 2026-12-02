@@ -1,0 +1,61 @@
+/* =====================================================================
+   Rediseño general · Fase 2: estados vacíos («Cómo Empezar» y «Sin resultados»)
+   ===================================================================== */
+@layer components {
+  .clp-link { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--color-aduanaBlue); cursor: pointer; }
+  .clp-link:hover { text-decoration: underline; }
+  .clp-link svg { width: 13px; height: 13px; }
+  .clp-dt-tr-vacio td.clp-dt-vacia { padding: 0 16px 16px !important; background: transparent !important; }
+  .clp-dt-alt-vacia:has(> .clp-vac-inicio, > .clp-vac-filtro) { padding: 0; }
+  .clp-vac-inicio { display: flex; min-height: 420px; flex: 1 1 auto; flex-direction: column; margin-top: 18px; padding: 32px 36px; border: 1px solid var(--color-linea); border-radius: 14px; background: #fff; box-shadow: var(--clp-sombra); text-align: left; animation: clp-esq-aparece 0.3s ease; }
+  .clp-dt-tr-vacio .clp-vac-inicio { min-height: 380px; box-shadow: none; }
+  .clp-vac-cab { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-bottom: 24px; border-bottom: 1px solid var(--color-linea-suave); text-align: center; }
+  .clp-vac-ico { display: grid; width: 64px; height: 64px; place-items: center; margin-bottom: 6px; border-radius: 18px; background: #EEF1F6; color: #8F9AB3; }
+  .clp-vac-ico svg { width: 30px; height: 30px; }
+  .clp-vac-cab b { font-size: 20px; font-weight: 700; color: var(--color-titulo); }
+  .clp-vac-cab small { font-size: 14px; color: var(--color-texto-suave); }
+  .clp-vac-pasos { display: grid; flex: 1 1 auto; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding-top: 24px; }
+  .clp-vac-paso { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 28px 26px; border: 1px solid #DCE3F0; border-radius: 14px; text-align: center; color: inherit; text-decoration: none; }
+  .clp-vac-paso.ir { cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+  .clp-vac-paso.ir:hover, .clp-vac-paso.ir:focus-visible { border-color: var(--color-primario-claro-borde); background: #F3F6FD; outline: none; }
+  .clp-vac-num { position: absolute; top: 16px; left: 16px; display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid #DCE3F0; border-radius: 50%; background: #fff; font-size: 13px; font-weight: 700; color: var(--color-texto-suave); }
+  .clp-vac-pico { display: grid; width: 64px; height: 64px; place-items: center; margin-bottom: 6px; border-radius: 18px; background: var(--color-primario-claro); color: var(--color-aduanaBlue); }
+  .clp-vac-pico svg { width: 30px; height: 30px; }
+  .clp-vac-paso b { font-size: 18px; font-weight: 600; color: var(--color-titulo); }
+  .clp-vac-paso small { max-width: 280px; font-size: 14px; line-height: 1.45; color: var(--color-texto-suave); }
+  .clp-vac-est { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 5px 12px; border: 1px solid #DCE3F0; border-radius: 99px; background: #fff; font-size: 12.5px; font-weight: 600; color: var(--color-texto-tenue); }
+  .clp-vac-est svg { width: 13px; height: 13px; }
+  .clp-vac-est.ok { color: var(--color-texto-suave); }
+  /* Como en la maqueta: la sección vacía llena todo el recuadro y las 3 tarjetas se estiran hasta abajo, con su contenido centrado. */
+  .clp-dt-alt-vacia:has(> .clp-vac-inicio) { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; }
+  .clp-vac-paso { background: #F8FAFD; }
+  /* Esqueleto de «Cómo empezar»: cada barra ocupa lo mismo que el texto real (alto de línea incluido). */
+  .clp-esq.clp-vac-esq { animation: none; }
+  .clp-vac-esq .clp-vac-paso { justify-content: center; }
+  .clp-esq.clp-vac-esq i.ico, .clp-esq.clp-vac-esq i.pico { width: 64px; height: 64px; margin-bottom: 6px; border-radius: 18px; }
+  .clp-esq.clp-vac-esq .clp-vac-cab i.ti { width: 230px; max-width: 70%; height: 16px; margin: 4px 0; }
+  .clp-esq.clp-vac-esq .clp-vac-cab i.tx { width: 420px; max-width: 85%; height: 10px; margin: 3px 0; }
+  .clp-esq.clp-vac-esq i.num { position: absolute; top: 16px; left: 16px; width: 28px; height: 28px; border-radius: 50%; }
+  .clp-esq.clp-vac-esq .clp-vac-paso i.ti { width: 62%; height: 16px; margin: 4px 0; }
+  .clp-vac-esq .clp-vac-paso .tx { display: flex; width: 100%; max-width: 280px; flex-direction: column; align-items: center; }
+  .clp-esq.clp-vac-esq .clp-vac-paso .tx i { width: 90%; height: 11px; margin: 5px 0; }
+  .clp-esq.clp-vac-esq .clp-vac-paso .tx i.c { width: 60%; }
+  .clp-esq.clp-vac-esq i.est { width: 104px; height: 28px; margin-top: 8px; border-radius: 99px; }
+  .clp-esq.clp-vac-esq i.tx2 { display: none; }
+  /* En celular el texto del aviso real ocupa 2 líneas. */
+  @media (max-width: 767px) {
+    .clp-esq.clp-vac-esq i.tx2 { display: block; width: 55%; height: 10px; margin: 0 0 1px; }
+    .clp-esq.clp-vac-esq .clp-vac-paso .tx i { margin: 4px 0; }
+  }
+  .clp-vac-filtro { display: flex; width: 100%; max-width: 520px; box-sizing: border-box; flex-direction: column; align-items: center; gap: 10px; margin: 24px auto; padding: 32px 40px; border: 1.5px dashed #D5DCE8; border-radius: 14px; text-align: center; }
+  .clp-vac-lupa { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 14px; background: #EEF1F6; color: #8F9AB3; }
+  .clp-vac-lupa svg { width: 22px; height: 22px; }
+  .clp-vac-filtro b { font-size: 15px; font-weight: 600; color: var(--color-titulo); }
+  .clp-vac-etq { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  .clp-vac-etq span { padding: 3px 10px; border: 1px solid #E3E8F1; border-radius: 99px; background: #F4F6FB; font-size: 12px; font-weight: 600; color: var(--color-texto-suave); }
+  @media (max-width: 767px) { .clp-vac-pasos { grid-template-columns: minmax(0, 1fr); } .clp-vac-inicio { padding: 24px 18px; } }
+}
+@layer components {
+  .clp-dfr .clp-mini-fases { display: flex; min-width: 160px; gap: 3px; }
+  .clp-dfr .clp-mini-fases i { height: 6px; flex: 1 1 0; }
+}

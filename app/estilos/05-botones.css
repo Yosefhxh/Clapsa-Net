@@ -1,0 +1,19 @@
+/* =====================================================================
+   Rediseño general · Fase 1: un solo estilo de botones
+   - Secundario: blanco con borde gris.
+   - Principal en fichas y formularios: azul claro.
+   - Acción principal de cada pantalla (encabezado): azul de marca sólido.
+   ===================================================================== */
+@layer components {
+  .clp-btn-secondary { border-color: var(--color-boton-borde); background: #fff; color: var(--color-texto-suave); font-weight: 500; box-shadow: none; }
+  .clp-btn-secondary svg { color: currentColor; }
+  .clp-btn-secondary:hover:not(:disabled) { border-color: var(--color-boton-borde-hover); background: var(--color-boton-fondo-hover); color: var(--color-texto); }
+  .clp-btn-primary { border-color: var(--color-primario-claro-borde); background: var(--color-primario-claro); color: var(--color-aduanaBlue); font-weight: 600; }
+  .clp-btn-primary:hover:not(:disabled) { border-color: var(--color-primario-claro-borde-hover); background: var(--color-primario-claro-hover); color: var(--color-aduanaBlue); }
+  .clp-page-head .clp-btn-primary { border-color: var(--color-aduanaBlue); border-radius: 10px; background: var(--color-aduanaBlue); color: #fff; box-shadow: none; }
+  .clp-page-head .clp-btn-primary:hover:not(:disabled) { border-color: var(--color-primario-hover); background: var(--color-primario-hover); color: #fff; }
+  .clp-page-head .clp-btn-primary svg { stroke-width: 1.75; }
+  /* El inicio de sesión conserva su botón sólido. */
+  .clp-login .clp-btn-primary { border-color: var(--color-aduanaBlue); background: var(--color-aduanaBlue); color: #fff; }
+  .clp-login .clp-btn-primary:hover:not(:disabled) { border-color: var(--color-aduanaBlue-oscuro); background: var(--color-aduanaBlue-oscuro); color: #fff; }
+}

@@ -1,0 +1,110 @@
+/* =====================================================================
+   Carga y entrada de pantallas: un solo ritmo en todo el sistema
+   - El esqueleto tiene la forma real de cada pantalla y aparece con un fundido corto.
+   - Al llegar los datos la página se funde y las fichas o widgets entran escalonados:
+     0.5 s cada uno, 55 ms entre uno y otro, la misma curva suave.
+   ===================================================================== */
+@layer components {
+  .clp-esq-raiz { animation: clp-funde 0.25s ease-out both; }
+  /* La copia que sostiene TrasEsqueleto ya estaba en pantalla: no vuelve a fundirse. */
+  .clp-esq-copia .clp-esq-raiz { animation: none; }
+  /* Fundido cruzado: el contenido real ya está visible debajo del esqueleto que se disuelve. */
+  /* Los bloques que ya dibujó el esqueleto (aviso, paneles) tampoco se desplazan: si no, se vería doble. */
+  .clp-cruce { --entra-op: 1; --entra-y: 0px; }
+  .clp-esq-raiz .clp-op-panel, .clp-esq-raiz .clp-cfg-body { animation: none; }
+  .clp-esq-raiz .clp-dt-buscar input::placeholder { color: var(--color-texto-tenue); }
+
+  /* Entrada de las fichas reales de Clientes, Proveedores y Usuarios (no la de las recién creadas ni al volver de un registro). */
+  :where(.clp-dt-altcont > .clp-mgrid) > .clp-mcard:not(:where(.clp-mc-esq, .nueva)) { animation: clp-opc-entra 0.5s var(--ease-clp) backwards; animation-delay: calc(var(--i, 0) * 55ms); }
+  :where(.clp-dt-altcont > .clp-mgrid) > :nth-child(2) { --i: 1; }
+  :where(.clp-dt-altcont > .clp-mgrid) > :nth-child(3) { --i: 2; }
+  :where(.clp-dt-altcont > .clp-mgrid) > :nth-child(4) { --i: 3; }
+
+  /* Entrada de los widgets del panel de control. */
+  .clp-hm > .clp-hm-wg:not(.clp-hm-esq) { animation: clp-opc-entra 0.5s var(--ease-clp) backwards; }
+  .clp-hm > .clp-hm-wg:nth-child(2) { animation-delay: 55ms; }
+  .clp-hm > .clp-hm-wg:nth-child(3) { animation-delay: 110ms; }
+  .clp-hm > .clp-hm-wg:nth-child(4) { animation-delay: 165ms; }
+  .clp-hm > .clp-hm-wg:nth-child(5) { animation-delay: 220ms; }
+
+  /* Esqueleto de fichas de catálogo */
+  .clp-mc-esq { cursor: default; }
+  .clp-mc-esq:hover { border-color: var(--color-linea); transform: none; }
+  .clp-esq .clp-mc-esq i.av { width: 52px; height: 52px; flex-shrink: 0; border-radius: 13px; }
+  .clp-esq .clp-mc-esq i.pl { width: 64px; height: 22px; border-radius: 999px; }
+  .clp-esq .clp-mc-esq i.nom { width: 80%; height: 14px; }
+  .clp-esq .clp-mc-esq i.cor { width: 50%; margin-top: 6px; }
+  .clp-esq .clp-mc-esq .clp-mc-pie i.s { width: 56px; height: 8px; }
+  .clp-esq .clp-mc-esq .clp-mc-pie i.v { width: 84px; height: 12px; margin-top: 6px; }
+  .clp-esq .clp-mu-card i.avr { width: 64px; height: 64px; border-radius: 50%; }
+  .clp-esq .clp-mu-card i.nom { width: 60%; margin-top: 14px; }
+  .clp-esq .clp-mu-card i.cor { width: 70%; }
+  .clp-esq .clp-mu-card .clp-mu-badges i.pl { width: 68px; height: 20px; }
+  .clp-esq .clp-mu-card .clp-mu-pie i { align-self: center; }
+  .clp-esq .clp-mu-card .clp-mu-pie i.v { width: 45%; height: 12px; }
+  .clp-esq .clp-mu-card .clp-mu-pie i.s { width: 30%; height: 8px; margin-top: 4px; }
+  .clp-esq .clp-mc-full i.ce { width: 140px; max-width: 70%; height: 9px; }
+  .clp-esq .clp-mc-full i.ti { width: 220px; max-width: 85%; height: 16px; margin-top: 8px; }
+  .clp-esq .clp-mc-full i.bt { width: 120px; height: 32px; border-radius: 9px; }
+  .clp-fx-esq { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; gap: 12px; }
+  .clp-fx-esq-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .clp-esq .clp-fx-esq-stats i { height: 58px; border-radius: 10px; }
+  .clp-esq .clp-fx-esq i.l { width: 85%; }
+  .clp-esq .clp-fx-esq i.c { width: 55%; }
+
+  /* Esqueleto del panel de control */
+  .clp-hm-esq-cuerpo { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; gap: 14px; overflow: hidden; }
+  .clp-esq .clp-hm-esq-cuerpo i.ren { height: 14px; }
+  .clp-esq .clp-hm-esq-cuerpo i.ren:nth-child(even) { width: 70%; }
+  .clp-hm-esq-fila { display: flex; gap: 12px; }
+  .clp-esq .clp-hm-esq-fila i { flex: 1; height: 44px; border-radius: 10px; }
+  @media (max-width: 1023px) { .clp-hm-esq:not(.clp-hm-t-franja) { min-height: 180px; } }
+
+  /* Esqueleto del expediente */
+  .clp-esq.clp-ob3-i i.fo { width: 130px; height: 16px; }
+  .clp-esq.clp-ob3-i i.tg { width: 46px; height: 20px; border-radius: 6px; }
+  .clp-esq.clp-ob3-i i.av { width: 32px; height: 32px; flex-shrink: 0; border-radius: 9px; }
+  .clp-esq.clp-ob3-i i.cl { width: 160px; height: 14px; }
+  .clp-esq.clp-ob3-i i.dt { width: 90px; height: 12px; }
+  .clp-ob3-esq-etapa { margin-left: 20px; }
+  .clp-esq.clp-ob3-esq-etapa i { width: 120px; height: 26px; border-radius: 999px; }
+  .clp-pe-esq-et { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 42px; padding: 7px 10px; }
+  .clp-esq .clp-pe-esq-et i { width: 75%; }
+  .clp-esq .clp-pe-sel i.sel { height: 46px; border-radius: 12px; }
+  .clp-pe-esq-tit { display: flex; flex: 1; flex-direction: column; gap: 8px; }
+  .clp-esq .clp-pe-esq-tit i.t { width: 220px; max-width: 70%; height: 16px; }
+  .clp-esq .clp-pe-esq-tit i.s { width: 320px; max-width: 90%; }
+  .clp-esq .clp-pe-h > i.pl { width: 90px; height: 24px; flex-shrink: 0; border-radius: 999px; }
+  .clp-pe-esq-pasos { border: 1px solid var(--color-linea); border-radius: 12px; }
+  .clp-pe-esq-pasos > div { display: grid; grid-template-columns: 10px minmax(0, 1fr) 90px; align-items: center; gap: 12px; padding: 14px; }
+  .clp-pe-esq-pasos > div + div { border-top: 1px solid var(--color-linea-suave); }
+  .clp-esq .clp-pe-esq-pasos i.d { width: 10px; height: 10px; border-radius: 50%; }
+  .clp-esq .clp-pe-esq-pasos i.l { width: 70%; }
+  .clp-esq .clp-pe-esq-pasos i.e { height: 22px; border-radius: 999px; }
+  .clp-esq .clp-pe-cuerpo > i.blq { height: 120px; border-radius: 12px; }
+  @media (min-width: 640px) and (max-width: 1023px) { .clp-pe-esq-et { flex-shrink: 0; min-width: 150px; } }
+
+  .clp-ro-esq-lista { display: flex; flex-direction: column; gap: 14px; }
+  .clp-esq.clp-ro-esq-lista i.buscar { height: 42px; border-radius: 10px; }
+  .clp-ro-esq-lista > div { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 12px; }
+  .clp-ro-esq-lista > div > span { display: flex; flex-direction: column; gap: 7px; }
+  .clp-esq.clp-ro-esq-lista i.av { width: 38px; height: 38px; border-radius: 10px; }
+  .clp-esq.clp-ro-esq-lista i.l { width: 70%; }
+  .clp-esq.clp-ro-esq-lista i.c { width: 40%; }
+  .clp-rc-grid.clp-esq .clp-rf { display: flex; flex-direction: column; gap: 8px; }
+  .clp-rc-grid.clp-esq i.et { width: 45%; height: 9px; }
+  .clp-rc-grid.clp-esq i.in { height: 40px; border-radius: 8px; }
+  .clp-ro-esq-ped { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .clp-esq.clp-ro-esq-ped i { height: 64px; border-radius: 10px; }
+
+  /* Esqueleto de Configuración */
+  .clp-esq .clp-cfg-campo i.et { width: 60%; height: 8px; }
+  .clp-esq .clp-cfg-campo i.va { width: 85%; height: 14px; margin-top: 4px; }
+  .clp-cfg-esq-filas { overflow: hidden; border: 1px solid var(--color-linea); border-radius: 10px; }
+  .clp-esq .clp-cfg-esq-filas i { width: auto; height: 12px; margin: 14px 12px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .clp-esq-raiz, :where(.clp-dt-altcont > .clp-mgrid) > .clp-mcard, .clp-hm > .clp-hm-wg { animation: none; }
+    .clp-hm-ir, .clp-opc-ir { transform: none !important; }
+  }
+}

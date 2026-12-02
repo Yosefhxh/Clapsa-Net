@@ -1,0 +1,106 @@
+/* =====================================================================
+   Avisos del sistema (registrar, guardar, reactivar…) con la misma cápsula que el aviso de eliminar:
+   blanca, centrada abajo, círculo verde con palomita (o rojo con «!» si hubo error) y una línea de texto.
+   ===================================================================== */
+@layer components {
+  .clp-toasts { bottom: 24px; z-index: 120; }
+  .clp-toast { display: flex; width: min(520px, calc(100vw - 48px)); max-width: none; min-height: 44px; box-sizing: border-box; align-items: center; gap: 10px; padding: 7px 18px 7px 7px; border: 1px solid var(--color-linea); border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgb(21 48 121 / 0.06), 0 14px 32px -14px rgb(21 48 121 / 0.38); color: var(--color-titulo); pointer-events: auto; animation: clp-elim-entra 0.3s var(--ease-clp); transition: opacity 0.22s ease, transform 0.22s ease; }
+  .clp-toast.saliendo { opacity: 0; transform: translateY(14px); }
+  .clp-toast-error { background: #fff; }
+  .clp-toast .clp-elim-ico { background: #2E9E7A; color: #fff; }
+  .clp-toast .clp-elim-ico svg { stroke-width: 3; }
+  .clp-toast-error .clp-elim-ico { background: #FCEBE8; color: #B42318; }
+  /* El texto completo siempre se lee: si no cabe en una línea, baja a la segunda. */
+  .clp-toast .clp-elim-tx b { overflow: visible; white-space: normal; line-height: 1.35; }
+  .clp-toast-error .clp-elim-tx b { color: #B42318; }
+  .clp-toast > svg { display: none; }
+  @media (prefers-reduced-motion: reduce) { .clp-toast { animation: none; transition: none; } }
+}
+
+/* Clientes · ficha de 4 (horizontal): la operación única con identidad, avance y pie (sin «Próximo paso»),
+   y a la derecha domicilio, cumplimiento y constancia repartidos en el alto. */
+@layer components {
+  .clp-mc-hor .clp-fxo-1 { gap: 8px; padding: 10px 14px; }
+  .clp-mc-hor .clp-fxo-1 .clp-fxo-arriba { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+  .clp-mc-hor .clp-fxo-1 .clp-fxo-arriba .clp-fxo-sub { flex-basis: 100%; order: 3; }
+  .clp-mc-hor .clp-fxo-1 .clp-fxo-etapa { margin-top: 0; margin-left: auto; }
+  .clp-mc-hor .clp-fxo-1 .clp-fxo-bloque { gap: 4px; }
+  .clp-mc-hor .clp-fxo-1 .clp-fxo-bloque + .clp-fxo-bloque { display: none; }
+  .clp-mc-hor .clp-fxo-1 .clp-fxo-pie { padding-top: 7px; }
+  :where(.clp-mc-full) .clp-mc-hor .clp-fx-hor-der, .clp-mc-hor .clp-fx-hor-der { justify-content: space-between !important; }
+  .clp-mc-hor .clp-fx-hor-der > .clp-fx-doc { margin-top: 0; }
+  .clp-mc-hor .clp-fx-hor-cump .clp-mm-t { margin-bottom: 4px; }
+  .clp-mc-hor .clp-fx-hor-cump .clp-fx-check { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px 12px; font-size: 12.5px; }
+  .clp-mc-hor .clp-fx-hor-cump .clp-fx-check b { display: inline; font-size: 12.5px; white-space: nowrap; }
+  .clp-mc-hor .clp-fx-hor-cump .clp-fx-check i { width: 18px; height: 18px; font-size: 11px; }
+}
+@media (min-width: 1024px) and (max-height: 920px) {
+  @layer components {
+    /* Ficha de 4 en pantallas bajas: mismos bloques, más juntos. */
+    .clp-mc-hor .clp-fx-hor-cump .clp-mm-t { display: none; }
+    .clp-mc-hor .clp-fx-hor-cump .clp-fx-check { padding: 2px 10px; }
+    .clp-mc-hor .clp-fx-hor-der .clp-fx-ren { padding: 2px; }
+    .clp-mc-hor .clp-fx-hor-der .clp-fx-doc { gap: 10px; padding: 5px 12px; }
+    .clp-mc-hor .clp-fx-hor-der .clp-fx-doc-ico { width: 30px; height: 36px; }
+    .clp-mc-hor .clp-fxo-1 { gap: 5px; padding: 7px 12px; }
+    .clp-mc-hor .clp-fxo-1 .clp-fxo-arriba .clp-fxo-sub { display: none; }
+    .clp-mc-hor .clp-fxo-1 .clp-fxo-t { display: none; }
+    .clp-mc-hor .clp-fxo-1 .clp-fxo-pie { padding-top: 5px; }
+  }
+}
+@media (min-width: 1024px) and (max-height: 820px) {
+  @layer components {
+    .clp-mc-hor .clp-fx-hor-cump .clp-fx-check { padding-top: 1px; padding-bottom: 1px; }
+    .clp-mc-hor .clp-fx-hor-der { gap: 3px !important; }
+  }
+}
+
+/* Operaciones (fichas de 1 a 3): al pasar el cursor se sombrean el borde y la sombra como en Clientes y
+   Proveedores, sin moverse. */
+@layer components {
+  .clp-opc.clp-opc-full { transition: border-color 0.2s ease, box-shadow 0.2s ease; }
+  .clp-opc.clp-opc-full:hover { border-color: #C9D3E8; box-shadow: 0 2px 4px rgb(15 23 42 / 0.05), 0 16px 32px -16px rgb(15 23 42 / 0.28); }
+}
+
+/* Número de pedimento: aviso cuando el inicio no coincide con el año, la aduana y la patente de la operación. */
+@layer components {
+  .clp-ayuda.clp-pe-aviso { font-weight: 600; color: #B26A12; }
+}
+
+/* Operaciones · 4 tarjetas: dos columnas (avance y cifras | próximo paso y embarque); eliminar junto a
+   «Abrir Expediente» en el pie. Los bloques se reparten el alto. */
+@layer components {
+  .clp-opc.clp-opc-4 { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+  .clp-opc-4 .clp-opc-cli small { white-space: nowrap; }
+  .clp-op4-cuerpo { display: grid; flex: 1 1 auto; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 22px; align-items: stretch; }
+  .clp-op4-izq, .clp-op4-der { display: flex; min-width: 0; flex-direction: column; justify-content: space-between; gap: 6px; }
+  .clp-op4-der { padding-left: 22px; border-left: 1px solid var(--color-linea-suave); justify-content: flex-start; }
+  .clp-op4-t { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-texto-tenue); }
+  .clp-op4-t b { font-size: 12.5px; letter-spacing: 0; text-transform: none; color: var(--color-aduanaBlue); }
+  .clp-op4-fase { font-size: 13.5px; font-weight: 600; color: var(--color-texto); }
+  .clp-op4-cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
+  .clp-op4-cifras span { display: flex; min-width: 0; flex-direction: column; gap: 1px; padding: 7px 10px; border: 1px solid #DCE3F0; border-radius: 10px; background: #F6F8FC; }
+  .clp-op4-cifras b { overflow: hidden; font-size: 15px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; color: var(--color-titulo); }
+  .clp-op4-cifras small { font-size: 11.5px; color: var(--color-texto-suave); }
+  .clp-op4-cifras span.aviso { border-color: #F2DDB4; background: #FDF8EE; }
+  .clp-op4-cifras span.aviso b { color: #8F5A0A; }
+  .clp-op4-sig { font-size: 14px; font-weight: 600; color: var(--color-titulo); }
+  .clp-op4-der .clp-opc-falta { font-size: 12.5px; }
+  .clp-op4-datos { display: flex; flex-direction: column; margin-top: auto; border-top: 1px solid var(--color-linea-suave); }
+  .clp-op4-datos span { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--color-linea-suave); font-size: 13px; }
+  .clp-op4-datos span:last-child { border-bottom: 0; padding-bottom: 0; }
+  .clp-op4-datos small { font-size: 12px; color: var(--color-texto-tenue); }
+  .clp-op4-datos b { font-weight: 600; color: var(--color-titulo); }
+  .clp-op4-datos em { font-style: normal; font-weight: 500; color: var(--color-texto-tenue); }
+  .clp-opc-4 .clp-opc-pie { align-items: center; gap: 10px; }
+  .clp-opc-4 .clp-opc-pie .clp-opc-del { width: 32px; height: 32px; margin: 0; border-radius: 8px; opacity: 1; }
+  .clp-opc-4 .clp-opc-pie .clp-opc-del:hover { background: #FBEDEB; }
+}
+@media (min-width: 1024px) and (max-height: 920px) {
+  @layer components {
+    /* Pantallas bajas: las tres cifras y el pedimento/contenedor (también en el expediente) se ocultan antes de encoger la tarjeta. */
+    .clp-op4-cifras, .clp-op4-datos { display: none; }
+    .clp-op4-izq { justify-content: flex-start; gap: 8px; }
+    .clp-opc.clp-opc-4 { gap: 8px; }
+  }
+}
