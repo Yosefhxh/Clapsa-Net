@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
-import prisma from '@/shared/lib/prisma'
+import { desmarcarEncargosVencidos } from '@/features/clientes/servicio/encargos'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -53,87 +53,23 @@ export async function GET(request: Request) {
     )
   }
 
-  const now = new Date()
-  const fechaLimiteUTC = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 23, 59, 59, 999),
-  )
-
   try {
-    const resultado = await prisma.$transaction(async (tx) => {
-      const clientesVencidos = await tx.cliente.findMany({
-        where: {
-          tipo: 'FORWARDER',
-          encargoConferido: true,
-          fechaVigenciaEncargo: {
-            not: null,
-            lte: fechaLimiteUTC,
-          },
-        },
-        select: {
-          id: true,
-          folio: true,
-          razonSocial: true,
-          rfc: true,
-          fechaVigenciaEncargo: true,
-        },
-      })
-
-      if (clientesVencidos.length === 0) {
-        return {
-          updatedCount: 0,
-          affectedClients: [] as Array<{
-            id: number
-            folio: string
-            razonSocial: string
-            rfc: string
-            fechaVigenciaEncargo: Date | null
-          }>,
-        }
-      }
-
-      const ids = clientesVencidos.map((cliente) => cliente.id)
-
-      await tx.cliente.updateMany({
-        where: {
-          id: {
-            in: ids,
-          },
-        },
-        data: {
-          encargoConferido: false,
-        },
-      })
-
-      return {
-        updatedCount: ids.length,
-        affectedClients: clientesVencidos,
-      }
-    })
+    const resultado = await desmarcarEncargosVencidos()
 
     console.log(
-      JSON.stringify(
-        {
-          event: 'cron.check-encargos.completed',
-          timestamp: new Date().toISOString(),
-          updatedCount: resultado.updatedCount,
-          affectedClients: resultado.affectedClients.map((cliente) => ({
-            id: cliente.id,
-            folio: cliente.folio,
-            razonSocial: cliente.razonSocial,
-            rfc: cliente.rfc,
-            fechaVigenciaEncargo: cliente.fechaVigenciaEncargo,
-          })),
-          alert: resultado.updatedCount > 0 ? 'Se simula envío de alerta/correo por encargos vencidos.' : 'Sin acciones requeridas.',
-        },
-        null,
-        2,
-      ),
+      JSON.stringify({
+        event: 'cron.check-encargos.completed',
+        timestamp: new Date().toISOString(),
+        updatedCount: resultado.desmarcados.length,
+        operacionesAvisadas: resultado.operaciones,
+        clientes: resultado.desmarcados.map((c) => c.folio),
+      }),
     )
 
     return NextResponse.json({
       success: true,
       message: 'Proceso de validación de encargos completado.',
-      updatedCount: resultado.updatedCount,
+      updatedCount: resultado.desmarcados.length,
     })
   } catch (error) {
     console.error('Error en cron check-encargos:', error)
