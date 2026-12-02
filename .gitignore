@@ -42,5 +42,7 @@ next-env.d.ts
 
 /generated/prisma
 
-# archivos subidos en desarrollo (sin Vercel Blob)
-/public/uploads
+
+# archivos subidos en desarrollo (almacén privado local, sin Vercel Blob)
+/almacen
+/almacen-migracion.json

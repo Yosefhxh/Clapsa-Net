@@ -168,11 +168,11 @@ flowchart LR
         SA["Server Actions<br/>requerirUsuario() + Zod"]
         SV["Servicios y reglas<br/>de dominio"]
         DAL["DAL"]
-        API["/api/cron/check-encargos<br/>/api/sesion/salir"]
+        API["/api/archivos (con sesión)<br/>/api/cron/check-encargos<br/>/api/sesion/salir"]
     end
 
     DB[("PostgreSQL")]
-    BL[("Vercel Blob<br/>o public/uploads")]
+    BL[("Vercel Blob privado<br/>o almacen/")]
 
     UI --> PX --> PG
     UI -- acciones --> SA
@@ -194,7 +194,7 @@ de datos.
 ```text
 clapsa-net/
 ├── app/                      # Rutas (App Router)
-│   ├── api/                  # cron/check-encargos · sesion/salir
+│   ├── api/                  # archivos (protegidos) · cron/check-encargos · sesion/salir
 │   ├── clientes/             # directo · forwarder
 │   ├── operaciones/          # bandeja y [id] (detalle)
 │   ├── proveedores/  usuarios/  configuracion/  login/
@@ -278,7 +278,8 @@ Abre <http://localhost:3000> e inicia sesión con el administrador creado por el
 | Variable | Propósito | ¿Obligatoria? |
 |---|---|---|
 | `DATABASE_URL` | Cadena de conexión a PostgreSQL. | Sí |
-| `BLOB_READ_WRITE_TOKEN` | Token de Vercel Blob para guardar PDF. Sin él, en desarrollo se guardan en `public/uploads/`. | Sí en producción |
+| `BLOB_READ_WRITE_TOKEN` | Token del almacén **privado** de Vercel Blob. Sin él, en desarrollo los archivos se guardan en `almacen/` (fuera de `public/`). | Sí en producción |
+| `BLOB_TOKEN_ANTERIOR` | Token del almacén público anterior, solo para borrar los originales después de migrar (`npm run archivos:privados -- --borrar-originales`). | Solo al migrar |
 | `CRON_SECRET` | Secreto que se envía como `Authorization: Bearer …` a `/api/cron/check-encargos`. | Solo para el cron |
 | `SEED_ADMIN_EMAIL` · `SEED_ADMIN_PASSWORD` | Datos del administrador inicial que crea el seed. | Opcional |
 | `SEED_ADMIN_NAME` | Nombre de ese administrador (por omisión, “Administrador”). | Opcional |
@@ -300,6 +301,7 @@ Los archivos `.env*` están excluidos de Git. No publiques valores reales.
 | `npm test` | Pruebas unitarias (proceso, permisos, contraseñas, validaciones, formato). |
 | `npm run test:integracion` | Recorre un despacho completo contra la base de `DATABASE_URL_TEST`. |
 | `npm run db:migrate` | `prisma migrate dev`. |
+| `npm run archivos:privados` | Migra los archivos ya subidos al almacén privado (simulación por omisión; `--aplicar` y luego `--borrar-originales`). |
 | `npm run db:seed` | Carga los catálogos iniciales. |
 
 ```bash
@@ -316,6 +318,7 @@ DATABASE_URL_TEST="postgresql://usuario@localhost:5432/clapsa_test" npm run test
 - **Mensaje genérico** en el inicio de sesión, para no revelar qué correos existen.
 - **Autorización en dos niveles.** `proxy.ts` solo redirige según exista o no la cookie; la verificación real ocurre en el servidor: las páginas usan `usuarioConPermiso()` y cada Server Action llama a `requerirUsuario(permiso)`. Las acciones sensibles validan además su permiso específico (documentos, cuenta de gastos, reapertura).
 - **Validación de entrada** con Zod en las acciones y validación de archivos (PDF o imagen, 5 MB) antes de guardar.
+- **Archivos privados.** Constancias, encargos, documentos de etapas y facturas se guardan en un almacén privado y solo se entregan por `/api/archivos/...`, que exige sesión vigente y permiso para ver operaciones.
 - **Endpoint de cron** protegido con `CRON_SECRET` y comparación en tiempo constante.
 
 ---

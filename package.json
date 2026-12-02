@@ -12,7 +12,8 @@
     "db:seed": "prisma db seed",
     "test": "vitest run --exclude \"**/*.int.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "test:integracion": "DATABASE_URL=\"$DATABASE_URL_TEST\" vitest run tests/integracion"
+    "test:integracion": "DATABASE_URL=\"$DATABASE_URL_TEST\" vitest run tests/integracion",
+    "archivos:privados": "tsx scripts/migrar-archivos-privados.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",
