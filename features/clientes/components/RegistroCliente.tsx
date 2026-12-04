@@ -38,6 +38,7 @@ function formInicial(c: ClienteVista | null, tipo: TipoCliente) {
     tipo: c?.tipo ?? tipo,
     razonSocial: c?.razonSocial ?? "",
     rfc: c?.rfc ?? "",
+    regimenFiscal: c?.regimenFiscal ?? "",
     padron: c?.padronImportadores == null ? "" : c.padronImportadores ? "si" : "no",
     clientePadreId: c?.clientePadreId ?? (null as number | null),
     encargoConferido: c?.encargoConferido ?? false,
@@ -109,6 +110,7 @@ export function RegistroCliente({ tipoInicial, editando, forwarders, siguientesF
       const valores = {
         razonSocial: datos.razonSocial === "No especificada" ? "" : datos.razonSocial,
         rfc: datos.rfc,
+        regimenFiscal: datos.regimenFiscal ?? "",
         calle: p.calle,
         estado: p.estado,
         codigoPostal: p.codigoPostal,
@@ -131,6 +133,7 @@ export function RegistroCliente({ tipoInicial, editando, forwarders, siguientesF
     const datos = {
       razonSocial: form.razonSocial,
       rfc: form.rfc,
+      regimenFiscal: form.regimenFiscal,
       domicilio: form.domicilio,
       tipo: form.tipo,
       padronImportadores: !directo || form.padron === "" ? null : form.padron === "si",
@@ -180,8 +183,8 @@ export function RegistroCliente({ tipoInicial, editando, forwarders, siguientesF
             estado={constancia.estado}
             info={constancia.info}
             encima={encima}
-            ayuda="Llena razón social, RFC y domicilio"
-            campos={["Razón social", "RFC", "Domicilio"]}
+            ayuda="Llena razón social, RFC, régimen y domicilio"
+            campos={["Razón social", "RFC", "Régimen fiscal", "Domicilio"]}
             urlGuardada={editando?.pdfConstanciaUrl}
             deshabilitado={guardando}
             onArchivo={procesar}
@@ -208,6 +211,10 @@ export function RegistroCliente({ tipoInicial, editando, forwarders, siguientesF
                   <button key={t} type="button" aria-pressed={form.tipo === t} disabled={editando != null} title={editando ? "El tipo no se cambia al editar" : undefined} onClick={() => set("tipo", t)}>{t === "DIRECTO" ? "Directo" : "Forwarder"}</button>
                 ))}
               </div>
+            </div>
+            <div className="clp-rf ancho" data-campo>
+              <label htmlFor="rc-regimen">Régimen Fiscal</label>
+              <div className={campo("regimenFiscal")}><input id="rc-regimen" className="clp-rc-input" maxLength={300} placeholder="Se toma de la Constancia de Situación Fiscal" value={form.regimenFiscal} onChange={(e) => set("regimenFiscal", e.target.value)} /></div>
             </div>
             {directo ? (
               <>

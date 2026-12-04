@@ -12,10 +12,11 @@ export interface UsuarioFila {
   ultimoAcceso: string | null
 }
 
-export const ROLES: Record<TipoUsuario, { nombre: string; corto: string; descripcion: string; tono: 'info' | 'ok' | 'neutro' }> = {
-  ADMIN: { nombre: 'Administrador', corto: 'Admin', descripcion: 'Todo, incluido pedimento, cuenta de gastos, usuarios y configuración.', tono: 'info' },
-  EDITOR: { nombre: 'Editor', corto: 'Editor', descripcion: 'Opera: crea operaciones, avanza pasos, revisa documentos y edita catálogos.', tono: 'ok' },
-  VIEWER: { nombre: 'Consulta', corto: 'Consulta', descripcion: 'Solo Puede Ver la Información.', tono: 'neutro' },
+export const ROLES: Record<TipoUsuario, { nombre: string; corto: string; descripcion: string; tono: 'info' | 'ok' | 'alerta' | 'neutro' }> = {
+  ADMIN: { nombre: 'Administrador', corto: 'Admin', descripcion: 'Usuarios y configuración; también puede operar. No aprueba documentos.', tono: 'info' },
+  OPERADOR: { nombre: 'Operador', corto: 'Operador', descripcion: 'Opera: crea operaciones, avanza etapas, sube documentos y registra clientes y proveedores.', tono: 'ok' },
+  CUMPLIMIENTO: { nombre: 'Cumplimiento', corto: 'Cumplimiento', descripcion: 'Revisa y aprueba o rechaza los documentos del expediente. No captura.', tono: 'alerta' },
+  CONSULTA: { nombre: 'Consulta', corto: 'Consulta', descripcion: 'Solo Puede Ver la Información.', tono: 'neutro' },
 }
 
 /** Permisos efectivos de cada rol, tal como los resuelve el servidor (con los ajustes de Configuración). */

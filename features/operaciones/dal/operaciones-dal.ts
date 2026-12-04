@@ -9,6 +9,7 @@ import type { OperacionDetalle, OperacionResumen, OpcionCliente } from '../types
 import {
   ETAPAS,
   documentosPendientes,
+  documentosPorRevisar,
   docsObligatorios,
   archivosDe,
   etapasCompletadas,
@@ -32,7 +33,7 @@ export function procesoDe(t: {
   etapaActual: number;
   etapasEstado: Prisma.JsonValue;
   etapasDatos: Prisma.JsonValue;
-  archivos: { etapa: string; categoria: string }[];
+  archivos: { etapa: string; categoria: string; revision?: ProcesoOp['archivos'][number]['revision'] }[];
   cargos?: { monto: Prisma.Decimal | number }[];
 }): ProcesoOp {
   return {
@@ -46,7 +47,7 @@ export function procesoDe(t: {
     actual: Math.min(t.etapaActual, totalEtapas(t.tipoOperacion) - 1),
     estado: (t.etapasEstado ?? {}) as Record<string, EstadoEtapa>,
     datos: (t.etapasDatos ?? {}) as Record<string, Record<string, string>>,
-    archivos: t.archivos.map((a) => ({ etapa: a.etapa, categoria: a.categoria })),
+    archivos: t.archivos.map((a) => ({ etapa: a.etapa, categoria: a.categoria, revision: a.revision })),
     proforma: Math.round((t.cargos ?? []).reduce((x, c) => x + Number(c.monto), 0) * 100) / 100,
   };
 }
@@ -67,11 +68,11 @@ function encargoDe(c: { encargoConferido: boolean; fechaVigenciaEncargo: Date | 
   return c ? { conferido: c.encargoConferido, vence: c.fechaVigenciaEncargo ? c.fechaVigenciaEncargo.toISOString() : null } : null;
 }
 
-/** Documentos obligatorios de todas las etapas: cuántos hay, cuántos se piden y cuáles faltan. */
+/** Documentos obligatorios de todas las etapas: cuántos están aprobados, cuántos se piden, cuáles faltan y cuáles esperan revisión. */
 function documentosDe(p: ProcesoOp) {
   const requeridos = ETAPAS[p.tipo].flatMap((e) => docsObligatorios(p, e).map((cat) => ({ cat, etapa: e.k })));
-  const aprobados = requeridos.filter((r) => archivosDe(p, r.cat, r.etapa).length > 0).length;
-  return { aprobados, requeridos: requeridos.length, faltantes: documentosPendientes(p).map((d) => d.n) };
+  const aprobados = requeridos.filter((r) => archivosDe(p, r.cat, r.etapa).some((a) => !a.revision || a.revision === 'APROBADO')).length;
+  return { aprobados, requeridos: requeridos.length, faltantes: documentosPendientes(p).map((d) => d.n), porRevisar: documentosPorRevisar(p) };
 }
 
 const num = (d: Prisma.Decimal | null | undefined) => (d == null ? null : Number(d));
@@ -84,7 +85,7 @@ const incluirResumen = {
   eventos: { select: { descripcion: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 1 },
   contenedores: { select: { numeroContenedor: true } },
   cargos: { select: { tipo: true, monto: true } },
-  archivos: { select: { etapa: true, categoria: true } },
+  archivos: { select: { etapa: true, categoria: true, revision: true } },
 } satisfies Prisma.TraficoInclude;
 
 type TraficoResumen = Prisma.TraficoGetPayload<{ include: typeof incluirResumen }>;
@@ -168,7 +169,7 @@ const incluirDetalle = {
   eventos: { include: { usuario: { select: { nombre: true } } }, orderBy: { createdAt: 'desc' } },
   cargos: { orderBy: { createdAt: 'asc' } },
   gastos: { include: { proveedor: { select: { id: true, razonSocial: true, rfc: true, tipoProveedor: true } } }, orderBy: { createdAt: 'asc' } },
-  archivos: { include: { subidoPor: { select: { nombre: true } } }, orderBy: { createdAt: 'asc' } },
+  archivos: { include: { subidoPor: { select: { id: true, nombre: true } }, revisadoPor: { select: { nombre: true } } }, orderBy: { createdAt: 'asc' } },
 } satisfies Prisma.TraficoInclude;
 
 const aCliente = (c: Prisma.ClienteGetPayload<object> | null) =>
@@ -245,7 +246,7 @@ export async function dalObtenerOperacion(id: string): Promise<OperacionDetalle 
     proceso: proc,
     etapasInicio: (t.etapasInicio ?? {}) as Record<string, string>,
     etapasFin: (t.etapasFin ?? {}) as Record<string, string>,
-    archivos: t.archivos.map((a) => ({ id: a.id, etapa: a.etapa, categoria: a.categoria, nombre: a.nombre, url: a.url, tamano: a.tamano, mime: a.mime, subidoPor: a.subidoPor?.nombre ?? null, fecha: a.createdAt.toISOString() })),
+    archivos: t.archivos.map((a) => ({ id: a.id, etapa: a.etapa, categoria: a.categoria, nombre: a.nombre, url: a.url, tamano: a.tamano, mime: a.mime, subidoPor: a.subidoPor?.nombre ?? null, subidoPorId: a.subidoPor?.id ?? null, fecha: a.createdAt.toISOString(), revision: a.revision, revisadoPor: a.revisadoPor?.nombre ?? null, revisadoEn: iso(a.revisadoEn), motivo: a.motivoRevision })),
     proximoPaso: siguientePaso(proc),
     contenedores: t.contenedores.map((c) => ({ id: c.id, numero: c.numeroContenedor, tipo: c.tipoContenedor, precinto: c.precinto })),
     eventos: t.eventos.map((e) => ({
@@ -254,6 +255,7 @@ export async function dalObtenerOperacion(id: string): Promise<OperacionDetalle 
       usuario: e.usuario?.nombre ?? 'Sistema',
       tipo: e.tipo,
       descripcion: e.descripcion,
+      campo: e.campo,
       antes: e.valorAnterior,
       despues: e.valorNuevo,
     })),

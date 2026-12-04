@@ -5,7 +5,7 @@ import type { TipoUsuario } from '@prisma/client'
 import prisma from '@/shared/lib/prisma'
 import { resolverPermisos, type Permiso } from './permisos'
 
-export const ROLES_SISTEMA: TipoUsuario[] = ['ADMIN', 'EDITOR', 'VIEWER']
+export const ROLES_SISTEMA: TipoUsuario[] = ['ADMIN', 'OPERADOR', 'CUMPLIMIENTO', 'CONSULTA']
 
 /** Permisos efectivos de cada rol (con los ajustes de Configuración). Se lee una vez por petición. */
 export const obtenerMatrizPermisos = cache(async (): Promise<Record<TipoUsuario, Permiso[]>> => {

@@ -39,6 +39,7 @@ function formInicial(p: ProveedorVista | null) {
     correo: p?.correo ?? "",
     telefono: p?.telefono ?? "",
     direccion: p?.direccion ?? "",
+    regimenFiscal: p?.regimenFiscal ?? "",
   };
 }
 type Form = ReturnType<typeof formInicial>;
@@ -112,6 +113,7 @@ export function RegistroProveedor({ editando, aduanas, onVolver }: Props) {
         razonSocial: datos.razonSocial === "No especificada" ? "" : datos.razonSocial,
         rfc: datos.rfc,
         direccion: !datos.domicilio || datos.domicilio === "No especificado" ? "" : datos.domicilio,
+        regimenFiscal: datos.regimenFiscal ?? "",
       };
       setForm((f) => ({ ...f, ...Object.fromEntries(Object.entries(valores).filter(([, v]) => v)) }));
       setLlenos(new Set(Object.entries(valores).filter(([, v]) => v).map(([k]) => k)));
@@ -175,8 +177,8 @@ export function RegistroProveedor({ editando, aduanas, onVolver }: Props) {
             estado={constancia.estado}
             info={constancia.info}
             encima={encima}
-            ayuda="Opcional · Llena razón social, RFC y dirección"
-            campos={["Razón social", "RFC", "Dirección"]}
+            ayuda="Opcional · Llena razón social, RFC, régimen y dirección"
+            campos={["Razón social", "RFC", "Régimen fiscal", "Dirección"]}
             urlGuardada={editando?.pdfConstanciaUrl}
             deshabilitado={guardando}
             onArchivo={procesar}
@@ -201,6 +203,10 @@ export function RegistroProveedor({ editando, aduanas, onVolver }: Props) {
               <div className="clp-rc-seg" role="group" aria-label="Tipo de Proveedor">
                 {TIPOS.map((t) => <button key={t} type="button" aria-pressed={form.tipoProveedor === t} onClick={() => set("tipoProveedor", t)}>{ETIQUETA_TIPO_PROVEEDOR[t]}</button>)}
               </div>
+            </div>
+            <div className="clp-rf ancho" data-campo>
+              <label htmlFor="rc-regimen">Régimen Fiscal</label>
+              <div className={campo("regimenFiscal")}><input id="rc-regimen" className="clp-rc-input" maxLength={300} placeholder="Se toma de la Constancia de Situación Fiscal" value={form.regimenFiscal} onChange={(e) => set("regimenFiscal", e.target.value)} /></div>
             </div>
             <div className="clp-rf">
               <label htmlFor="rc-correo">Correo <em>*</em></label>

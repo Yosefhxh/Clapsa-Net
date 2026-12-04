@@ -1,6 +1,7 @@
 import prisma from "@/shared/lib/prisma";
 import { TrasEsqueleto } from "@/shared/components/ui/Esqueleto";
 import { usuarioConPermiso } from "@/shared/auth/paginas";
+import { usuarioPuede } from "@/shared/auth/permisos";
 import { HomeEsqueleto } from "@/features/home/components/HomeEsqueleto";
 import { PanelControl } from "@/features/home/components/PanelControl";
 import { dalActividadReciente } from "@/features/home/dal";
@@ -16,7 +17,8 @@ async function HomeDatos() {
   const usuario = (await usuarioConPermiso())!;
   const [operaciones, movimientos, preferencia] = await Promise.all([
     dalListarOperaciones(),
-    dalActividadReciente(12),
+    // La actividad reciente sale de la bitácora: solo la ve quien tiene acceso a ella.
+    usuarioPuede(usuario, "bitacora.ver") ? dalActividadReciente(12) : Promise.resolve([]),
     prisma.preferenciaUsuario.findUnique({ where: { usuarioId_clave: { usuarioId: usuario.id, clave: PREFERENCIA_PANEL } } }),
   ]);
 

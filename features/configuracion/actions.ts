@@ -5,7 +5,7 @@ import { TipoUsuario } from '@prisma/client';
 import { z } from 'zod';
 import prisma from '@/shared/lib/prisma';
 import { ErrorAutorizacion, requerirUsuario } from '@/shared/auth/session';
-import { esPermiso, PERMISOS, PERMISOS_BASE } from '@/shared/auth/permisos';
+import { esPermiso, PERMISOS, PERMISOS_BASE, PERMISOS_FIJOS } from '@/shared/auth/permisos';
 import { ejecutar, ErrorNegocio, type Resultado } from '@/shared/lib/resultado';
 
 function validar<T>(esquema: z.ZodType<T>, datos: unknown): T {
@@ -102,16 +102,17 @@ export async function activarAlertaAction(clave: string, activa: boolean): Promi
 
 /**
  * Activa o quita un permiso a un rol. Solo un Administrador puede hacerlo (aunque otro rol tenga
- * "Cambiar la configuración"), para que nadie se dé permisos a sí mismo. El Administrador no se edita.
+ * "Cambiar la configuración"), para que nadie se dé permisos a sí mismo. El Administrador y aprobar documentos no se editan.
  */
 export async function guardarPermisoRolAction(rol: TipoUsuario, permiso: string, permitido: boolean): Promise<Resultado> {
   return ejecutar('guardarPermisoRol', async () => {
     const usuario = await requerirUsuario('configuracion.editar');
     if (usuario.tipoUsuario !== TipoUsuario.ADMIN) throw new ErrorAutorizacion('Solo un administrador puede cambiar los permisos de los roles.');
     if (!Object.values(TipoUsuario).includes(rol)) throw new ErrorNegocio('Rol no válido.');
-    if (rol === TipoUsuario.ADMIN) throw new ErrorNegocio('El administrador siempre conserva todos los permisos.');
+    if (rol === TipoUsuario.ADMIN) throw new ErrorNegocio('Los permisos del administrador no se editan.');
     if (!esPermiso(permiso)) throw new ErrorNegocio('Permiso no válido.');
     if (PERMISOS_BASE.includes(permiso)) throw new ErrorNegocio('Este permiso es necesario para entrar al sistema y no se puede quitar.');
+    if (PERMISOS_FIJOS.includes(permiso)) throw new ErrorNegocio('Aprobar documentos es solo de Cumplimiento: quien captura no aprueba.');
     if (typeof permitido !== 'boolean') throw new ErrorNegocio('Valor no válido.');
     await prisma.permisoRol.upsert({
       where: { rol_permiso: { rol, permiso } },

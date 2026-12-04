@@ -27,9 +27,10 @@ import type { MovimientoUsuario } from "../dal/usuarios-dal";
 
 /** Qué puede hacer cada rol, en una frase. */
 const FRASE_ROL: Record<UsuarioFila["tipoUsuario"], string> = {
-  ADMIN: "Acceso total: operaciones, pagos, cuenta de gastos y usuarios.",
-  EDITOR: "Crea operaciones, sube documentos y registra clientes y proveedores.",
-  VIEWER: "Solo consulta: ve todo, no modifica.",
+  ADMIN: "Usuarios y configuración; también opera. No aprueba documentos.",
+  OPERADOR: "Crea operaciones, sube documentos y registra clientes y proveedores.",
+  CUMPLIMIENTO: "Revisa y aprueba o rechaza los documentos del expediente.",
+  CONSULTA: "Solo consulta: ve el avance, no modifica.",
 };
 
 const activo = (u: UsuarioFila) => u.estado === "ACTIVO";

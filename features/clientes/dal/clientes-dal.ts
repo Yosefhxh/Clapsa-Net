@@ -18,6 +18,7 @@ export interface ClienteVista {
   razonSocial: string;
   rfc: string;
   domicilio: string;
+  regimenFiscal: string | null;
   tipo: TipoCliente;
   estado: EstadoCatalogo;
   fechaAlta: string;
@@ -72,6 +73,7 @@ export async function dalListarClientes(tipo: TipoCliente): Promise<ClienteVista
       razonSocial: c.razonSocial,
       rfc: c.rfc,
       domicilio: c.domicilio,
+      regimenFiscal: c.regimenFiscal,
       tipo: c.tipo,
       estado: c.estado,
       fechaAlta: c.fechaAlta.toISOString(),

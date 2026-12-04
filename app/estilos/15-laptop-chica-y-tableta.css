@@ -66,6 +66,7 @@
     .clp-pe-etapas button { flex-shrink: 0; grid-template-columns: auto auto auto; gap: 6px; min-height: 38px; padding: 6px 12px; border: 1px solid var(--color-linea); border-radius: 999px; background: #fff; }
     .clp-pe-etapas button[aria-current="true"] { border-color: #BFCCEB; }
     .clp-pe-etapas .clp-pe-nom { max-width: 200px; }
+    .clp-pe-etapas .clp-pe-t { display: none; }
     .clp-pe-etapas .clp-pe-ico:empty { display: none; }
     /* Panel de control: los widgets se apilan en una columna y conservan el orden de sus lugares. */
     .clp-hm { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: none !important; grid-template-areas: none !important; }

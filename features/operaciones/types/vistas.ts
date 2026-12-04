@@ -60,7 +60,7 @@ export interface OperacionResumen {
   /** Impuestos (contribuciones) capturados en la cuenta de gastos. */
   impuestos: number;
   /** Documentos obligatorios aprobados de los requeridos, y cuáles faltan. */
-  documentos: { aprobados: number; requeridos: number; faltantes: string[] };
+  documentos: { aprobados: number; requeridos: number; faltantes: string[]; porRevisar: string[] };
   /** Encargo conferido del importador (o del cliente directo); null sin cliente. */
   encargo: { conferido: boolean; vence: string | null } | null;
   /** Último movimiento registrado en la bitácora. */
@@ -85,6 +85,8 @@ export interface EventoBitacora {
   usuario: string;
   tipo: TipoEvento;
   descripcion: string;
+  /** Campo modificado, cuando el evento cambia un valor. */
+  campo: string | null;
   antes: string | null;
   despues: string | null;
 }
@@ -107,7 +109,13 @@ export interface ArchivoEtapaVista {
   tamano: number;
   mime: string;
   subidoPor: string | null;
+  subidoPorId: number | null;
   fecha: string;
+  /** Revisión de Cumplimiento: quién, cuándo y, si se rechazó, por qué. */
+  revision: "PENDIENTE" | "APROBADO" | "RECHAZADO";
+  revisadoPor: string | null;
+  revisadoEn: string | null;
+  motivo: string | null;
 }
 
 export interface OperacionDetalle {

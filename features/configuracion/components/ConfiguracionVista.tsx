@@ -1,12 +1,12 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Check, Plus } from "lucide-react";
+import { Check, FileCheck, Plus } from "lucide-react";
 import { Eye, Pencil, Shield } from "@/shared/components/ui/iconos";
 import type { TipoUsuario } from "@prisma/client";
 import { catalogoDocumentos } from "@/features/operaciones/domain/etapas";
 import { useSession } from "@/features/session";
-import { LISTA_PERMISOS, PERMISOS, PERMISOS_BASE, type Permiso } from "@/shared/auth/permisos";
+import { LISTA_PERMISOS, PERMISOS, PERMISOS_BASE, PERMISOS_FIJOS, type Permiso } from "@/shared/auth/permisos";
 import { useAccion } from "@/shared/hooks/useAccion";
 import { ETIQUETA_MEDIO } from "@/features/operaciones/types/vistas";
 import {
@@ -35,9 +35,10 @@ const SECCIONES: { id: Seccion; titulo: string; detalle: string }[] = [
 ];
 
 const ROLES: { id: TipoUsuario; nombre: string; descripcion: string; icono: ReactNode }[] = [
-  { id: "ADMIN", nombre: "Administrador", descripcion: "Control total del sistema y la configuración.", icono: <Shield aria-hidden /> },
-  { id: "EDITOR", nombre: "Editor", descripcion: "Opera el despacho día a día.", icono: <Pencil aria-hidden /> },
-  { id: "VIEWER", nombre: "Consulta", descripcion: "Solo puede ver la información.", icono: <Eye aria-hidden /> },
+  { id: "ADMIN", nombre: "Administrador", descripcion: "Usuarios, configuración y operación.", icono: <Shield aria-hidden /> },
+  { id: "OPERADOR", nombre: "Operador", descripcion: "Opera el despacho día a día.", icono: <Pencil aria-hidden /> },
+  { id: "CUMPLIMIENTO", nombre: "Cumplimiento", descripcion: "Aprueba los documentos.", icono: <FileCheck aria-hidden /> },
+  { id: "CONSULTA", nombre: "Consulta", descripcion: "Solo puede ver la información.", icono: <Eye aria-hidden /> },
 ];
 
 function Interruptor({ activo, onChange, disabled, etiqueta }: { activo: boolean; onChange: (v: boolean) => void; disabled?: boolean; etiqueta: string }) {
@@ -213,7 +214,7 @@ function Claves({ claves, editable }: { claves: DatosConfiguracion["claves"]; ed
 
 function Roles({ roles, editable }: { roles: DatosConfiguracion["roles"]; editable: boolean }) {
   const { pendiente, ejecutar } = useAccion();
-  const [sel, setSel] = useState<TipoUsuario>("EDITOR");
+  const [sel, setSel] = useState<TipoUsuario>("OPERADOR");
   const total = LISTA_PERMISOS.length;
   const grupos = [...new Set(LISTA_PERMISOS.map((p) => PERMISOS[p].grupo))];
   const rol = ROLES.find((r) => r.id === sel)!;
@@ -231,17 +232,17 @@ function Roles({ roles, editable }: { roles: DatosConfiguracion["roles"]; editab
         })}
       </div>
       <section className="clp-card clp-cfg-card clp-perm-card">
-        <h3>Permisos de {rol.nombre}{sel === "ADMIN" ? <span className="clp-cfg-tenue clp-perm-nota">El administrador siempre conserva todos los permisos</span> : !editable ? <span className="clp-cfg-tenue clp-perm-nota">Solo un administrador puede cambiarlos</span> : null}</h3>
+        <h3>Permisos de {rol.nombre}{sel === "ADMIN" ? <span className="clp-cfg-tenue clp-perm-nota">El administrador conserva todos los permisos menos aprobar documentos</span> : !editable ? <span className="clp-cfg-tenue clp-perm-nota">Solo un administrador puede cambiarlos</span> : null}</h3>
         {grupos.map((g) => (
           <div key={g} className="clp-perm-g">
             <div className="clp-perm-gt">{g}</div>
             {LISTA_PERMISOS.filter((p) => PERMISOS[p].grupo === g).map((p) => {
-              const base = PERMISOS_BASE.includes(p);
+              const base = PERMISOS_BASE.includes(p), fijo = PERMISOS_FIJOS.includes(p);
               const activo = roles[sel].permisos.includes(p);
               return (
                 <div key={p} className="clp-perm-row">
-                  <div><b>{PERMISOS[p].nombre}</b><small>{PERMISOS[p].descripcion}{base ? " Siempre activo." : ""}</small></div>
-                  <Interruptor etiqueta={`${PERMISOS[p].nombre} para ${rol.nombre}`} activo={activo} disabled={!editable || sel === "ADMIN" || base || pendiente} onChange={(v) => ejecutar(() => guardarPermisoRolAction(sel, p, v))} />
+                  <div><b>{PERMISOS[p].nombre}</b><small>{PERMISOS[p].descripcion}{base ? " Siempre activo." : fijo ? " Solo Cumplimiento." : ""}</small></div>
+                  <Interruptor etiqueta={`${PERMISOS[p].nombre} para ${rol.nombre}`} activo={activo} disabled={!editable || sel === "ADMIN" || base || fijo || pendiente} onChange={(v) => ejecutar(() => guardarPermisoRolAction(sel, p, v))} />
                 </div>
               );
             })}

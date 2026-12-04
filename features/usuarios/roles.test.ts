@@ -13,9 +13,10 @@ describe('roles de usuario', () => {
     }
   })
   it('los permisos salen de la matriz que resuelve el servidor', () => {
-    const matriz = { ADMIN: permisosPorDefecto('ADMIN'), EDITOR: permisosPorDefecto('EDITOR'), VIEWER: permisosPorDefecto('VIEWER') }
-    expect(permisosDeRol('VIEWER', matriz)).toEqual(['Ver operaciones'])
+    const matriz = { ADMIN: permisosPorDefecto('ADMIN'), OPERADOR: permisosPorDefecto('OPERADOR'), CUMPLIMIENTO: permisosPorDefecto('CUMPLIMIENTO'), CONSULTA: permisosPorDefecto('CONSULTA') }
+    expect(permisosDeRol('CONSULTA', matriz)).toEqual(['Ver operaciones'])
     expect(permisosDeRol('ADMIN', matriz)).toContain('Administrar usuarios')
-    expect(permisosDeRol('EDITOR', { ...matriz, EDITOR: ['operaciones.ver', 'usuarios.gestionar'] })).toContain('Administrar usuarios')
+    expect(permisosDeRol('CUMPLIMIENTO', matriz)).toContain('Aprobar o rechazar documentos')
+    expect(permisosDeRol('OPERADOR', { ...matriz, OPERADOR: ['operaciones.ver', 'usuarios.gestionar'] })).toContain('Administrar usuarios')
   })
 })

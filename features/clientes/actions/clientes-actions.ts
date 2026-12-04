@@ -14,6 +14,7 @@ const esquemaCliente = z.object({
   razonSocial: z.string().trim().min(2, 'La razón social es obligatoria.').max(200),
   rfc: z.string().trim().toUpperCase().refine((v) => validarRfc(v).valido, 'El RFC no es válido (12 o 13 caracteres).'),
   domicilio: z.string().trim().max(300).transform((v) => v || 'No especificado'),
+  regimenFiscal: z.string().trim().max(300).optional().transform((v) => v || null),
   tipo: z.enum(TipoCliente),
   padronImportadores: z.boolean().nullable(),
   encargoConferido: z.boolean(),

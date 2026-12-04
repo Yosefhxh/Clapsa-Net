@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { SinPermiso, usuarioConPermiso } from "@/shared/auth/paginas";
+import { usuarioPuede } from "@/shared/auth/permisos";
 import { TrasEsqueleto } from "@/shared/components/ui/Esqueleto";
 import { OperacionDetalleVista } from "@/features/operaciones/components/detalle/OperacionDetalleVista";
 import { OperacionEsqueleto } from "@/features/operaciones/components/detalle/OperacionEsqueleto";
@@ -7,7 +8,8 @@ import { dalObtenerOperacion, dalOpcionesClientes } from "@/features/operaciones
 import { dalProveedoresParaGasto } from "@/features/proveedores/dal/proveedores-dal";
 
 async function Datos({ params }: { params: Promise<{ id: string }> }) {
-  if (!(await usuarioConPermiso("operaciones.ver"))) return <SinPermiso />;
+  const usuario = await usuarioConPermiso("operaciones.ver");
+  if (!usuario) return <SinPermiso />;
   const { id } = await params;
 
   const [operacion, opciones, proveedoresGasto] = await Promise.all([
@@ -16,6 +18,8 @@ async function Datos({ params }: { params: Promise<{ id: string }> }) {
     dalProveedoresParaGasto(),
   ]);
   if (!operacion) notFound();
+  // Sin acceso a la bitácora, sus movimientos no salen del servidor.
+  if (!usuarioPuede(usuario, "bitacora.ver")) operacion.eventos = [];
 
   return (
     <TrasEsqueleto esqueleto={<OperacionEsqueleto />}>

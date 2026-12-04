@@ -117,21 +117,28 @@ cada tráfico dependían de procesos dispersos. **CLAPSA NET** los centraliza:
 
 ## 🔐 Roles y permisos
 
-El sistema define **tres roles**. Los permisos de *Editor* y *Consulta* se pueden ajustar desde
-**Configuración → Roles y permisos**; el Administrador siempre conserva todos.
+El sistema define **cuatro roles**. La regla de fondo es **quien captura no aprueba**: aprobar documentos
+es solo de *Cumplimiento* y nadie aprueba un documento que él mismo subió. Los permisos de *Operador*,
+*Cumplimiento* y *Consulta* se pueden ajustar desde **Configuración → Roles y permisos** (menos aprobar
+documentos, que es fijo); el Administrador conserva todos menos aprobar documentos.
 
-| Permiso | Administrador | Editor | Consulta |
-|---|:---:|:---:|:---:|
-| Ver operaciones, clientes y proveedores | ✅ | ✅ | ✅ |
-| Crear operaciones, asignar cliente y avanzar etapas | ✅ | ✅ | — |
-| Subir y quitar documentos de las etapas | ✅ | ✅ | — |
-| Registrar y editar clientes y proveedores | ✅ | ✅ | — |
-| Reabrir operaciones cerradas | ✅ | — | — |
-| Validar y pagar pedimento, modular | ✅ | — | — |
-| Capturar cargos y emitir la cuenta de gastos | ✅ | — | — |
-| Dar de baja clientes y proveedores | ✅ | — | — |
-| Administrar usuarios | ✅ | — | — |
-| Cambiar la configuración | ✅ | — | — |
+| Permiso | Administrador | Operador | Cumplimiento | Consulta |
+|---|:---:|:---:|:---:|:---:|
+| Ver operaciones, estatus, tiempos por etapa, clientes y proveedores | ✅ | ✅ | ✅ | ✅ |
+| Crear operaciones, asignar cliente y avanzar etapas | ✅ | ✅ | — | — |
+| Subir y quitar documentos de las etapas | ✅ | ✅ | — | — |
+| Aprobar o rechazar documentos (Regla 1.4.14) | — | — | ✅ | — |
+| Ver la bitácora | ✅ | ✅ | ✅ | — |
+| Registrar y editar clientes y proveedores | ✅ | ✅ | — | — |
+| Reabrir operaciones cerradas | ✅ | — | — | — |
+| Validar y pagar pedimento, modular | ✅ | — | — | — |
+| Capturar cargos y emitir la cuenta de gastos | ✅ | — | — | — |
+| Dar de baja clientes y proveedores | ✅ | — | — | — |
+| Administrar usuarios | ✅ | — | — | — |
+| Cambiar la configuración | ✅ | — | — | — |
+
+Un documento obligatorio solo cuenta para completar su etapa cuando Cumplimiento lo aprueba; el rechazo
+lleva motivo y queda en la bitácora con quién, cuándo, el campo, el valor anterior y el nuevo.
 
 <sub>Valores por omisión definidos en <code>shared/auth/permisos.ts</code>. El permiso “Ver operaciones” no se puede retirar.</sub>
 

@@ -11,6 +11,7 @@ import { TabProceso } from "./TabProceso";
 import { TabCuentaGastos, calcularCuenta } from "./TabCuentaGastos";
 import { TabBitacora } from "./TabBitacora";
 import { BarraEtapas } from "./BarraEtapas";
+import { useSession } from "@/features/session";
 
 type Riel = { x: number; y: number; w: number; h: number; pct: number };
 
@@ -83,13 +84,15 @@ export function OperacionDetalleVista({ operacion: op, opciones, proveedoresGast
   }, [tab]);
   const [fase, setFase] = useState(op.fase);
   const cuenta = calcularCuenta(op);
+  const { puede } = useSession();
 
   const tabs: { id: Tab; etiqueta: string; contador?: string }[] = [
     { id: "proceso", etiqueta: "Proceso", contador: `${op.avance.completados}/${op.fases.length}` },
     { id: "datos", etiqueta: "Datos Generales" },
     { id: "gastos", etiqueta: "Pagos a Terceros", contador: String(op.gastos.length) },
     { id: "cuenta", etiqueta: "Cuenta de Gastos", contador: formatoMoneda(cuenta.total).replace(/\.00$/, "") },
-    { id: "bitacora", etiqueta: "Bitácora" },
+    // La bitácora solo la ve quien tiene acceso a ella (Consulta no).
+    ...(puede("bitacora.ver") ? [{ id: "bitacora" as Tab, etiqueta: "Bitácora" }] : []),
   ];
 
   // La etapa de la cápsula lleva a Proceso en la etapa actual (o a la cuenta si ya se cerró).
@@ -121,7 +124,7 @@ export function OperacionDetalleVista({ operacion: op, opciones, proveedoresGast
           {tab === "datos" ? <TabDetalles op={op} opciones={opciones} /> : null}
           {tab === "gastos" ? <TabPagosTerceros op={op} proveedores={proveedoresGasto} /> : null}
           {tab === "cuenta" ? <TabCuentaGastos op={op} alIrGastos={() => setTab("gastos")} alIrEtapa={(f) => { setFase(f); setTab("proceso"); }} /> : null}
-          {tab === "bitacora" ? <TabBitacora eventos={op.eventos} /> : null}
+          {tab === "bitacora" && puede("bitacora.ver") ? <TabBitacora eventos={op.eventos} /> : null}
         </div>
       </div>
     </div>

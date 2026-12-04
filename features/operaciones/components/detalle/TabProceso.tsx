@@ -2,10 +2,11 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Loader2, Plus, Send, X } from "lucide-react";
-import { ExternalLink, Eye, Pencil, Trash2, Upload } from "@/shared/components/ui/iconos";
-import { useConfirmar } from "@/shared/components/ui/Confirmar";
+import { Clock, ExternalLink, Eye, Pencil, Trash2, Upload } from "@/shared/components/ui/iconos";
+import { useConfirmar, usePedirTexto } from "@/shared/components/ui/Confirmar";
 import { Pill, type TonoPill } from "@/shared/components/ui/Pill";
 import { useSession } from "@/features/session";
+import { useAhora } from "@/shared/hooks/useAhora";
 import { useToast } from "@/shared/components/ui/Toast";
 import { duracionMinima, movimientoReducido } from "@/shared/utils/animacion";
 import { formatoFechaHora, formatoMoneda } from "@/shared/utils/formato";
@@ -15,7 +16,7 @@ import {
 } from "../../domain/etapas";
 import {
   actualizarMontoCargoAction, agregarCargoAction, completarEtapaProcesoAction, eliminarArchivoEtapaAction, eliminarCargoAction,
-  guardarDatosEtapaAction, reabrirOperacionAction, subirArchivoEtapaAction,
+  guardarDatosEtapaAction, reabrirOperacionAction, revisarArchivoEtapaAction, subirArchivoEtapaAction,
 } from "../../actions/operaciones-actions";
 import { calcularCuenta } from "./TabCuentaGastos";
 import { etapaDelServicio } from "@/features/proveedores/servicios";
@@ -93,6 +94,14 @@ function Anillo({ req, clave }: { req: Requisito[]; clave: string }) {
   );
 }
 
+/** Tiempo de una etapa: «45 min», «5 h», «2 d 4 h». */
+function duracion(ms: number) {
+  const min = Math.max(0, Math.round(ms / 60000));
+  if (min < 60) return `${min} min`;
+  const h = Math.round(min / 60);
+  return h < 24 ? `${h} h` : `${Math.floor(h / 24)} d${h % 24 ? ` ${h % 24} h` : ""}`;
+}
+
 /* ---------- Documentos de la etapa: recuadros para subir y los ya subidos ---------- */
 
 function Miniatura({ a }: { a: ArchivoEtapaVista }) {
@@ -100,7 +109,7 @@ function Miniatura({ a }: { a: ArchivoEtapaVista }) {
   return (
     <a href={a.url} target="_blank" rel="noreferrer" className={`clp-et-mini ${img ? "img" : ""}`} title={`Ver ${a.nombre}`} aria-label={`Ver ${a.nombre}`}>
       {img ? <img src={a.url} alt="" /> : <span className="clp-et-mini-tipo">PDF</span>}
-      <span className="clp-et-mini-ok"><Check aria-hidden /></span>
+      <span className={`clp-et-mini-ok ${a.revision === "PENDIENTE" ? "pen" : a.revision === "RECHAZADO" ? "rech" : ""}`}>{a.revision === "PENDIENTE" ? <Clock aria-hidden /> : a.revision === "RECHAZADO" ? <X aria-hidden /> : <Check aria-hidden />}</span>
     </a>
   );
 }
@@ -132,14 +141,31 @@ function RecuadroVacio({ titulo, req, formato, acepta, alSubir, mas }: { titulo:
   );
 }
 
-function RecuadroLleno({ a, titulo, lectura, alQuitar }: { a: ArchivoEtapaVista; titulo: string; lectura: boolean; alQuitar: () => Promise<void> }) {
+/** Revisión de Cumplimiento en una línea: quién y cuándo aprobó, el motivo del rechazo o que espera revisión. */
+function textoRevision(a: ArchivoEtapaVista) {
+  if (a.revision === "PENDIENTE") return "Pendiente de aprobación";
+  const quien = [a.revisadoPor, a.revisadoEn ? formatoFechaHora(a.revisadoEn) : null].filter(Boolean).join(" · ");
+  return a.revision === "APROBADO" ? `Aprobado${quien ? ` · ${quien}` : ""}` : `Rechazado${a.motivo ? `: ${a.motivo}` : ""}${quien ? ` · ${quien}` : ""}`;
+}
+
+function RecuadroLleno({ a, titulo, lectura, alQuitar, alRevisar }: { a: ArchivoEtapaVista; titulo: string; lectura: boolean; alQuitar: () => Promise<void>; alRevisar?: (d: "APROBADO" | "RECHAZADO") => Promise<void> }) {
   const [quitando, setQuitando] = useState(false);
+  const [revisando, setRevisando] = useState(false);
+  const rev = a.revision === "PENDIENTE" ? "rev-pen" : a.revision === "RECHAZADO" ? "rev-rech" : "";
+  const revisar = (d: "APROBADO" | "RECHAZADO") => async () => { setRevisando(true); await alRevisar?.(d); setRevisando(false); };
   return (
-    <div className={`clp-et-pil ok ${quitando ? "quitando" : ""}`} title={`${a.nombre} · ${titulo} · ${tipoArchivo(a)} · ${kb(a.tamano)} · ${formatoFechaHora(a.fecha)}${a.subidoPor ? ` · ${a.subidoPor}` : ""}`}>
+    <div className={`clp-et-pil ok ${rev} ${quitando ? "quitando" : ""}`} title={`${a.nombre} · ${titulo} · ${tipoArchivo(a)} · ${kb(a.tamano)} · ${formatoFechaHora(a.fecha)}${a.subidoPor ? ` · Subido por ${a.subidoPor}` : ""} · ${textoRevision(a)}`}>
       <Miniatura a={a} />
       <span className="clp-et-pil-t">{a.nombre}</span>
       <span className="clp-et-pil-meta">{tipoArchivo(a)} · {kb(a.tamano)}</span>
+      <span className={`clp-et-pil-rev ${rev}`}>{textoRevision(a)}</span>
       <span className="clp-et-pil-accs">
+        {alRevisar ? (
+          <>
+            <button type="button" className="clp-et-pil-b aprobar" title="Aprobar documento" aria-label={`Aprobar ${a.nombre}`} disabled={revisando} onClick={() => void revisar("APROBADO")()}><Check aria-hidden /></button>
+            <button type="button" className="clp-et-pil-b peligro" title="Rechazar documento" aria-label={`Rechazar ${a.nombre}`} disabled={revisando} onClick={() => void revisar("RECHAZADO")()}><X aria-hidden /></button>
+          </>
+        ) : null}
         <a className="clp-et-pil-b" href={a.url} target="_blank" rel="noreferrer" title="Ver" aria-label={`Ver ${a.nombre}`}><Eye aria-hidden /></a>
         {lectura ? null : (
           <button type="button" className="clp-et-pil-b peligro" title="Quitar documento" aria-label={`Quitar ${a.nombre}`} disabled={quitando}
@@ -152,13 +178,17 @@ function RecuadroLleno({ a, titulo, lectura, alQuitar }: { a: ArchivoEtapaVista;
   );
 }
 
-function RecuadroFotos({ fotos, lectura, alSubir, alQuitar }: { fotos: ArchivoEtapaVista[]; lectura: boolean; alSubir: (f: File[]) => Promise<void>; alQuitar: (a: ArchivoEtapaVista) => Promise<void> }) {
+function RecuadroFotos({ fotos, lectura, alSubir, alQuitar, alRevisar }: { fotos: ArchivoEtapaVista[]; lectura: boolean; alSubir: (f: File[]) => Promise<void>; alQuitar: (a: ArchivoEtapaVista) => Promise<void>; alRevisar?: (d: "APROBADO" | "RECHAZADO") => Promise<void> }) {
   const input = useRef<HTMLInputElement>(null);
+  const [revisando, setRevisando] = useState(false);
+  const pen = fotos.filter((f) => f.revision === "PENDIENTE").length, apr = fotos.filter((f) => f.revision === "APROBADO").length;
+  const rev = apr ? "" : pen ? "rev-pen" : "rev-rech";
+  const textoRev = apr ? `${apr} ${apr === 1 ? "aprobada" : "aprobadas"}${pen ? ` · ${pen} por aprobar` : ""}` : pen ? `${pen} pendiente${pen === 1 ? "" : "s"} de aprobación` : "Rechazadas: sube nuevas";
   const [encima, setEncima] = useState(false);
   const max = 3, tam = fotos.reduce((t, f) => t + f.tamano, 0);
   return (
     <div
-      className={`clp-et-pil ok fotos ${encima ? "encima" : ""}`} role={lectura ? undefined : "button"} tabIndex={lectura ? undefined : 0}
+      className={`clp-et-pil ok fotos ${rev} ${encima ? "encima" : ""}`} role={lectura ? undefined : "button"} tabIndex={lectura ? undefined : 0}
       title={lectura ? undefined : "Haz clic o suelta aquí para agregar más fotos"}
       onClick={(e) => { if (!lectura && !(e.target as HTMLElement).closest("a,button")) input.current?.click(); }}
       onKeyDown={(e) => { if (!lectura && (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); input.current?.click(); } }}
@@ -176,12 +206,20 @@ function RecuadroFotos({ fotos, lectura, alSubir, alQuitar }: { fotos: ArchivoEt
         ))}
       </span>
       <span className="clp-et-pil-meta">{fotos.length} {fotos.length === 1 ? "foto" : "fotos"}{fotos.length > max ? ` (+${fotos.length - max} más)` : ""} · {kb(tam)}{lectura ? null : <> · <span className="clp-et-pil-acc">Agregar Más</span></>}</span>
+      <span className={`clp-et-pil-rev ${rev}`}>{textoRev}</span>
+      {alRevisar ? (
+        <span className="clp-et-pil-accs">
+          <button type="button" className="clp-et-pil-b aprobar" title="Aprobar las fotos pendientes" aria-label="Aprobar las fotos pendientes" disabled={revisando} onClick={async () => { setRevisando(true); await alRevisar("APROBADO"); setRevisando(false); }}><Check aria-hidden /></button>
+          <button type="button" className="clp-et-pil-b peligro" title="Rechazar las fotos pendientes" aria-label="Rechazar las fotos pendientes" disabled={revisando} onClick={async () => { setRevisando(true); await alRevisar("RECHAZADO"); setRevisando(false); }}><X aria-hidden /></button>
+        </span>
+      ) : null}
     </div>
   );
 }
 
-function DocumentosEtapa({ op, proc, e, lectura }: { op: OperacionDetalle; proc: ProcesoOp; e: Etapa; lectura: boolean }) {
+function DocumentosEtapa({ op, proc, e, lectura, revisor }: { op: OperacionDetalle; proc: ProcesoOp; e: Etapa; lectura: boolean; revisor: number | null }) {
   const avisar = useToast();
+  const pedirMotivo = usePedirTexto();
   const d = proc.datos[e.k] ?? {};
   const archivos = op.archivos.filter((a) => a.etapa === e.k);
   const obligatorios = docsObligatorios(proc, e);
@@ -201,14 +239,33 @@ function DocumentosEtapa({ op, proc, e, lectura }: { op: OperacionDetalle; proc:
     if (!r.ok) avisar(r.error, "error");
   };
   const nom = (c: CategoriaDoc) => nombreDocumento(c, e.k, op.tipo, op.medio);
+  // Cumplimiento aprueba o rechaza lo que espera revisión (nunca lo que él mismo subió).
+  const revisar = (lista: ArchivoEtapaVista[]) => {
+    const pendientes = revisor == null ? [] : lista.filter((a) => a.revision === "PENDIENTE" && a.subidoPorId !== revisor);
+    if (!pendientes.length) return undefined;
+    const nombre = pendientes.length === 1 ? pendientes[0].nombre : `${pendientes.length} fotos`;
+    return async (d: "APROBADO" | "RECHAZADO") => {
+      let motivo = "";
+      if (d === "RECHAZADO") {
+        const t = await pedirMotivo({ titulo: "Rechazar documento", texto: `${nombre} no contará para completar la etapa hasta que se suba de nuevo y se apruebe.`, ok: "Rechazar", peligro: true, campo: { etiqueta: "Motivo del rechazo", placeholder: "Ej. La factura no coincide con la lista de empaque", minimo: 5 } });
+        if (t == null) return;
+        motivo = t;
+      }
+      for (const a of pendientes) {
+        const r = await revisarArchivoEtapaAction(op.id, a.id, d, motivo);
+        if (!r.ok) { avisar(r.error, "error"); return; }
+      }
+      avisar(`${nombre} ${d === "APROBADO" ? "aprobado" : "rechazado"}${pendientes.length > 1 ? "s" : ""}`);
+    };
+  };
   const pils: React.ReactNode[] = [];
   for (const c of cats) {
     const de = archivos.filter((a) => a.categoria === c);
-    if (c === "fotos" && de.length) { pils.push(<RecuadroFotos key="fotos" fotos={de} lectura={lectura} alSubir={subir("fotos")} alQuitar={(a) => quitar(a)()} />); continue; }
-    de.forEach((a) => pils.push(<RecuadroLleno key={a.id} a={a} titulo={nom(c)} lectura={lectura} alQuitar={quitar(a)} />));
+    if (c === "fotos" && de.length) { pils.push(<RecuadroFotos key="fotos" fotos={de} lectura={lectura} alSubir={subir("fotos")} alQuitar={(a) => quitar(a)()} alRevisar={revisar(de)} />); continue; }
+    de.forEach((a) => pils.push(<RecuadroLleno key={a.id} a={a} titulo={nom(c)} lectura={lectura} alQuitar={quitar(a)} alRevisar={revisar([a])} />));
     if (!lectura && !de.length) pils.push(<RecuadroVacio key={`v-${c}`} titulo={nom(c)} req={obligatorios.includes(c)} formato={formatoCategoria(c)} acepta={aceptaCategoria(c)} alSubir={subir(c)} mas={c === "fotos"} />);
   }
-  archivos.filter((a) => a.categoria === "otros").forEach((a) => pils.push(<RecuadroLleno key={a.id} a={a} titulo="Otros Documentos" lectura={lectura} alQuitar={quitar(a)} />));
+  archivos.filter((a) => a.categoria === "otros").forEach((a) => pils.push(<RecuadroLleno key={a.id} a={a} titulo="Otros Documentos" lectura={lectura} alQuitar={quitar(a)} alRevisar={revisar([a])} />));
   if (!lectura && e.docs.includes("otros")) pils.push(<RecuadroVacio key="v-otros" titulo="Otros Documentos" req={false} formato="PDF o Imagen" acepta={aceptaCategoria("otros")} alSubir={subir("otros")} />);
   if (!pils.length) return <div className="clp-et-pils n1"><div className="clp-et-pil sin-docs"><span className="clp-et-pil-ico"><Upload aria-hidden /></span><span className="clp-et-pil-t">Sin documentos en esta etapa</span></div></div>;
   // Como los contenedores: se reparten el espacio según cuántos son; con 4 o más pasan a la forma compacta.
@@ -463,10 +520,12 @@ export function TabProceso({ op, fase, alElegirFase, alIrDatos, alIrCuenta, alIr
 }
 
 function Proceso({ op, i, estado, cerrada, alElegirFase, alIrDatos, alIrCuenta, alIrGastos }: { op: OperacionDetalle; i: number; estado: EstadoEtapa; cerrada: boolean; alElegirFase: (f: number) => void; alIrDatos: () => void; alIrCuenta: () => void; alIrGastos: () => void }) {
-  const { puede } = useSession();
+  const { puede, user } = useSession();
   const avisar = useToast();
   const confirmar = useConfirmar();
   const et = ETAPAS[op.tipo];
+  // Revisión de Cumplimiento: en etapas abiertas de operaciones activas.
+  const revisor = puede("documentos.aprobar") && estado !== "ok" && !cerrada && !op.inactiva && user ? user.id : null;
   const e = et[i];
   const lectura = estado === "ok" || cerrada || op.inactiva || !puede("operaciones.operar");
   // Los documentos los sube y quita quien tiene el permiso de documentos.
@@ -520,6 +579,14 @@ function Proceso({ op, i, estado, cerrada, alElegirFase, alIrDatos, alIrCuenta, 
     const c = etapasRef.current, b = c?.querySelector<HTMLElement>('[aria-current="true"]');
     if (c && b && c.scrollWidth > c.clientWidth) c.scrollTo({ left: b.offsetLeft - (c.clientWidth - b.offsetWidth) / 2, behavior: "smooth" });
   }, [i]);
+  // Tiempo registrado por etapa: lo que tardó (completadas) o lo que lleva (la actual).
+  const ahora = useAhora();
+  const tiempo = (k: string, enCurso: boolean) => {
+    const ini = op.etapasInicio[k], fin = op.etapasFin[k];
+    if (!ini) return null;
+    if (fin) return duracion(new Date(fin).getTime() - new Date(ini).getTime());
+    return enCurso && ahora ? `En curso · ${duracion(ahora - new Date(ini).getTime())}` : null;
+  };
   const hechas = cerrada ? et.length : et.findIndex((x) => op.proceso.estado[x.k] !== "ok");
   const linea = hechas < 0 ? et.length : hechas;
 
@@ -622,10 +689,11 @@ function Proceso({ op, i, estado, cerrada, alElegirFase, alIrDatos, alIrCuenta, 
             const st = cerrada ? "ok" : op.proceso.estado[x.k] ?? "pen";
             const actual = !cerrada && j === op.proceso.actual;
             const fin = op.etapasFin[x.k];
+            const t = tiempo(x.k, actual || st === "rec");
             return (
               <button key={x.k} type="button" aria-current={j === i} title={ETIQUETA_ESTADO_ETAPA[st]} aria-label={`${j + 1}. ${x.n}, ${st === "ok" ? "completada" : actual ? "etapa actual" : ETIQUETA_ESTADO_ETAPA[st].toLowerCase()}`} onClick={() => alElegirFase(j + 1)}>
                 <span className="clp-pe-n">{j + 1}</span>
-                <span className="clp-pe-nom">{x.n}</span>
+                <span className="clp-pe-nom">{x.n}{t ? <small className="clp-pe-t" title={fin ? "Tiempo de la etapa" : "Tiempo en la etapa"}>{t}</small> : null}</span>
                 <span className={`clp-pe-ico ${st === "ok" ? "ok" : st === "rec" ? "rec" : actual ? "act" : ""}`} title={st === "ok" && fin ? `Completada el ${formatoFechaHora(fin)}` : undefined}>
                   {st === "ok" ? <Check aria-hidden /> : actual || st === "rec" ? <i aria-hidden /> : null}
                 </span>
@@ -685,7 +753,7 @@ function Proceso({ op, i, estado, cerrada, alElegirFase, alIrDatos, alIrCuenta, 
           {e.especial === "cierre" ? <ResumenCuenta op={op} alIrCuenta={alIrCuenta} /> : null}
           <ServiciosEtapa op={op} etapa={e.k} alIrGastos={alIrGastos} />
 
-          <DocumentosEtapa op={op} proc={proc} e={e} lectura={docsLectura} />
+          <DocumentosEtapa op={op} proc={proc} e={e} lectura={docsLectura} revisor={revisor} />
         </div>
 
         <div className={`clp-ox-acc ${lectura ? "clp-et-acc-leer" : ""}`}>

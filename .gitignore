@@ -46,3 +46,4 @@ next-env.d.ts
 # archivos subidos en desarrollo (almacén privado local, sin Vercel Blob)
 /almacen
 /almacen-migracion.json
+/capturas

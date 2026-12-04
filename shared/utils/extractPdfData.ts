@@ -2,6 +2,21 @@ export interface ExtractedPdfData {
   razonSocial: string
   rfc: string
   domicilio?: string
+  /** Régimen(es) fiscal(es) de la sección «Regímenes» de la constancia. */
+  regimenFiscal?: string
+}
+
+/** Regímenes de la constancia: los nombres entre «Regímenes» y «Obligaciones», sin sus fechas. */
+export function extraerRegimen(texto: string): string {
+  const plano = texto.replace(/\s+/g, ' ')
+  const m = plano.match(/Reg[íi]menes:?\s*(.*?)\s*(?:Obligaciones:|$)/i)
+  if (!m) return ''
+  const cuerpo = m[1].replace(/R[ée]gimen\s+Fecha\s+Inicio\s+Fecha\s+Fin/i, ' ')
+  return cuerpo
+    .split(/\s*\d{2}\/\d{2}\/\d{4}\s*/)
+    .map((x) => x.trim())
+    .filter((x) => /^R[ée]gimen\b/i.test(x) && x.length <= 140)
+    .join(' · ')
 }
 
 type PdfTextItem = {
@@ -69,7 +84,8 @@ function parseConstanciaFiscal(text: string): ExtractedPdfData {
   const data: ExtractedPdfData = {
     razonSocial: '',
     rfc: '',
-    domicilio: ''
+    domicilio: '',
+    regimenFiscal: extraerRegimen(text),
   }
 
   const cleanText = text.replace(/\s+/g, ' ').trim()

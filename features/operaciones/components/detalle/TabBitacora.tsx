@@ -83,7 +83,7 @@ export function TabBitacora({ eventos }: { eventos: EventoBitacora[] }) {
                   <span className="clp-bd-hora clp-mono">{fmtHora.format(new Date(e.fecha))}</span>
                   <i style={{ background: COLOR_TIPO[e.tipo] }} title={ETIQUETA_TIPO[e.tipo]} />
                   <b>{e.descripcion}</b>
-                  <span className="clp-bd-detalle">{e.antes || e.despues ? `${e.antes ?? "—"} → ${e.despues ?? "—"}` : ""}</span>
+                  <span className="clp-bd-detalle">{e.antes || e.despues ? `${e.campo ? `${e.campo}: ` : ""}${e.antes ?? "—"} → ${e.despues ?? "—"}` : ""}</span>
                   <span className="clp-bd-u">{e.usuario}</span>
                 </div>
               ))}

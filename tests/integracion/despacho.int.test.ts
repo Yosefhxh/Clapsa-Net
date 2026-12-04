@@ -21,23 +21,28 @@ const sufijo = Date.now().toString().slice(-6)
 const hoy = hoyIso()
 let admin: UsuarioSesion
 let editor: UsuarioSesion
+let cumplimiento: UsuarioSesion
 let directoId: number
 let forwarderId: number
 const operaciones: string[] = []
 let impo: string
 
 const op = async (id = impo) => (await dalObtenerOperacion(id))!
-/** Documento de una etapa (sin subir archivo real: el registro basta para los requisitos). */
-const documento = (traficoId: string, etapa: string, categoria: string) =>
-  prisma.archivoEtapa.create({ data: { traficoId, etapa, categoria, nombre: `${categoria}.pdf`, url: `/uploads/prueba/${categoria}.pdf`, tamano: 1000, mime: 'application/pdf' } })
+/**
+ * Documento de una etapa (sin subir archivo real: el registro basta para los requisitos). Por omisión
+ * ya aprobado por Cumplimiento; la revisión se prueba aparte.
+ */
+const documento = (traficoId: string, etapa: string, categoria: string, revision: 'PENDIENTE' | 'APROBADO' = 'APROBADO', subidoPorId?: number) =>
+  prisma.archivoEtapa.create({ data: { traficoId, etapa, categoria, nombre: `${categoria}.pdf`, url: `/uploads/prueba/${categoria}.pdf`, tamano: 1000, mime: 'application/pdf', revision, subidoPorId } })
 
 beforeAll(async () => {
-  const crearUsuario = async (tipoUsuario: 'ADMIN' | 'EDITOR') => {
+  const crearUsuario = async (tipoUsuario: 'ADMIN' | 'OPERADOR' | 'CUMPLIMIENTO') => {
     const u = await prisma.usuario.create({ data: { nombre: `Prueba ${tipoUsuario}`, correo: `${tipoUsuario.toLowerCase()}${sufijo}@test.local`, passwordHash: 'x', tipoUsuario } })
     return { id: u.id, nombre: u.nombre, correo: u.correo, tipoUsuario: u.tipoUsuario, inicioSesion: new Date().toISOString(), permisos: permisosPorDefecto(u.tipoUsuario) }
   }
   admin = await crearUsuario('ADMIN')
-  editor = await crearUsuario('EDITOR')
+  editor = await crearUsuario('OPERADOR')
+  cumplimiento = await crearUsuario('CUMPLIMIENTO')
   const directo = await prisma.cliente.create({ data: { folio: `CLPD-T-${sufijo}`, razonSocial: 'Importadora de Prueba', rfc: `IPR${sufijo}AB1`, tipo: 'DIRECTO', encargoConferido: true, padronImportadores: true } })
   const forwarder = await prisma.cliente.create({ data: { folio: `CLPF-T-${sufijo}`, razonSocial: 'Forwarder de Prueba', rfc: `FPR${sufijo}AB1`, tipo: 'FORWARDER' } })
   directoId = directo.id
@@ -47,7 +52,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await prisma.trafico.deleteMany({ where: { id: { in: operaciones } } })
   await prisma.cliente.deleteMany({ where: { id: { in: [directoId, forwarderId] } } })
-  await prisma.usuario.deleteMany({ where: { id: { in: [admin.id, editor.id] } } })
+  await prisma.usuario.deleteMany({ where: { id: { in: [admin.id, editor.id, cumplimiento.id] } } })
   await prisma.$disconnect()
 })
 
@@ -69,7 +74,30 @@ describe('despacho de importación por etapas', () => {
     await servicio.asignarCliente(impo, forwarderId, directoId, editor)
     expect((await op()).estado).toBe('EN_PROCESO')
     await expect(etapas.completarEtapaProceso(impo, 'apertura', admin)).rejects.toThrow(/Factura Comercial/)
-    for (const c of ['factura', 'pl', 'bl']) await documento(impo, 'apertura', c)
+    for (const c of ['pl', 'bl']) await documento(impo, 'apertura', c)
+  })
+
+  it('Regla 1.4.14: sin la aprobación de Cumplimiento la etapa no avanza; quien captura no aprueba', async () => {
+    const factura = await documento(impo, 'apertura', 'factura', 'PENDIENTE', editor.id)
+    await expect(etapas.completarEtapaProceso(impo, 'apertura', editor)).rejects.toThrow(/Factura Comercial pendiente de aprobación/)
+    // Ni el operador ni el administrador aprueban; Cumplimiento no aprueba lo que él mismo subió.
+    await expect(etapas.revisarArchivoEtapa(impo, factura.id, 'APROBADO', '', editor)).rejects.toThrow('No tienes permiso')
+    await expect(etapas.revisarArchivoEtapa(impo, factura.id, 'APROBADO', '', admin)).rejects.toThrow('No tienes permiso')
+    const propia = await documento(impo, 'apertura', 'otros', 'PENDIENTE', cumplimiento.id)
+    await expect(etapas.revisarArchivoEtapa(impo, propia.id, 'APROBADO', '', cumplimiento)).rejects.toThrow('quien captura no aprueba')
+    // El rechazo lleva motivo y sigue bloqueando.
+    await expect(etapas.revisarArchivoEtapa(impo, factura.id, 'RECHAZADO', '', cumplimiento)).rejects.toThrow('motivo')
+    await etapas.revisarArchivoEtapa(impo, factura.id, 'RECHAZADO', 'No coincide con la lista de empaque', cumplimiento)
+    await expect(etapas.completarEtapaProceso(impo, 'apertura', editor)).rejects.toThrow(/Factura Comercial rechazado/)
+    await expect(etapas.revisarArchivoEtapa(impo, factura.id, 'APROBADO', '', cumplimiento)).rejects.toThrow('ya fue revisado')
+    // Se sube una nueva y Cumplimiento la aprueba: queda quién y cuándo, y la etapa ya avanza.
+    const nueva = await documento(impo, 'apertura', 'factura', 'PENDIENTE', editor.id)
+    await etapas.revisarArchivoEtapa(impo, nueva.id, 'APROBADO', '', cumplimiento)
+    const archivo = (await op()).archivos.find((a) => a.id === nueva.id)!
+    expect(archivo.revision).toBe('APROBADO')
+    expect(archivo.revisadoPor).toBe(cumplimiento.nombre)
+    expect(archivo.revisadoEn).not.toBeNull()
+    expect((await op()).eventos.find((e) => e.descripcion === 'Factura Comercial aprobado')).toMatchObject({ usuario: cumplimiento.nombre, campo: 'Revisión', antes: 'Pendiente', despues: 'Aprobado' })
     await etapas.completarEtapaProceso(impo, 'apertura', editor)
     const o = await op()
     expect(o.proceso.estado.apertura).toBe('ok')
@@ -88,6 +116,8 @@ describe('despacho de importación por etapas', () => {
     expect((await op()).proceso.datos.arribo).toEqual({ fechaArribo: '2099-01-01', revalidacion: 'Revalidado' })
     await expect(etapas.completarEtapaProceso(impo, 'arribo', admin)).rejects.toThrow('posterior a hoy')
     await etapas.guardarDatosEtapa(impo, 'arribo', { fechaArribo: hoy }, editor)
+    // Corregir un valor ya capturado queda en la bitácora con el campo, el valor anterior y el nuevo.
+    expect((await op()).eventos.find((e) => e.campo === 'Fecha de Arribo')).toMatchObject({ usuario: editor.nombre, antes: '2099-01-01', despues: hoy })
     await etapas.completarEtapaProceso(impo, 'arribo', admin)
   })
 
