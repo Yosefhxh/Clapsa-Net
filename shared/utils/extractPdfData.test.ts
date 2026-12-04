@@ -81,6 +81,17 @@ ${despues}`
     expect(extraerDomicilio(texto)).toBe('HAMBURGO #12-B, JUAREZ, CUAUHTÉMOC, CIUDAD DE MEXICO, 06600')
   })
 
+  it('conserva un número interior escrito solo con texto', () => {
+    const texto = `Datos del domicilio registrado
+Código Postal:28000 Tipo de Vialidad: AVENIDA (AV.)
+Nombre de Vialidad: DE LOS EJEMPLOS Número Exterior: 82
+Número Interior: BODEGA B Nombre de la Colonia: CENTRO
+Nombre de la Localidad: COLIMA Nombre del Municipio o Demarcación Territorial: COLIMA
+Nombre de la Entidad Federativa: COLIMA Entre Calle: PRIMERA
+${despues}`
+    expect(extraerDomicilio(texto)).toBe('DE LOS EJEMPLOS #82 Int BODEGA B, CENTRO, COLIMA, COLIMA, 28000')
+  })
+
   it('sin sección de domicilio devuelve vacío', () => {
     expect(extraerDomicilio('RFC: TDP150312AB4')).toBe('')
   })

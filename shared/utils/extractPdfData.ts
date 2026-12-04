@@ -82,7 +82,8 @@ export function extraerDomicilio(texto: string): string {
   // Lo que llega detrás del número exterior es la continuación de la calle (la celda de la izquierda).
   const [ext, sobra] = separarNumero(v.numExt ?? '')
   if (sobra) calle = `${calle} ${sobra}`.trim()
-  const [int] = separarNumero(v.numInt ?? '')
+  // El interior puede ser solo texto («BODEGA B»): si no empieza con un número, se conserva completo.
+  const int = separarNumero(v.numInt ?? '')[0] || (v.numInt ?? '').trim()
   const conNumero = [
     calle,
     ext && !SIN_NUMERO.test(ext) ? `#${ext}` : '',
