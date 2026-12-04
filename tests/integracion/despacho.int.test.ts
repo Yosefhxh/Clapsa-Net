@@ -147,7 +147,7 @@ describe('despacho de importación por etapas', () => {
 
   it('el semáforo exige el pago antes; la proforma pide al menos un concepto', async () => {
     await expect(etapas.completarEtapaProceso(impo, 'modulacion', admin)).rejects.toThrow('Primero completa el pago')
-    await etapas.guardarDatosEtapa(impo, 'pago', { pagoRealizado: 'Realizado', fechaPago: hoy }, editor)
+    await etapas.guardarDatosEtapa(impo, 'pago', { pagoRealizado: 'Realizado', fechaPago: hoy }, admin)
     await documento(impo, 'pago', 'pago')
     await expect(etapas.completarEtapaProceso(impo, 'pago', admin)).rejects.toThrow(/concepto con importe/)
     await servicio.agregarCargo(impo, { tipo: 'CONTRIBUCION', concepto: 'IGI', monto: 41250, moneda: 'MXN' }, admin)
@@ -158,14 +158,14 @@ describe('despacho de importación por etapas', () => {
   })
 
   it('semáforo rojo: queda en reconocimiento y pide liberación, resultado y acta', async () => {
-    await etapas.guardarDatosEtapa(impo, 'modulacion', { fechaMod: hoy, resultado: 'rojo' }, editor)
+    await etapas.guardarDatosEtapa(impo, 'modulacion', { fechaMod: hoy, resultado: 'rojo' }, admin)
     let o = await op()
     expect(o.proceso.estado.modulacion).toBe('rec')
     expect(o.semaforo).toBe('ROJO')
     expect((await dalListarOperaciones()).find((x) => x.id === impo)?.situacion).toBe('En reconocimiento')
     await documento(impo, 'modulacion', 'pedmod')
     await expect(etapas.completarEtapaProceso(impo, 'modulacion', admin)).rejects.toThrow(/Fecha de liberación/)
-    await etapas.guardarDatosEtapa(impo, 'modulacion', { fechaLib: hoy, obsRec: 'Sin discrepancias' }, editor)
+    await etapas.guardarDatosEtapa(impo, 'modulacion', { fechaLib: hoy, obsRec: 'Sin discrepancias' }, admin)
     await expect(etapas.completarEtapaProceso(impo, 'modulacion', admin)).rejects.toThrow(/Acta de Reconocimiento/)
     await documento(impo, 'modulacion', 'acta')
     await etapas.completarEtapaProceso(impo, 'modulacion', admin)

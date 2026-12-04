@@ -9,7 +9,7 @@ import { ErrorNegocio } from '@/shared/lib/resultado';
 import { guardarArchivo, TAMANO_MAXIMO_BYTES } from '@/shared/lib/almacenamiento';
 import { normalizarPedimento } from '@/shared/utils/validaciones';
 import { procesoDe } from '../dal/operaciones-dal';
-import { ETAPAS, bloqueoOrden, fechaCorta, nombreDocumento, requisitos, type CategoriaDoc, type EstadoEtapa } from '../domain/etapas';
+import { ETAPAS, bloqueoOrden, fechaCorta, nombreDocumento, permisoEtapa, requisitos, type CategoriaDoc, type EstadoEtapa } from '../domain/etapas';
 
 type Tx = Prisma.TransactionClient;
 
@@ -38,6 +38,15 @@ async function cargar(tx: Tx, traficoId: string) {
   return t;
 }
 
+/** El permiso propio de la etapa (pedimento o cuenta de gastos), si lo pide; se revisa antes de cambiar nada. */
+function exigirEtapa(usuario: UsuarioSesion, tipo: 'IMPO' | 'EXPO', k: string) {
+  const p = permisoEtapa(tipo, k);
+  if (!p || usuarioPuede(usuario, p)) return;
+  throw new ErrorAutorizacion(p === 'cuenta.emitir'
+    ? 'No tienes permiso para emitir la cuenta de gastos y cerrar la operación.'
+    : 'No tienes permiso para validar y pagar el pedimento ni para modular.');
+}
+
 function etapaDe(tipo: 'IMPO' | 'EXPO', k: string) {
   const i = ETAPAS[tipo].findIndex((e) => e.k === k);
   if (i < 0) throw new ErrorNegocio('Etapa no válida.');
@@ -58,6 +67,8 @@ export async function guardarDatosEtapa(traficoId: string, etapa: string, valore
   await prisma.$transaction(async (tx) => {
     const t = await cargar(tx, traficoId);
     const { e } = etapaDe(t.tipoOperacion, etapa);
+    // Los campos de la etapa piden su permiso; las observaciones solo «operaciones.operar».
+    if (Object.keys(valores).some((k) => e.campos.some((c) => c.k === k))) exigirEtapa(usuario, t.tipoOperacion, e.k);
     const estado = (t.etapasEstado ?? {}) as Record<string, EstadoEtapa>;
     if (estado[e.k] === 'ok') throw new ErrorNegocio('La etapa ya está completada.');
     const datos = { ...((t.etapasDatos ?? {}) as Record<string, Record<string, string>>) };
@@ -101,6 +112,7 @@ export async function completarEtapaProceso(traficoId: string, etapa: string, us
   await prisma.$transaction(async (tx) => {
     const t = await cargar(tx, traficoId);
     const { i, e } = etapaDe(t.tipoOperacion, etapa);
+    exigirEtapa(usuario, t.tipoOperacion, e.k);
     const proc = procesoDe(t);
     if (proc.estado[e.k] === 'ok') throw new ErrorNegocio('La etapa ya está completada.');
     const orden = bloqueoOrden(proc, e.k);

@@ -12,7 +12,7 @@ import { duracionMinima, movimientoReducido } from "@/shared/utils/animacion";
 import { formatoFechaHora, formatoMoneda } from "@/shared/utils/formato";
 import {
   ETAPAS, ETIQUETA_ESTADO_ETAPA, aceptaCategoria, bloqueoOrden, etapaQueSigue, camposVisibles, docsObligatorios, documentosPendientes, etaRelativa, formatoCategoria, hoyIso,
-  nombreDocumento, requisitos, TIPO_CONCEPTO, type CampoEtapa, type CategoriaDoc, type Etapa, type EstadoEtapa, type ProcesoOp, type Requisito,
+  nombreDocumento, permisoEtapa, requisitos, TIPO_CONCEPTO, type CampoEtapa, type CategoriaDoc, type Etapa, type EstadoEtapa, type ProcesoOp, type Requisito,
 } from "../../domain/etapas";
 import {
   actualizarMontoCargoAction, agregarCargoAction, completarEtapaProcesoAction, eliminarArchivoEtapaAction, eliminarCargoAction,
@@ -528,6 +528,10 @@ function Proceso({ op, i, estado, cerrada, alElegirFase, alIrDatos, alIrCuenta, 
   const revisor = puede("documentos.aprobar") && estado !== "ok" && !cerrada && !op.inactiva && user ? user.id : null;
   const e = et[i];
   const lectura = estado === "ok" || cerrada || op.inactiva || !puede("operaciones.operar");
+  // Pedimento (pago y modulación) y cierre piden además su propio permiso; el servidor lo vuelve a revisar.
+  const permisoPropio = permisoEtapa(op.tipo, e.k);
+  const sinPermisoEtapa = !lectura && !!permisoPropio && !puede(permisoPropio);
+  const camposLectura = lectura || sinPermisoEtapa;
   // Los documentos los sube y quita quien tiene el permiso de documentos.
   const docsLectura = estado === "ok" || cerrada || op.inactiva || !puede("documentos.revisar");
   const hoy = hoyIso();
@@ -593,7 +597,7 @@ function Proceso({ op, i, estado, cerrada, alElegirFase, alIrDatos, alIrCuenta, 
   // Número de pedimento: si aún no hay, el campo ya trae año, aduana y patente («26 16 3711 »).
   const inicioPed = op.inicioPedimento;
   const inicioEsp = inicioPed ? [inicioPed.slice(0, 2), inicioPed.slice(2, 4), inicioPed.slice(4, 8)].filter(Boolean).join(" ") + " " : "";
-  const [pedPrellenado] = useState(() => !lectura && !datos.ped && !!inicioEsp);
+  const [pedPrellenado] = useState(() => !camposLectura && !datos.ped && !!inicioEsp);
   const valorDe = (f: CampoEtapa) => {
     const v = datos[f.k] ?? "";
     if (f.t !== "ped") return v;
@@ -602,7 +606,7 @@ function Proceso({ op, i, estado, cerrada, alElegirFase, alIrDatos, alIrCuenta, 
     return v.includes(" ") || dig.length < 3 ? v : [dig.slice(0, 2), dig.slice(2, 4), dig.slice(4, 8), dig.slice(8)].filter(Boolean).join(" ");
   };
   const ayudaPed = (f: CampoEtapa) => {
-    if (f.t !== "ped" || lectura) return null;
+    if (f.t !== "ped" || camposLectura) return null;
     const dig = valorDe(f).replace(/\D/g, "");
     if (inicioPed && dig.length >= inicioPed.length && dig.slice(0, inicioPed.length) !== inicioPed) {
       return <p className="clp-ayuda clp-pe-aviso" role="alert">El inicio no coincide con esta operación: debería ser {inicioEsp.trim()}. Revísalo antes de completar.</p>;
@@ -613,7 +617,7 @@ function Proceso({ op, i, estado, cerrada, alElegirFase, alIrDatos, alIrCuenta, 
     const g = { ...f, ...extra };
     const rel = e.k === "apertura" && f.k === "eta" ? <small className="clp-et-rel">{etaRelativa(datos.eta, hoy)}</small> : undefined;
     const req = !!f.req || (!!f.reqSi && datos[f.reqSi[0]] === f.reqSi[1]);
-    return <Campo key={f.k} f={g} k={e.k} valor={valorDe(f)} lectura={lectura} hoy={hoy} req={req} extraEtiqueta={rel} ayuda={ayudaPed(f)}
+    return <Campo key={f.k} f={g} k={e.k} valor={valorDe(f)} lectura={camposLectura} hoy={hoy} req={req} extraEtiqueta={rel} ayuda={ayudaPed(f)}
       alCambiar={(v, inm) => cambiar(f.k, v, inm)} />;
   };
 
@@ -769,6 +773,11 @@ function Proceso({ op, i, estado, cerrada, alElegirFase, alIrDatos, alIrCuenta, 
             <span className="clp-et-fin">Operación inactiva: reactívala para trabajarla.</span>
           ) : estado === "ok" ? (
             fechaFin ? <span className="clp-et-fin">Completada el {formatoFechaHora(fechaFin)}</span> : null
+          ) : sinPermisoEtapa ? (
+            <>
+              <span className="clp-et-fin" role="note">{permisoPropio === "cuenta.emitir" ? "Solo quien emite la cuenta de gastos puede cerrar la operación." : "Solo quien valida y paga el pedimento puede capturar y completar esta etapa."}</span>
+              <button type="button" className="clp-btn clp-btn-primary clp-et-completar" disabled><Check className="h-4 w-4" /><span>{etiquetaBoton}</span></button>
+            </>
           ) : !lectura ? (
             <button ref={boton} type="button" className={`clp-btn clp-btn-primary clp-et-completar ${completando ? "clp-ox-completando" : ""} ${faltaReq.length || anterior ? "clp-ox-no-listo" : ""}`}
               aria-disabled={faltaReq.length || anterior ? true : undefined} onClick={() => void completar()} onAnimationEnd={(ev) => ev.currentTarget.classList.remove("clp-ox-sacude")}>

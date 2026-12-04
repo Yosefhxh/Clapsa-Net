@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ETAPAS, catalogoDocumentos, documentosPendientes, etapasCompletadas, requisitos, siguientePaso, type ProcesoOp } from './etapas'
+import { ETAPAS, catalogoDocumentos, documentosPendientes, etapasCompletadas, permisoEtapa, requisitos, siguientePaso, type ProcesoOp } from './etapas'
 
 const base = (extra: Partial<ProcesoOp> = {}): ProcesoOp => ({
   tipo: 'IMPO', medio: 'MARITIMO', creada: '2026-11-20', cerrada: false, tieneCliente: true, clienteForwarder: false, tieneImportador: true,
@@ -60,5 +60,13 @@ describe('catálogo de documentos (Configuración)', () => {
     const expo = catalogoDocumentos('EXPO')
     expect(expo).toHaveLength(6)
     expect(expo[0].docs.filter((d) => d.obligatorio).map((d) => d.cat)).toEqual(['factura'])
+  })
+})
+
+describe('permisoEtapa', () => {
+  it('pago y modulación (o captura y modulación) piden pedimento.gestionar; el cierre, cuenta.emitir; las demás, ninguno', () => {
+    const mapa = (tipo: 'IMPO' | 'EXPO') => Object.fromEntries(ETAPAS[tipo].map((e) => [e.k, permisoEtapa(tipo, e.k)]))
+    expect(mapa('IMPO')).toEqual({ apertura: null, arribo: null, previo: null, glosa: null, pago: 'pedimento.gestionar', modulacion: 'pedimento.gestionar', entrega: null, cierre: 'cuenta.emitir' })
+    expect(mapa('EXPO')).toEqual({ apertura: null, captura: 'pedimento.gestionar', ingreso: null, modulacion: 'pedimento.gestionar', salida: null, cierre: 'cuenta.emitir' })
   })
 })

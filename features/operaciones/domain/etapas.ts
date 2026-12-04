@@ -1,4 +1,5 @@
 import type { MedioTransporte, TipoOperacion } from '@prisma/client'
+import type { Permiso } from '@/shared/auth/permisos'
 
 /*
  * Proceso por etapas, igual que la maqueta: cada etapa pide sus campos, sus documentos y sus requisitos.
@@ -88,6 +89,17 @@ export const ETAPAS: Record<TipoOperacion, Etapa[]> = {
     { k: 'cierre', n: 'Cierre y Facturación', c: 'Cuenta de gastos', especial: 'cierre', campos: [], docs: ['cierre'], reqDocs: ['cierre'] },
   ],
 }
+
+/**
+ * Permiso que pide una etapa además de «operaciones.operar». Validar y pagar el pedimento y modular piden
+ * «pedimento.gestionar» para capturar sus datos y completarlas; completar el cierre emite la cuenta de
+ * gastos y pide «cuenta.emitir». Las observaciones y los documentos conservan sus propios permisos.
+ */
+const PERMISO_ETAPA: Record<TipoOperacion, Record<string, Permiso>> = {
+  IMPO: { pago: 'pedimento.gestionar', modulacion: 'pedimento.gestionar', cierre: 'cuenta.emitir' },
+  EXPO: { captura: 'pedimento.gestionar', modulacion: 'pedimento.gestionar', cierre: 'cuenta.emitir' },
+}
+export const permisoEtapa = (tipo: TipoOperacion, k: string): Permiso | null => PERMISO_ETAPA[tipo][k] ?? null
 
 export const totalEtapas = (tipo: TipoOperacion) => ETAPAS[tipo].length
 export const nombreEtapa = (tipo: TipoOperacion, i: number) => ETAPAS[tipo][Math.min(Math.max(i, 0), ETAPAS[tipo].length - 1)].n
