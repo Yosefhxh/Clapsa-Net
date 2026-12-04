@@ -86,7 +86,7 @@ export async function guardarDatosEtapa(traficoId: string, etapa: string, valore
 
     const extra: Prisma.TraficoUpdateInput = {};
     if (e.k === 'apertura' && 'eta' in valores) extra.eta = actual.eta && /^\d{4}-\d{2}-\d{2}$/.test(actual.eta) ? new Date(`${actual.eta}T12:00:00Z`) : null;
-    if ('ped' in valores) extra.numeroPedimento = normalizarPedimento(actual.ped ?? '');
+    if ('ped' in valores && permitidos.has('ped')) extra.numeroPedimento = normalizarPedimento(actual.ped ?? '');
     let nuevoEstado = estado;
     if (e.k === 'modulacion' && 'resultado' in valores) {
       extra.semaforo = actual.resultado === 'rojo' ? Semaforo.ROJO : actual.resultado === 'verde' ? Semaforo.VERDE : null;

@@ -109,6 +109,12 @@ describe('pedimento.gestionar: validar y pagar el pedimento, modular', () => {
     await etapas.guardarDatosEtapa(id, etapa, { ...valores }, conPedimento)
     expect(((await foto(id)).t.etapasDatos as Record<string, Record<string, string>>)[etapa]).toMatchObject(valores)
   })
+  it('un «ped» vacío enviado a una etapa sin ese campo no borra el número de pedimento', async () => {
+    const id = await operacionEn('IMPO', 'arribo')
+    await prisma.trafico.update({ where: { id }, data: { numeroPedimento: '26 16 3711 6000123' } })
+    await etapas.guardarDatosEtapa(id, 'arribo', { ped: '' }, operador)
+    expect((await foto(id)).t.numeroPedimento).toBe('26 16 3711 6000123')
+  })
 })
 
 describe('cuenta.emitir: completar el cierre emite la cuenta de gastos', () => {
