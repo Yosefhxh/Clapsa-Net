@@ -200,7 +200,10 @@ export function ProveedoresVista({ proveedores, aduanas, operacionesAbiertas = 0
   const botonEditar = (p: ProveedorVista, antes?: () => void, pequenos?: boolean) => (puedeEditar
     ? <button type="button" className={`clp-btn clp-btn-primary ${pequenos ? "clp-btn-sm" : ""}`} onClick={() => { antes?.(); abrirRegistro(p); }}><Pencil className="h-4 w-4" />Editar</button>
     : null);
-  const botonesDetalle = (p: ProveedorVista, antes?: () => void, pequenos?: boolean) => <>{botonEliminar(p, antes)}{botonEditar(p, antes, pequenos)}</>;
+  const botonEstado = (p: ProveedorVista, antes?: () => void, pequenos?: boolean) => (puedeBaja
+    ? <button type="button" className={`clp-btn clp-btn-secondary ${pequenos ? "clp-btn-sm" : ""}`} onClick={() => { antes?.(); alternarEstado(p); }}><Power className="h-4 w-4" />{activo(p) ? "Dar de baja" : "Reactivar"}</button>
+    : null);
+  const botonesDetalle = (p: ProveedorVista, antes?: () => void, pequenos?: boolean) => <>{botonEliminar(p, antes)}{botonEstado(p, antes, pequenos)}{botonEditar(p, antes, pequenos)}</>;
 
   const detalleMorph = (p: ProveedorVista): DatosMorph => ({
     icono: <Avatar texto={p.razonSocial} />,
@@ -282,7 +285,7 @@ export function ProveedoresVista({ proveedores, aduanas, operacionesAbiertas = 0
       </div>
     );
     // En la ficha horizontal (4 en pantalla) el bote va abajo a la izquierda, antes de las operaciones.
-    const pie = formato === "horizontal" ? botonEditar(p, undefined, true) : botonesDetalle(p, undefined, formato !== "completa");
+    const pie = formato === "horizontal" ? <>{botonEstado(p, undefined, true)}{botonEditar(p, undefined, true)}</> : botonesDetalle(p, undefined, formato !== "completa");
     const props = { cabeza, pie, apagada: !activo(p), className: `clp-mp-full` };
     if (formato === "completa") {
       return (

@@ -14,6 +14,12 @@ describe('resolverPermisos', () => {
     expect(resolverPermisos('OPERADOR', [{ permiso: 'documentos.aprobar', permitido: true }])).not.toContain('documentos.aprobar')
     expect(resolverPermisos('CUMPLIMIENTO', [{ permiso: 'documentos.aprobar', permitido: false }])).toContain('documentos.aprobar')
   })
+  it('RF-03: administrar usuarios es solo del administrador, aunque se guarde lo contrario', () => {
+    for (const rol of ['OPERADOR', 'CUMPLIMIENTO', 'CONSULTA'] as const) {
+      expect(resolverPermisos(rol, [{ permiso: 'usuarios.gestionar', permitido: true }])).not.toContain('usuarios.gestionar')
+    }
+    expect(resolverPermisos('ADMIN', [{ permiso: 'usuarios.gestionar', permitido: false }])).toContain('usuarios.gestionar')
+  })
   it('aplica los ajustes guardados y nunca quita el permiso base', () => {
     const r = resolverPermisos('CONSULTA', [
       { permiso: 'documentos.revisar', permitido: true },

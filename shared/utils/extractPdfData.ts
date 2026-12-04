@@ -1,3 +1,5 @@
+import { obtenerEstadoDesdeDireccion } from './estadosMexico'
+
 export interface ExtractedPdfData {
   razonSocial: string
   rfc: string
@@ -17,6 +19,82 @@ export function extraerRegimen(texto: string): string {
     .map((x) => x.trim())
     .filter((x) => /^R[ée]gimen\b/i.test(x) && x.length <= 140)
     .join(' · ')
+}
+
+/* ---------- Domicilio de la constancia ---------- */
+
+/*
+ * La sección «Datos del domicilio registrado» es una tabla de dos columnas. Según el PDF, el texto llega con
+ * dos etiquetas en el mismo renglón («Nombre de Vialidad: X Número Exterior: 12») o con un valor largo
+ * partido en el renglón siguiente. Por eso se une toda la sección en un solo texto y se corta por etiquetas.
+ */
+const ETIQUETAS_DOMICILIO: [clave: string, etiqueta: RegExp][] = [
+  ['cp', /C[óo]digo\s+Postal/],
+  ['tipoVialidad', /Tipo\s+de\s+Vialidad/],
+  ['vialidad', /Nombre\s+de\s+(?:la\s+)?Vialidad/],
+  ['numExt', /N[úu]mero\s+Exterior/],
+  ['numInt', /N[úu]mero\s+Interior/],
+  ['colonia', /Nombre\s+de\s+la\s+Colonia/],
+  ['localidad', /Nombre\s+de\s+la\s+Localidad/],
+  ['municipio', /Nombre\s+del\s+Municipio\s+o\s+Demarcaci[óo]n\s+Territorial/],
+  ['entidad', /Nombre\s+de\s+la\s+Entidad\s+Federativa/],
+  ['entreCalle', /\bEntre\s+Calle/],
+  ['yCalle', /\bY\s+Calle/],
+]
+/** Lo que sigue al domicilio en la constancia (ahí termina la sección). */
+const FIN_DOMICILIO = /Correo\s+Electr[óo]nico|Tel\.?\s+Fijo|Tel\.?\s+M[óo]vil|Estado\s+del\s+domicilio|Estado\s+del\s+contribuyente|Actividades\s+Econ[óo]micas|Caracter[íi]sticas\s+fiscales|Reg[íi]menes|Obligaciones/i
+
+const SIN_NUMERO = /^(?:S\/?N|SN|SIN\s+N[ÚU]MERO|NA|N\/A|NO\s+APLICA|0)$/i
+/** Lo que cabe en un número exterior o interior: «123», «12-B», «KM 4.5», «LOTE 3», «S/N». */
+const NUMERO = /^(?:KM\.?\s*[\d.]+|(?:LOTE|MZ|MANZANA|LT|EDIF|PISO|DEPTO|LOCAL|INT)\.?\s*\S+|S\/N|SIN\s+N[ÚU]MERO|[\dA-Z]*\d[\dA-Z]*(?:\s*[-/]\s*[\dA-Z]+)?)/i
+
+/** Separa un número de lo que se coló detrás (la continuación de la calle, partida en otro renglón). */
+function separarNumero(valor: string): [numero: string, resto: string] {
+  const m = NUMERO.exec(valor)
+  return m ? [m[0].trim(), valor.slice(m[0].length).trim()] : ['', valor]
+}
+
+/**
+ * Arma «Calle #Ext Int X, Colonia, Municipio, ESTADO, CP» con los datos del domicilio de la constancia.
+ * El estado sale de la lista de estados (para el selector); el CP, de los 5 dígitos de su etiqueta.
+ */
+export function extraerDomicilio(texto: string): string {
+  const plano = texto.replace(/\s+/g, ' ')
+  const inicio = plano.search(/Datos\s+del\s+domicilio\s+registrado/i)
+  const desde = inicio >= 0 ? inicio : plano.search(/C[óo]digo\s+Postal\s*:/i)
+  if (desde < 0) return ''
+  let seccion = plano.slice(desde).replace(/^Datos\s+del\s+domicilio\s+registrado\s*/i, '')
+  const fin = seccion.search(FIN_DOMICILIO)
+  if (fin >= 0) seccion = seccion.slice(0, fin)
+
+  // Dónde empieza cada etiqueta; el valor es lo que hay hasta la siguiente.
+  const marcas = ETIQUETAS_DOMICILIO.flatMap(([clave, etq]) => {
+    const m = new RegExp(`${etq.source}\\s*:?`, 'i').exec(seccion)
+    return m ? [{ clave, ini: m.index, fin: m.index + m[0].length }] : []
+  }).sort((x, y) => x.ini - y.ini)
+  const v: Record<string, string> = {}
+  marcas.forEach((m, i) => {
+    v[m.clave] = seccion.slice(m.fin, marcas[i + 1]?.ini ?? seccion.length).replace(/^[\s:|]+|[\s|]+$/g, '').replace(/\s{2,}/g, ' ')
+  })
+
+  const cp = /\b\d{5}\b/.exec(v.cp ?? '')?.[0] ?? ''
+  let calle = v.vialidad ?? ''
+  // Lo que llega detrás del número exterior es la continuación de la calle (la celda de la izquierda).
+  const [ext, sobra] = separarNumero(v.numExt ?? '')
+  if (sobra) calle = `${calle} ${sobra}`.trim()
+  const [int] = separarNumero(v.numInt ?? '')
+  const conNumero = [
+    calle,
+    ext && !SIN_NUMERO.test(ext) ? `#${ext}` : '',
+    int && !SIN_NUMERO.test(int) ? `Int ${int}` : '',
+  ].filter(Boolean).join(' ')
+
+  const estado = obtenerEstadoDesdeDireccion(v.entidad ?? '')
+  const municipio = (v.municipio || v.localidad || '').trim()
+  return [conNumero, v.colonia ?? '', municipio, estado, cp]
+    .map((x) => x.replace(/,/g, ' ').replace(/\s{2,}/g, ' ').trim())
+    .filter(Boolean)
+    .join(', ')
 }
 
 type PdfTextItem = {
@@ -80,7 +158,7 @@ export async function leerConstancia(file: File): Promise<{ datos: ExtractedPdfD
   return { datos, miniatura }
 }
 
-function parseConstanciaFiscal(text: string): ExtractedPdfData {
+export function parseConstanciaFiscal(text: string): ExtractedPdfData {
   const data: ExtractedPdfData = {
     razonSocial: '',
     rfc: '',
@@ -104,141 +182,6 @@ function parseConstanciaFiscal(text: string): ExtractedPdfData {
     normalizeName(
       value.replace(/\b(RFC|CURP|DOMICILIO|ESTATUS|FECHA|FOLIO|C[ÓO]DIGO|DATOS|IDENTIFICACI[ÓO]N|SITUACI[ÓO]N|OBLIGACIONES|NOMBRE COMERCIAL)\b.*$/i, '')
     )
-
-  // --- FUNCIÓN DE EXTRACCIÓN ULTRA LIMPIA ---
-  const getCleanDomicilio = (scopeLines: string[]) => {
-    let calle = '';
-    let numExt = '';
-    let municipio = '';
-    let estado = '';
-    let cp = '';
-
-    const cleanSATLabels = (val: string) => {
-      if (!val) return '';
-      return val
-        .replace(/Nombre de la Colonia[:\s]*/i, '')
-        .replace(/Nombre de la Localidad[:\s]*/i, '')
-        .replace(/Entre Calle[:\s]*/i, '')
-        .replace(/Y Calle[:\s]*/i, '')
-        .replace(/Nombre del Municipio o Demarcaci[oó]n Territorial[:\s]*/i, '')
-        .replace(/Nombre de la Entidad Federativa[:\s]*/i, '')
-        .replace(/N[úu]mero Exterior[:\s]*/i, '')
-        .replace(/N[úu]mero Interior[:\s]*/i, '')
-        .replace(/Nombre de Vialidad[:\s]*/i, '')
-        .replace(/[|]/g, '')
-        .trim();
-    };
-
-    const isNoNumber = (val: string) => {
-      const v = val.toUpperCase();
-      return v === 'SIN NUMERO' || v === 'S/N' || v === 'SN' || v === 'NA' || v === 'N/A' || v === 'NO APLICA';
-    };
-
-    const findValueAfterLabel = (index: number, labelRegex: RegExp) => {
-      const currentLine = scopeLines[index];
-      // Intentamos quitar la etiqueta de la misma línea
-      let extracted = currentLine.replace(labelRegex, '').trim();
-      
-      // Si después de quitar la etiqueta solo queda un pipe o nada, buscamos en la siguiente
-      if (!extracted || extracted === '|' || extracted.startsWith(':')) {
-        extracted = scopeLines[index + 1] ? scopeLines[index + 1].trim() : '';
-      }
-      return cleanSATLabels(extracted);
-    };
-
-    for (let i = 0; i < scopeLines.length; i++) {
-      const line = scopeLines[i];
-
-      if (/Nombre de Vialidad/i.test(line)) {
-        calle = findValueAfterLabel(i, /Nombre de Vialidad[:\s|]*/i);
-      } else if (/N[úu]mero Exterior/i.test(line)) {
-        numExt = findValueAfterLabel(i, /N[úu]mero Exterior[:\s|]*/i);
-      } else if (/Municipio o Demarcaci[oó]n Territorial/i.test(line)) {
-        municipio = findValueAfterLabel(i, /Municipio o Demarcaci[oó]n Territorial[:\s|]*/i);
-      } else if (/Entidad Federativa/i.test(line)) {
-        estado = findValueAfterLabel(i, /Entidad Federativa[:\s|]*/i);
-      } else if (/C[oó]digo Postal/i.test(line)) {
-        const cpMatch = line.match(/\d{5}/);
-        cp = cpMatch ? cpMatch[0] : '';
-      }
-    }
-
-    // Formateo final siguiendo el patrón: Calle, Municipio, Estado, CP
-    let calleConNum = isNoNumber(numExt) || !numExt ? calle : `${calle} #${numExt}`;
-
-    // Lista de estados (sin tildes, en mayúsculas) para detectar y extraer
-    const estados = [
-      'AGUASCALIENTES','BAJA CALIFORNIA','BAJA CALIFORNIA SUR','CAMPECHE','COAHUILA','COLIMA','CHIAPAS','CHIHUAHUA','CDMX','CIUDAD DE MEXICO','DURANGO','GUANAJUATO','GUERRERO','HIDALGO','JALISCO','MEXICO','MICHOACAN','MORELOS','NAYARIT','NUEVO LEON','OAXACA','PUEBLA','QUERETARO','QUINTANA ROO','SAN LUIS POTOSI','SINALOA','SONORA','TABASCO','TAMAULIPAS','TLAXCALA','VERACRUZ','YUCATAN','ZACATECAS'
-    ];
-
-    const stripAccents = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '')
-    const upper = (s = '') => stripAccents(s).toUpperCase()
-
-    let municipioClean = municipio || ''
-    let estadoClean = estado || ''
-    const cpClean = cp || ''
-
-    // Eliminar prefijos molestos
-    municipioClean = municipioClean.replace(/Nombre del\s*/i, '').replace(/Nombre de la\s*/i, '').replace(/Nombre de\s*/i, '').replace(/\bNombre\b/gi, '').trim()
-
-    // Detectar estado dentro de municipio o estado y extraerlo
-    if (!estadoClean) {
-      const textoParaBuscar = `${municipioClean} ${calleConNum}`
-      for (const e of estados) {
-        if (upper(textoParaBuscar).includes(e)) {
-          estadoClean = e
-          // quitar el estado del municipio si estaba pegado
-          const re = new RegExp(e, 'i')
-          municipioClean = municipioClean.replace(re, '').replace(/\s{2,}/g, ' ').trim()
-          break
-        }
-      }
-    } else {
-      // normalizar estado si viene con texto
-      for (const e of estados) {
-        if (upper(estadoClean).includes(e)) {
-          estadoClean = e
-          break
-        }
-      }
-    }
-
-    // Mover fragmentos que parecen pertenecer a la calle (ej. '1 SUR PONIENTE') desde municipio al calle
-    const streetContinuationRegex = /\b\d+\s+(SUR|NORTE|PONIENTE|ORIENTE|SUR PONIENTE|NORTE PONIENTE)\b/i
-    if (streetContinuationRegex.test(municipioClean)) {
-      const match = municipioClean.match(streetContinuationRegex)
-      if (match) {
-        const fragment = match[0]
-        municipioClean = municipioClean.replace(fragment, '').replace(/\s{2,}/g, ' ').trim()
-        calleConNum = (calleConNum ? calleConNum + ' ' : '') + fragment
-      }
-    }
-
-    // Quitar repeticiones extrañas como 'COMITAN DE DOMINGUEZ Nombre del COMITAN DE'
-    municipioClean = municipioClean.replace(/Nombre\s+del\s+[^,]+/i, '').replace(/Nombre\s+de\s+la\s+[^,]+/i, '').replace(/\b(\w+)\b(?:.*\b\1\b)/i, (_m, p1) => p1).trim()
-
-    // Si municipio contiene coma con estado, intentar dividir
-    if (!estadoClean && /,/.test(municipioClean)) {
-      const parts = municipioClean.split(',').map(s=>s.trim()).filter(Boolean)
-      const last = parts[parts.length-1]
-      if (last && estados.some(e=>upper(last).includes(e))) {
-        estadoClean = parts.pop() || ''
-        municipioClean = parts.join(' ')
-      }
-    }
-
-    // Normalizar nombres vacíos
-    municipioClean = municipioClean.replace(/^[,\s-]+|[,\s-]+$/g, '').trim()
-
-    // Asegurar formato: Calle, Municipio, Estado, CP
-    const resultParts: string[] = []
-    if (calleConNum) resultParts.push(calleConNum.replace(/\s+,/g, ',').replace(/\s{2,}/g, ' ').trim())
-    if (municipioClean) resultParts.push(municipioClean)
-    if (estadoClean) resultParts.push(estadoClean)
-    if (cpClean) resultParts.push(cpClean)
-
-    return resultParts.join(', ')
-  };
 
   // --- LÓGICA DE RFC Y NOMBRE (SIN CAMBIOS) ---
   const getFieldValue = (scopeLines: string[], labelPatterns: RegExp[]) => {
@@ -304,7 +247,7 @@ function parseConstanciaFiscal(text: string): ExtractedPdfData {
     data.razonSocial = denominationMatch?.[1] ? cleanupValue(denominationMatch[1]) : (personaFisicaName || getTopNameCandidate(lineas) || 'No especificada')
   }
 
-  data.domicilio = getCleanDomicilio(lineas) || 'No especificado'
+  data.domicilio = extraerDomicilio(text) || 'No especificado'
 
   return data
 }

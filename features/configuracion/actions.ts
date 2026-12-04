@@ -102,7 +102,7 @@ export async function activarAlertaAction(clave: string, activa: boolean): Promi
 
 /**
  * Activa o quita un permiso a un rol. Solo un Administrador puede hacerlo (aunque otro rol tenga
- * "Cambiar la configuración"), para que nadie se dé permisos a sí mismo. El Administrador y aprobar documentos no se editan.
+ * "Cambiar la configuración"), para que nadie se dé permisos a sí mismo. El Administrador y los permisos fijos (usuarios y aprobar documentos) no se editan.
  */
 export async function guardarPermisoRolAction(rol: TipoUsuario, permiso: string, permitido: boolean): Promise<Resultado> {
   return ejecutar('guardarPermisoRol', async () => {
@@ -112,7 +112,9 @@ export async function guardarPermisoRolAction(rol: TipoUsuario, permiso: string,
     if (rol === TipoUsuario.ADMIN) throw new ErrorNegocio('Los permisos del administrador no se editan.');
     if (!esPermiso(permiso)) throw new ErrorNegocio('Permiso no válido.');
     if (PERMISOS_BASE.includes(permiso)) throw new ErrorNegocio('Este permiso es necesario para entrar al sistema y no se puede quitar.');
-    if (PERMISOS_FIJOS.includes(permiso)) throw new ErrorNegocio('Aprobar documentos es solo de Cumplimiento: quien captura no aprueba.');
+    if (PERMISOS_FIJOS.includes(permiso)) {
+      throw new ErrorNegocio(permiso === 'documentos.aprobar' ? 'Aprobar documentos es solo de Cumplimiento: quien captura no aprueba.' : `«${PERMISOS[permiso].nombre}» es solo del Administrador.`);
+    }
     if (typeof permitido !== 'boolean') throw new ErrorNegocio('Valor no válido.');
     await prisma.permisoRol.upsert({
       where: { rol_permiso: { rol, permiso } },

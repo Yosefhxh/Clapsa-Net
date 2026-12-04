@@ -46,16 +46,23 @@ export function normalizarTexto(value: string) {
     .trim();
 }
 
+const palabras = (v: string) => ` ${normalizarTexto(v).replace(/[^A-Z0-9]+/g, " ").trim()} `;
+
+/** Nombres y alias de cada estado, del más largo al más corto: «Baja California Sur» antes que «Baja California». */
+const BUSQUEDA_ESTADOS = ESTADOS_MEXICO
+  .flatMap((estado) => (ESTADO_ALIAS[estado] ?? [estado]).map((alias) => ({ estado, alias: palabras(alias) })))
+  .sort((a, b) => b.alias.length - a.alias.length);
+
+/**
+ * El estado mencionado en la dirección (palabra completa), o "".
+ * Si aparecen varios (por ejemplo «CALLE MEXICO 12, GUADALAJARA, JALISCO»), gana el último: ahí va el estado.
+ */
 export function obtenerEstadoDesdeDireccion(direccion: string) {
-  const texto = normalizarTexto(direccion);
-
-  for (const estado of ESTADOS_MEXICO) {
-    const aliases = ESTADO_ALIAS[estado] ?? [estado];
-
-    if (aliases.some((alias) => texto.includes(normalizarTexto(alias)))) {
-      return estado;
-    }
+  const texto = palabras(direccion);
+  let mejor = { estado: "", fin: -1 };
+  for (const { estado, alias } of BUSQUEDA_ESTADOS) {
+    const fin = texto.lastIndexOf(alias) + alias.length;
+    if (fin > alias.length - 1 && fin > mejor.fin) mejor = { estado, fin };
   }
-
-  return "";
+  return mejor.estado;
 }

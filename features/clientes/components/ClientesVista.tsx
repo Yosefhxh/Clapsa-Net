@@ -136,11 +136,11 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
     }, (bien) => bien && setResaltar(c.folio));
   };
 
-  /** Solo el administrador. Sus operaciones, si tiene, quedan sin cliente asignado. */
+  /** Solo el administrador y solo sin operaciones (con operaciones, el servidor lo rechaza: se marca inactivo). */
   const eliminar = (c: ClienteVista, ancla: HTMLElement | null, antes?: () => void) => pedirEliminar({
     ancla,
     titulo: `¿Eliminar ${c.razonSocial}?`,
-    texto: `Se borra el cliente con su constancia y documentos.${c.operaciones ? ` Sus ${c.operaciones === 1 ? "operación queda" : `${c.operaciones} operaciones quedan`} sin cliente asignado.` : ""} No se puede deshacer.`,
+    texto: "Se borra el cliente con su constancia y documentos. No se puede deshacer.",
     accion: () => eliminarCliente(c.id),
     mensaje: `${c.razonSocial} se eliminó correctamente.`,
     antes,
@@ -156,6 +156,7 @@ export function ClientesVista({ tipo, clientes, forwarders, siguientesFolios, ho
   const botonesDetalle = (c: ClienteVista, antes?: () => void) => (
     <>
       {esAdmin ? <button type="button" className="clp-btn-eliminar" title="Eliminar cliente" aria-label={`Eliminar ${c.razonSocial}`} onClick={(e) => { e.stopPropagation(); eliminar(c, e.currentTarget, antes); }}><Trash2 aria-hidden /></button> : null}
+      {puedeBaja ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => { antes?.(); alternarEstado(c); }}><Power className="h-4 w-4" />{activo(c) ? "Marcar inactivo" : "Reactivar"}</button> : null}
       {puedeEditar ? <button type="button" className="clp-btn clp-btn-secondary clp-btn-sm" onClick={() => { antes?.(); abrirRegistro(c); }}><Pencil className="h-4 w-4" />Editar</button> : null}
       {puedeOperar && activo(c) ? <button type="button" className="clp-btn clp-btn-primary clp-btn-sm" onClick={() => { antes?.(); nuevaOperacion(c); }}><Plus className="h-4 w-4" />Nueva Operación</button> : null}
     </>
