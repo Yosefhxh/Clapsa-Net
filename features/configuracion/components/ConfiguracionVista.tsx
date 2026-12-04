@@ -241,7 +241,7 @@ function Roles({ roles, editable }: { roles: DatosConfiguracion["roles"]; editab
               const activo = roles[sel].permisos.includes(p);
               return (
                 <div key={p} className="clp-perm-row">
-                  <div><b>{PERMISOS[p].nombre}</b><small>{PERMISOS[p].descripcion}{base ? " Siempre activo." : fijo ? " Solo Cumplimiento." : ""}</small></div>
+                  <div><b>{PERMISOS[p].nombre}</b><small>{PERMISOS[p].descripcion}{base ? " Siempre activo." : fijo ? (p === "documentos.aprobar" ? " Solo Cumplimiento." : " Solo Administrador.") : ""}</small></div>
                   <Interruptor etiqueta={`${PERMISOS[p].nombre} para ${rol.nombre}`} activo={activo} disabled={!editable || sel === "ADMIN" || base || fijo || pendiente} onChange={(v) => ejecutar(() => guardarPermisoRolAction(sel, p, v))} />
                 </div>
               );

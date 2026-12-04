@@ -52,6 +52,18 @@
   .clp-mc5-pie small { font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--color-texto-tenue); }
   .clp-mc5-pie b { overflow: hidden; font-size: 13.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; color: var(--color-titulo); }
 
+  /* Tarjeta angosta (tableta, 2 por renglón): las cifras no se cortan. El pie pasa a dos renglones,
+     la etapa de la última operación baja de renglón y el avatar se oculta para darle lugar al nombre. */
+  .clp-mcard.clp-mc5 { container-type: inline-size; }
+  @container (max-width: 400px) {
+    .clp-mc5-h .clp-av { display: none; }
+    .clp-mc5-op-h { flex-wrap: wrap; row-gap: 6px; }
+    .clp-mc5-op-h .clp-pill { margin-left: 0; max-width: 100%; }
+    .clp-mc5-pie { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 14px; }
+    .clp-mc5-pie > div, .clp-mc5-pie > div:nth-child(2), .clp-mc5-pie > div:last-child { min-width: auto; align-items: flex-start; text-align: left; }
+    .clp-mc5-pie b { overflow: visible; text-overflow: clip; }
+  }
+
   /* Operaciones · 5 o más: una columna con avance, próximo paso y documentos. */
   .clp-opc.clp-opc-5 { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
   .clp-opc-5 .clp-opc-cli small { white-space: nowrap; }

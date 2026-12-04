@@ -28,8 +28,11 @@ export const LISTA_PERMISOS = Object.keys(PERMISOS) as Permiso[]
 /** Sin este permiso nadie puede usar el sistema: siempre está activo. */
 export const PERMISOS_BASE: Permiso[] = ['operaciones.ver']
 
-/** Permisos que no se ajustan en Configuración: aprobar documentos es siempre y solo de Cumplimiento. */
-export const PERMISOS_FIJOS: Permiso[] = ['documentos.aprobar']
+/**
+ * Permisos que no se ajustan en Configuración: administrar usuarios es solo del Administrador (RF-03)
+ * y aprobar documentos, solo de Cumplimiento (quien captura no aprueba).
+ */
+export const PERMISOS_FIJOS: Permiso[] = ['usuarios.gestionar', 'documentos.aprobar']
 
 export const esPermiso = (p: string): p is Permiso => p in PERMISOS
 

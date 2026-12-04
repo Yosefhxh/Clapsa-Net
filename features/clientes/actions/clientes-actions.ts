@@ -114,12 +114,10 @@ export async function cambiarEstadoClientes(ids: number[], estado: EstadoCatalog
 export async function eliminarCliente(id: number): Promise<Resultado> {
   return ejecutar('eliminarCliente', async () => {
     await requerirAdministrador();
-    // Por ahora se permite aunque tenga operaciones: quedan sin cliente asignado (en espera de cliente).
-    await prisma.$transaction([
-      prisma.trafico.updateMany({ where: { clienteId: id }, data: { clienteId: null, importadorId: null } }),
-      prisma.trafico.updateMany({ where: { importadorId: id }, data: { importadorId: null } }),
-      prisma.cliente.delete({ where: { id } }),
-    ]);
+    // Con operaciones (como cliente o como importador) no se borra: se marca inactivo y su historial se conserva.
+    const usos = await prisma.trafico.count({ where: { OR: [{ clienteId: id }, { importadorId: id }] } });
+    if (usos) throw new ErrorNegocio(`No se puede eliminar: tiene ${usos === 1 ? 'una operación' : `${usos} operaciones`}. Márcalo inactivo para que ya no aparezca al crear operaciones.`);
+    await prisma.cliente.delete({ where: { id } });
     refrescar();
     return undefined;
   }, 'Cliente eliminado.');
