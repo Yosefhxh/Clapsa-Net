@@ -75,7 +75,7 @@ export function PanelControl({ operaciones, movimientos, acomodoGuardado, ahoraS
   const router = useRouter();
   const ahora = useAhora(ahoraServidor);
   const { puede, user } = useSession();
-  const rol = user?.tipoUsuario ?? "VIEWER";
+  const rol = user?.tipoUsuario ?? "CONSULTA";
   const { ejecutar } = useAccion();
   const [acomodo, setAcomodo] = useState<Acomodo>(acomodoGuardado);
   const pagina = useRef<HTMLDivElement>(null);
@@ -153,7 +153,7 @@ export function PanelControl({ operaciones, movimientos, acomodoGuardado, ahoraS
   };
 
   const tareas = (t: Tamano) => {
-    const ver = rol === "VIEWER";
+    const ver = rol === "CONSULTA" || rol === "CUMPLIMIENTO";
     const cab = <Cab titulo={ver ? "Operaciones en Curso" : "Qué Hacer Ahora"} n={D.tareas.length} extra={<Link href="/operaciones" className="clp-lnk-ver">Ver Todas</Link>} />;
     if (!D.tareas.length) return <>{cab}<div className="clp-hm-vacio"><Check aria-hidden /><b>Todo al día</b><small>No hay operaciones con etapas pendientes.</small></div></>;
     const cliente = (x: Tarea) => x.o.clienteNombre ?? "Sin cliente asignado";
@@ -205,13 +205,19 @@ export function PanelControl({ operaciones, movimientos, acomodoGuardado, ahoraS
   };
 
   const dinero = (t: Tamano) => {
-    if (rol === "EDITOR") {
+    if (rol === "CUMPLIMIENTO") {
+      const docs = D.vivas.filter((o) => o.documentos.porRevisar.length), n = docs.reduce((a, o) => a + o.documentos.porRevisar.length, 0);
+      return <><Cab titulo="Documentos por Aprobar" n={n} />{docs.length ? <ul className={`clp-hm-docs ${t === "franja" ? "fila" : ""}`}>{docs.slice(0, t === "grande" ? 6 : 3).map((o) => (
+        <li key={o.id}><Link href={abrir(o)}><span className="clp-mono">{o.folio}</span><small>{o.documentos.porRevisar[0]}{o.documentos.porRevisar.length > 1 ? ` y ${o.documentos.porRevisar.length - 1} más` : ""}</small></Link></li>
+      ))}</ul> : <div className="clp-hm-vacio clp-hm-vacio-s"><small>✓ Sin documentos por aprobar.</small></div>}</>;
+    }
+    if (rol === "OPERADOR") {
       const docs = D.vivas.filter((o) => o.documentos.faltantes.length), n = docs.reduce((a, o) => a + o.documentos.faltantes.length, 0);
       return <><Cab titulo="Documentos por Revisar" n={n} />{docs.length ? <ul className={`clp-hm-docs ${t === "franja" ? "fila" : ""}`}>{docs.slice(0, t === "grande" ? 6 : 3).map((o) => (
         <li key={o.id}><Link href={abrir(o)}><span className="clp-mono">{o.folio}</span><small>{o.documentos.faltantes[0]}{o.documentos.faltantes.length > 1 ? ` y ${o.documentos.faltantes.length - 1} más` : ""}</small></Link></li>
       ))}</ul> : <div className="clp-hm-vacio clp-hm-vacio-s"><small>✓ Sin documentos pendientes.</small></div>}</>;
     }
-    if (rol === "VIEWER") {
+    if (rol === "CONSULTA") {
       const por = new Map<string, number>();
       operaciones.forEach((o) => { if (o.clienteNombre) por.set(o.clienteNombre, (por.get(o.clienteNombre) ?? 0) + 1); });
       const top = [...por].sort((a, b) => b[1] - a[1]).slice(0, t === "grande" ? 6 : 3);
@@ -243,6 +249,7 @@ export function PanelControl({ operaciones, movimientos, acomodoGuardado, ahoraS
         <AvatarPersona nombre={m.usuario} /><span className="clp-hm-tx"><b>{m.accion}</b><small><span className="clp-mono">{m.folio}</span> · {cuando(m.fecha)}</small></span>
       </Link>
     );
+    if (!puede("bitacora.ver")) return <><Cab titulo="Actividad Reciente" /><div className="clp-hm-vacio clp-hm-vacio-s"><small>Tu rol no tiene acceso a la bitácora.</small></div></>;
     if (t === "franja") {
       const porPag = 3, pags = Math.max(1, Math.ceil(Math.min(movimientos.length, 12) / porPag)), pag = Math.min(actPag, pags - 1);
       const vis = movimientos.slice(pag * porPag, pag * porPag + porPag);

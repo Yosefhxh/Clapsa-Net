@@ -61,6 +61,16 @@
   .clp-et-pil-acc { font-size: .75rem; font-weight: 600; color: var(--color-aduanaBlue); }
   .clp-et-pil-fmt { font-size: .6875rem; font-weight: 500; color: var(--color-texto-tenue); }
   .clp-et-pil-meta { font-size: .75rem; font-weight: 500; color: var(--color-texto-tenue); }
+  /* Revisión de Cumplimiento: aprobado (verde, como siempre), pendiente (ámbar) y rechazado (rojo). */
+  .clp-et-pil-rev { max-width: 100%; overflow: hidden; font-size: .6875rem; font-weight: 600; color: var(--color-ok-texto); text-overflow: ellipsis; white-space: nowrap; }
+  .clp-et-pil-rev.rev-pen { color: #9A6510; }
+  .clp-et-pil-rev.rev-rech { color: #B42318; }
+  .clp-et-pil.ok.rev-pen { border-color: rgb(227 162 59 / .6); background: var(--color-alerta-fondo); }
+  .clp-et-pil.ok.rev-rech { border-color: rgb(224 97 79 / .55); background: var(--color-riesgo-fondo); }
+  .clp-et-mini-ok.pen { background: #E3A23B; box-shadow: 0 0 0 2px var(--color-alerta-fondo); }
+  .clp-et-mini-ok.rech { background: #E0614F; box-shadow: 0 0 0 2px var(--color-riesgo-fondo); }
+  .clp-et-pil-b.aprobar:hover { color: var(--color-ok); }
+  .clp-et-pils:is(.n4, .n6, .n8, .n12, .nmas) .clp-et-pil.ok:has(.aprobar) { padding-right: 112px; }
   .clp-et-pil.vacia { border: 1.5px dashed #B9C4DC; background: #FAFBFD; cursor: pointer; }
   .clp-et-pil.vacia:hover, .clp-et-pil.encima { border-style: solid; border-color: var(--color-aduanaBlue); background: var(--color-cielo); box-shadow: 0 0 0 3px rgb(42 72 166 / .12); }
   .clp-et-pil.vacia:hover .clp-et-pil-ico, .clp-et-pil.encima .clp-et-pil-ico { color: var(--color-aduanaBlue-oscuro); }

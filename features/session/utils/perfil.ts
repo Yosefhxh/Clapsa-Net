@@ -2,8 +2,9 @@ import type { TipoUsuario } from '@prisma/client'
 
 export const ETIQUETA_ROL: Record<TipoUsuario, string> = {
   ADMIN: 'Administrador',
-  EDITOR: 'Editor',
-  VIEWER: 'Consulta',
+  OPERADOR: 'Operador',
+  CUMPLIMIENTO: 'Cumplimiento',
+  CONSULTA: 'Consulta',
 }
 
 /** Iniciales para el avatar: primera letra de las dos primeras palabras. */

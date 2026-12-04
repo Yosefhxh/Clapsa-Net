@@ -13,17 +13,24 @@ import { ETAPAS, bloqueoOrden, fechaCorta, nombreDocumento, requisitos, type Cat
 
 type Tx = Prisma.TransactionClient;
 
-function exigir(usuario: UsuarioSesion, permiso: 'operaciones.operar' | 'documentos.revisar' = 'operaciones.operar') {
+function exigir(usuario: UsuarioSesion, permiso: 'operaciones.operar' | 'documentos.revisar' | 'documentos.aprobar' = 'operaciones.operar') {
   if (!usuarioPuede(usuario, permiso)) throw new ErrorAutorizacion();
 }
 
-async function evento(tx: Tx, traficoId: string, usuarioId: number, tipo: TipoEvento, descripcion: string, antes?: string | null, despues?: string | null) {
-  await tx.eventoOperacion.create({ data: { traficoId, usuarioId, tipo, descripcion, valorAnterior: antes ?? null, valorNuevo: despues ?? null } });
+/** Movimiento de la bitácora; `campo` dice qué valor cambió cuando hay antes y después. */
+async function evento(tx: Tx, traficoId: string, usuarioId: number, tipo: TipoEvento, descripcion: string, antes?: string | null, despues?: string | null, campo?: string) {
+  await tx.eventoOperacion.create({ data: { traficoId, usuarioId, tipo, descripcion, campo: campo ?? null, valorAnterior: antes ?? null, valorNuevo: despues ?? null } });
 }
 
-const incluir = { cliente: { select: { tipo: true } }, archivos: { select: { etapa: true, categoria: true } }, cargos: { select: { monto: true } } } satisfies Prisma.TraficoInclude;
+const incluir = { cliente: { select: { tipo: true } }, archivos: { select: { etapa: true, categoria: true, revision: true } }, cargos: { select: { monto: true } } } satisfies Prisma.TraficoInclude;
+
+/** Bloquea la operación hasta terminar la transacción: dos usuarios a la vez se atienden en orden y nadie pisa lo del otro. */
+async function bloquear(tx: Tx, traficoId: string) {
+  await tx.$queryRaw`SELECT "id" FROM "Trafico" WHERE "id" = ${traficoId} FOR UPDATE`;
+}
 
 async function cargar(tx: Tx, traficoId: string) {
+  await bloquear(tx, traficoId);
   const t = await tx.trafico.findUnique({ where: { id: traficoId }, include: incluir });
   if (!t) throw new ErrorNegocio('La operación ya no existe.');
   if (t.cerradaEn) throw new ErrorNegocio('La operación está cerrada.');
@@ -76,6 +83,12 @@ export async function guardarDatosEtapa(traficoId: string, etapa: string, valore
       nuevoEstado = { ...estado, modulacion: actual.resultado === 'rojo' ? 'rec' : 'prc' };
     }
     await tx.trafico.update({ where: { id: traficoId }, data: { ...extra, etapasDatos: datos, etapasEstado: nuevoEstado } });
+    // Trazabilidad: si se corrige un valor que ya estaba capturado, queda el campo con su valor anterior y el nuevo.
+    const previos = ((t.etapasDatos ?? {}) as Record<string, Record<string, string>>)[e.k] ?? {};
+    for (const c of e.campos) {
+      const antes = previos[c.k] ?? '', despues = actual[c.k] ?? '';
+      if (antes && c.k in valores && antes !== despues) await evento(tx, traficoId, usuario.id, TipoEvento.ETAPA, `${e.n}: ${c.l} modificado`, antes, despues || null, c.l);
+    }
     if (e.k === 'modulacion' && 'resultado' in valores && estado.modulacion !== nuevoEstado.modulacion && nuevoEstado.modulacion === 'rec') {
       await evento(tx, traficoId, usuario.id, TipoEvento.ETAPA, 'Semáforo rojo: mercancía en reconocimiento aduanero');
     }
@@ -120,7 +133,7 @@ export async function completarEtapaProceso(traficoId: string, etapa: string, us
       data.etapaActual = sigI;
       if (!estado[sig.k] || estado[sig.k] === 'pen') { estado[sig.k] = 'prc'; inicio[sig.k] = ahora; }
       data.etapasInicio = inicio;
-      await evento(tx, traficoId, usuario.id, TipoEvento.ETAPA, 'Estatus actualizado', e.n, sig.n);
+      await evento(tx, traficoId, usuario.id, TipoEvento.ETAPA, 'Estatus actualizado', e.n, sig.n, 'Etapa');
     }
     await tx.trafico.update({ where: { id: traficoId }, data });
   });
@@ -166,6 +179,31 @@ export async function subirArchivoEtapa(traficoId: string, etapa: string, catego
       data: { traficoId, etapa: e.k, categoria, nombre: archivo.name.slice(0, 200), url, tamano: archivo.size, mime: archivo.type || (esPdf ? 'application/pdf' : 'image/jpeg'), subidoPorId: usuario.id },
     });
     await evento(tx, traficoId, usuario.id, TipoEvento.DOCUMENTO, `${doc} subido`, null, archivo.name.slice(0, 200));
+  });
+}
+
+/**
+ * Revisión de Cumplimiento (Regla 1.4.14): aprueba o rechaza un documento que espera revisión.
+ * Quien captura no aprueba: nadie revisa un documento que él mismo subió, y el rechazo lleva motivo.
+ */
+export async function revisarArchivoEtapa(traficoId: string, archivoId: string, decision: 'APROBADO' | 'RECHAZADO', motivo: string, usuario: UsuarioSesion) {
+  exigir(usuario, 'documentos.aprobar');
+  if (decision !== 'APROBADO' && decision !== 'RECHAZADO') throw new ErrorNegocio('Decisión no válida.');
+  const razon = String(motivo ?? '').trim().slice(0, 300);
+  if (decision === 'RECHAZADO' && razon.length < 5) throw new ErrorNegocio('Escribe el motivo del rechazo.');
+  await prisma.$transaction(async (tx) => {
+    await bloquear(tx, traficoId);
+    const a = await tx.archivoEtapa.findFirst({ where: { id: archivoId, traficoId }, include: { trafico: true } });
+    if (!a) throw new ErrorNegocio('El archivo ya no existe.');
+    if (a.trafico.cerradaEn) throw new ErrorNegocio('La operación está cerrada.');
+    if (a.trafico.inactivaEn) throw new ErrorNegocio('La operación está inactiva. Reactívala para modificarla.');
+    if (((a.trafico.etapasEstado ?? {}) as Record<string, EstadoEtapa>)[a.etapa] === 'ok') throw new ErrorNegocio('La etapa ya está completada.');
+    if (a.revision !== 'PENDIENTE') throw new ErrorNegocio('Este documento ya fue revisado.');
+    if (a.subidoPorId === usuario.id) throw new ErrorNegocio('No puedes revisar un documento que tú subiste: quien captura no aprueba.');
+    await tx.archivoEtapa.update({ where: { id: a.id }, data: { revision: decision, revisadoPorId: usuario.id, revisadoEn: new Date(), motivoRevision: decision === 'RECHAZADO' ? razon : null } });
+    const doc = nombreDocumento(a.categoria as CategoriaDoc, a.etapa, a.trafico.tipoOperacion, a.trafico.medioTransporte);
+    const aprobado = decision === 'APROBADO';
+    await evento(tx, traficoId, usuario.id, TipoEvento.DOCUMENTO, aprobado ? `${doc} aprobado` : `${doc} rechazado: ${razon}`, 'Pendiente', aprobado ? 'Aprobado' : 'Rechazado', 'Revisión');
   });
 }
 

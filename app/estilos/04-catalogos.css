@@ -154,6 +154,9 @@
   .clp-cf h3 { margin: 0 0 6px; font-size: 17px; font-weight: 700; color: var(--color-titulo); }
   .clp-cf p { margin: 0 0 20px; font-size: 14px; line-height: 1.5; color: var(--color-texto-suave); }
   .clp-cf-acc { display: flex; justify-content: flex-end; gap: 10px; }
+  .clp-cf-campo { display: grid; gap: 6px; margin: -8px 0 20px; font-size: 13px; font-weight: 600; color: var(--color-texto-suave); }
+  .clp-cf-campo em { font-style: normal; color: #B42318; }
+  .clp-cf-campo textarea { min-height: 76px; resize: vertical; font-weight: 400; }
 
   /* Transición lista ⇄ registro */
   /* La lista se aparta en ~0.16 s (SALIDA_LISTA_MS) y el registro crece desde el clic. */

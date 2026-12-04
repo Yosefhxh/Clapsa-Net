@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Check, EyeOff, UserRound } from "lucide-react";
+import { Check, EyeOff, FileCheck, UserRound } from "lucide-react";
 import { Eye, Lock, Pencil, Shield } from "@/shared/components/ui/iconos";
 import type { TipoUsuario } from "@prisma/client";
 import { Avatar } from "@/shared/components/ui/Avatar";
@@ -21,10 +21,10 @@ interface Props {
 }
 
 const CORREO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const ICONO_ROL: Record<TipoUsuario, typeof Shield> = { ADMIN: Shield, EDITOR: Pencil, VIEWER: Eye };
+const ICONO_ROL: Record<TipoUsuario, typeof Shield> = { ADMIN: Shield, OPERADOR: Pencil, CUMPLIMIENTO: FileCheck, CONSULTA: Eye };
 
 function formInicial(u: UsuarioFila | null) {
-  return { nombre: u?.nombre ?? "", correo: u?.correo ?? "", tipoUsuario: u?.tipoUsuario ?? ("EDITOR" as TipoUsuario), activo: u ? u.estado === "ACTIVO" : true };
+  return { nombre: u?.nombre ?? "", correo: u?.correo ?? "", tipoUsuario: u?.tipoUsuario ?? ("OPERADOR" as TipoUsuario), activo: u ? u.estado === "ACTIVO" : true };
 }
 type Form = ReturnType<typeof formInicial>;
 

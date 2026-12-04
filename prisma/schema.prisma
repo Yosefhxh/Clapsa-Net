@@ -24,8 +24,16 @@ enum FuenteAltaProveedor {
 
 enum TipoUsuario {
   ADMIN
-  EDITOR
-  VIEWER
+  OPERADOR
+  CUMPLIMIENTO
+  CONSULTA
+}
+
+/// Revisión de un documento del expediente por el área de Cumplimiento.
+enum EstadoRevision {
+  PENDIENTE
+  APROBADO
+  RECHAZADO
 }
 
 enum EstadoUsuario {
@@ -76,6 +84,8 @@ model Cliente {
   razonSocial          String
   rfc                  String         @unique
   domicilio            String         @default("No especificado")
+  /// Régimen fiscal tomado de la Constancia de Situación Fiscal.
+  regimenFiscal        String?
   tipo                 TipoCliente
   fechaAlta            DateTime       @default(now())
   clientePadreId       Int?
@@ -106,6 +116,8 @@ model Proveedores {
   correo           String              @unique
   telefono         String
   direccion        String
+  /// Régimen fiscal tomado de la Constancia de Situación Fiscal.
+  regimenFiscal  String?
   fuenteAlta       FuenteAltaProveedor @default(MANUAL)
   fechaAlta        DateTime            @default(now())
   /// Nombres de aduana del catálogo donde presta servicio.
@@ -139,7 +151,7 @@ model Usuario {
   id            Int           @id @default(autoincrement())
   nombre        String
   correo        String        @unique
-  tipoUsuario   TipoUsuario   @default(VIEWER)
+  tipoUsuario   TipoUsuario   @default(CONSULTA)
   estado        EstadoUsuario @default(ACTIVO)
   passwordHash  String
   fechaRegistro DateTime      @default(now())
@@ -153,6 +165,7 @@ model Usuario {
   traficosEjecutivo   Trafico[]            @relation("EjecutivoTrafico")
   gastosRegistrados   GastoTercero[]       @relation("GastoRegistradoPor")
   archivosSubidos     ArchivoEtapa[]       @relation("ArchivoSubidoPor")
+  archivosRevisados   ArchivoEtapa[]       @relation("ArchivoRevisadoPor")
 
   @@index([tipoUsuario, estado])
 }
@@ -261,9 +274,16 @@ model ArchivoEtapa {
   mime        String
   subidoPorId Int?
   createdAt   DateTime @default(now())
+  /// Revisión de Cumplimiento: sin aprobar, el documento obligatorio no cuenta para completar la etapa (Regla 1.4.14).
+  revision      EstadoRevision @default(PENDIENTE)
+  revisadoPorId Int?
+  revisadoEn    DateTime?
+  /// Motivo del rechazo.
+  motivoRevision String?
 
-  trafico   Trafico  @relation(fields: [traficoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  subidoPor Usuario? @relation("ArchivoSubidoPor", fields: [subidoPorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  trafico    Trafico  @relation(fields: [traficoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  subidoPor  Usuario? @relation("ArchivoSubidoPor", fields: [subidoPorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  revisadoPor Usuario? @relation("ArchivoRevisadoPor", fields: [revisadoPorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
   @@index([traficoId, etapa])
 }
@@ -275,6 +295,8 @@ model EventoOperacion {
   usuarioId     Int?
   tipo          TipoEvento
   descripcion   String
+  /// Campo que cambió (Etapa, Cliente, Fracción arancelaria…), cuando el evento es un cambio de valor.
+  campo         String?
   valorAnterior String?
   valorNuevo    String?
   createdAt     DateTime   @default(now())

@@ -26,9 +26,11 @@ async function registrarEvento(
   descripcion: string,
   antes?: string | null,
   despues?: string | null,
+  /** Qué valor cambió, cuando hay antes y después. */
+  campo?: string,
 ) {
   await tx.eventoOperacion.create({
-    data: { traficoId, usuarioId, tipo, descripcion, valorAnterior: antes ?? null, valorNuevo: despues ?? null },
+    data: { traficoId, usuarioId, tipo, descripcion, campo: campo ?? null, valorAnterior: antes ?? null, valorNuevo: despues ?? null },
   });
 }
 
@@ -105,7 +107,7 @@ export async function crearOperacion(datos: NuevaOperacion, usuario: UsuarioSesi
     });
     await registrarEvento(tx, trafico.id, usuario.id, TipoEvento.OPERACION, `Operación creada con folio ${folio}`);
     if (asignacion) {
-      await registrarEvento(tx, trafico.id, usuario.id, TipoEvento.ASIGNACION, descripcionAsignacion(asignacion), 'Sin cliente', asignacion.cliente.folio);
+      await registrarEvento(tx, trafico.id, usuario.id, TipoEvento.ASIGNACION, descripcionAsignacion(asignacion), 'Sin cliente', asignacion.cliente.folio, 'Cliente');
     }
     return trafico.id;
   });
@@ -143,7 +145,7 @@ export async function asignarCliente(traficoId: string, clienteId: number, impor
     }
     const anterior = t.clienteId ? (await tx.cliente.findUnique({ where: { id: t.clienteId }, select: { folio: true } }))?.folio : null;
     await tx.trafico.update({ where: { id: traficoId }, data: { clienteId: asignacion.cliente.id, importadorId: asignacion.importador.id } });
-    await registrarEvento(tx, traficoId, usuario.id, TipoEvento.ASIGNACION, descripcionAsignacion(asignacion), anterior ?? 'Sin cliente', asignacion.cliente.folio);
+    await registrarEvento(tx, traficoId, usuario.id, TipoEvento.ASIGNACION, descripcionAsignacion(asignacion), anterior ?? 'Sin cliente', asignacion.cliente.folio, 'Cliente');
   });
 }
 
@@ -168,7 +170,7 @@ export async function guardarContenedor(
       const c = await tx.contenedor.findFirst({ where: { id: contenedorId, traficoId } });
       if (!c) throw new ErrorNegocio('El contenedor ya no existe.');
       await tx.contenedor.update({ where: { id: contenedorId }, data: { numeroContenedor: normal, tipoContenedor: tipo, precinto } });
-      await registrarEvento(tx, traficoId, usuario.id, TipoEvento.OPERACION, `Contenedor editado: ${normal}`, c.numeroContenedor, normal);
+      await registrarEvento(tx, traficoId, usuario.id, TipoEvento.OPERACION, `Contenedor editado: ${normal}`, c.numeroContenedor, normal, 'Número de contenedor');
     } else {
       await tx.contenedor.create({ data: { traficoId, numeroContenedor: normal, tipoContenedor: tipo, precinto } });
       await registrarEvento(tx, traficoId, usuario.id, TipoEvento.OPERACION, `Contenedor agregado: ${normal}`);
@@ -241,7 +243,7 @@ export async function guardarGasto(traficoId: string, gastoId: string | null, d:
     const antes = await tx.gastoTercero.findFirst({ where: { id: gastoId, traficoId: t.id } });
     if (!antes) throw new ErrorNegocio('El gasto ya no existe.');
     await tx.gastoTercero.update({ where: { id: antes.id }, data: { proveedorId: d.proveedorId, servicio: d.servicio, monto: d.monto, fecha, nota, ...factur } });
-    await registrarEvento(tx, t.id, usuario.id, TipoEvento.COSTO, 'Gasto de proveedor editado', `$${Number(antes.monto).toFixed(2)}`, desc);
+    await registrarEvento(tx, t.id, usuario.id, TipoEvento.COSTO, 'Gasto de proveedor editado', `$${Number(antes.monto).toFixed(2)}`, desc, 'Monto');
     return { id: antes.id };
   });
 }
@@ -290,7 +292,7 @@ export async function actualizarMontoCargo(cargoId: string, monto: number, usuar
     await cargarOperacionAbierta(tx, c.traficoId);
     if (Number(c.monto) === nuevo) return;
     await tx.cargoOperacion.update({ where: { id: cargoId }, data: { monto: nuevo } });
-    await registrarEvento(tx, c.traficoId, usuario.id, TipoEvento.COSTO, `Importe de la proforma modificado: ${c.concepto}`, `$${Number(c.monto).toFixed(2)}`, `$${nuevo.toFixed(2)}`);
+    await registrarEvento(tx, c.traficoId, usuario.id, TipoEvento.COSTO, `Importe de la proforma modificado: ${c.concepto}`, `$${Number(c.monto).toFixed(2)}`, `$${nuevo.toFixed(2)}`, 'Importe');
   });
 }
 

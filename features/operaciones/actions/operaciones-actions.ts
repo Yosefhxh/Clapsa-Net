@@ -232,6 +232,16 @@ export async function subirArchivoEtapaAction(traficoId: string, etapa: string, 
   });
 }
 
+/** Cumplimiento aprueba o rechaza (con motivo) un documento de una etapa. */
+export async function revisarArchivoEtapaAction(traficoId: string, archivoId: string, decision: 'APROBADO' | 'RECHAZADO', motivo = ''): Promise<Resultado> {
+  return ejecutar('revisarArchivoEtapa', async () => {
+    const usuario = await requerirUsuario();
+    await etapas.revisarArchivoEtapa(traficoId, String(archivoId), decision, String(motivo ?? ''), usuario);
+    refrescar(traficoId);
+    return undefined;
+  }, decision === 'APROBADO' ? 'Documento aprobado.' : 'Documento rechazado.');
+}
+
 export async function eliminarArchivoEtapaAction(traficoId: string, archivoId: string): Promise<Resultado> {
   return ejecutar('eliminarArchivoEtapa', async () => {
     const usuario = await requerirUsuario();

@@ -7,6 +7,7 @@ import type { MedioTransporte, TipoOperacion } from '@prisma/client'
  */
 
 export type EstadoEtapa = 'pen' | 'prc' | 'rec' | 'ok'
+export type EstadoRevisionDoc = 'PENDIENTE' | 'APROBADO' | 'RECHAZADO'
 
 export type CategoriaDoc =
   | 'factura' | 'pl' | 'bl' | 'transporte' | 'fotos' | 'inspeccion' | 'pedimento'
@@ -120,7 +121,8 @@ export interface ProcesoOp {
   actual: number
   estado: Record<string, EstadoEtapa>
   datos: Record<string, Record<string, string>>
-  archivos: { etapa: string; categoria: string }[]
+  /** Documentos subidos; `revision` es la de Cumplimiento (sin dato se toma como aprobado). */
+  archivos: { etapa: string; categoria: string; revision?: EstadoRevisionDoc }[]
   /** Suma de los conceptos de la proforma (impuestos, honorarios y otros cargos). */
   proforma: number
 }
@@ -147,6 +149,25 @@ export function etaRelativa(v: string | undefined, hoy = hoyIso()): string {
 
 const datosDe = (op: ProcesoOp, k: string) => op.datos[k] ?? {}
 export const archivosDe = (op: ProcesoOp, cat: string, etapa?: string) => op.archivos.filter((a) => a.categoria === cat && (!etapa || a.etapa === etapa))
+const aprobado = (a: { revision?: EstadoRevisionDoc }) => !a.revision || a.revision === 'APROBADO'
+
+/**
+ * Regla 1.4.14 (expediente completo): un documento obligatorio cuenta solo si Cumplimiento lo aprobó.
+ * Devuelve el requisito con su texto: falta, pendiente de aprobación o rechazado.
+ */
+function requisitoDocumento(op: ProcesoOp, cat: CategoriaDoc, e: Etapa): Requisito {
+  const n = nombreDocumento(cat, e.k, op.tipo, op.medio)
+  const de = archivosDe(op, cat, e.k)
+  if (!de.length) return { t: n, cat, ok: false }
+  if (de.some(aprobado)) return { t: n, cat, ok: true }
+  return de.some((a) => a.revision === 'PENDIENTE') ? { t: `${n} pendiente de aprobación`, cat, ok: false } : { t: `${n} rechazado: sube uno nuevo`, cat, ok: false }
+}
+
+/** Documentos subidos que esperan la revisión de Cumplimiento en etapas aún no completadas. */
+export function documentosPorRevisar(op: ProcesoOp): string[] {
+  if (op.cerrada) return []
+  return ETAPAS[op.tipo].flatMap((e) => (op.estado[e.k] === 'ok' ? [] : [...new Set(op.archivos.filter((a) => a.etapa === e.k && a.revision === 'PENDIENTE').map((a) => a.categoria))].map((c) => nombreDocumento(c as CategoriaDoc, e.k, op.tipo, op.medio))))
+}
 
 /** Documentos obligatorios de una etapa (las fotos del previo si hubo incidencias; el acta si el semáforo fue rojo). */
 export function docsObligatorios(op: ProcesoOp, e: Etapa): CategoriaDoc[] {
@@ -251,7 +272,7 @@ export function requisitos(op: ProcesoOp, i: number, hoy = hoyIso()): Requisito[
     fecha(d.fechaSalida, 'Fecha de salida', fechaDespachoDe(op), 'el despacho')
     r.push({ t: 'Buque, vuelo o transportista', ok: (d.embarque || '').trim().length >= 3 })
   }
-  for (const cat of docsObligatorios(op, e)) r.push({ t: nombreDocumento(cat, e.k, op.tipo, op.medio), cat, ok: archivosDe(op, cat, e.k).length > 0 })
+  for (const cat of docsObligatorios(op, e)) r.push(requisitoDocumento(op, cat, e))
   return ordenar(r, e.k)
 }
 

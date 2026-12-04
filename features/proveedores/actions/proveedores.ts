@@ -17,6 +17,7 @@ const esquemaProveedor = z.object({
   correo: z.string().trim().toLowerCase().email('El correo no es válido.'),
   telefono: z.string().trim().regex(/^\+?[\d\s-]{10,16}$/, 'El teléfono debe tener al menos 10 dígitos.'),
   direccion: z.string().trim().min(5, 'La dirección es obligatoria.').max(300),
+  regimenFiscal: z.string().trim().max(300).optional().transform((v) => v || null),
   fuenteAlta: z.enum(FuenteAltaProveedor).default('MANUAL'),
   aduanas: z.array(z.string().trim().min(1)).max(30).default([]),
   servicios: z
@@ -84,6 +85,7 @@ export async function registrarProveedor(datos: DatosProveedor, archivo?: FormDa
         correo: d.correo,
         telefono: d.telefono,
         direccion: d.direccion,
+        regimenFiscal: d.regimenFiscal,
         fuenteAlta: d.fuenteAlta,
         aduanas: [...new Set(d.aduanas)],
         servicios: { create: d.servicios.map((s) => ({ servicio: s.servicio, tarifaBase: s.tarifa })) },
@@ -119,6 +121,7 @@ export async function actualizarProveedor(id: number, datos: DatosProveedor, arc
           correo: d.correo,
           telefono: d.telefono,
           direccion: d.direccion,
+          regimenFiscal: d.regimenFiscal,
           aduanas: [...new Set(d.aduanas)],
           ...(pdfConstanciaUrl ? { pdfConstanciaUrl, fuenteAlta: 'CONSTANCIA' as const } : {}),
         },

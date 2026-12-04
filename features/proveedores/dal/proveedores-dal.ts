@@ -18,6 +18,7 @@ export interface ProveedorVista {
   correo: string;
   telefono: string;
   direccion: string;
+  regimenFiscal: string | null;
   fuenteAlta: 'MANUAL' | 'CONSTANCIA';
   fechaAlta: string;
   aduanas: string[];
@@ -54,6 +55,7 @@ export async function dalObtenerProveedores(): Promise<ProveedorVista[]> {
     correo: p.correo,
     telefono: p.telefono,
     direccion: p.direccion,
+    regimenFiscal: p.regimenFiscal,
     fuenteAlta: p.fuenteAlta,
     fechaAlta: p.fechaAlta.toISOString(),
     aduanas: p.aduanas,

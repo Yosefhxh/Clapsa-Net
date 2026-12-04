@@ -33,6 +33,7 @@ export async function desmarcarEncargosVencidos(ahora = new Date()) {
           usuarioId: null,
           tipo: TipoEvento.ASIGNACION,
           descripcion: `Encargo conferido de ${c.folio} vencido el ${fecha(c.fechaVigenciaEncargo!)}: se desmarcó automáticamente`,
+          campo: 'Encargo conferido',
           valorAnterior: 'Vigente',
           valorNuevo: 'Vencido',
         })),
