@@ -231,7 +231,6 @@ model Trafico {
   importador   Cliente?             @relation("ImportadorTrafico", fields: [importadorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   ejecutivo    Usuario?             @relation("EjecutivoTrafico", fields: [ejecutivoId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   contenedores Contenedor[]
-  depositos    Deposito[]
   eventos      EventoOperacion[]
   cargos       CargoOperacion[]
   gastos       GastoTercero[]
@@ -320,25 +319,6 @@ model CargoOperacion {
   trafico Trafico @relation(fields: [traficoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
   @@index([traficoId])
-}
-
-model Deposito {
-  id            String   @id @default(uuid())
-  traficoId     String
-  folioDeposito String   @unique
-  monto         Decimal  @db.Decimal(14, 2)
-  moneda        String   @default("MXN")
-  banco         String?
-  referencia    String?
-  fechaDeposito DateTime
-  observaciones String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  trafico Trafico @relation(fields: [traficoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-
-  @@index([traficoId])
-  @@index([fechaDeposito])
 }
 
 /// Consecutivos de folios por prefijo y año. Evita folios repetidos con usuarios simultáneos.
