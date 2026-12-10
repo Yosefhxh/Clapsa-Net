@@ -160,7 +160,6 @@ model Usuario {
 
   sesiones            Sesion[]
   eventos             EventoOperacion[]
-  widgets             WidgetUsuario[]
   preferencias        PreferenciaUsuario[]
   traficosEjecutivo   Trafico[]            @relation("EjecutivoTrafico")
   gastosRegistrados   GastoTercero[]       @relation("GastoRegistradoPor")
@@ -193,22 +192,12 @@ model Trafico {
   medioTransporte      MedioTransporte @default(MARITIMO)
   aduana               String
   eta                  DateTime?
-  etd                  DateTime?
   folioManual          String?
   /// Instrucciones del cliente o datos del embarque, capturadas al abrir la operación.
   observaciones        String?
   referenciaAutomatica String          @unique
   clavePedimento       String?
   numeroPedimento      String?
-  blGuia               String?
-  naviera              String?
-  puertoOrigen         String?
-  incoterm             String?
-  valorFactura         Decimal?        @db.Decimal(14, 2)
-  monedaFactura        String          @default("USD")
-  /// Vendedor de la factura comercial. No es un proveedor de CLAPSA.
-  vendedorExtranjero   String?
-  fracciones           String?
   semaforo             Semaforo?
   ejecutivoId          Int?
   cerradaEn            DateTime?
@@ -249,7 +238,6 @@ model Contenedor {
   numeroContenedor String
   tipoContenedor   String?
   precinto         String?
-  naviera          String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -390,19 +378,6 @@ model PreferenciaUsuario {
   @@id([usuarioId, clave])
 }
 
-model WidgetUsuario {
-  id        Int    @id @default(autoincrement())
-  usuarioId Int
-  widget    String
-  orden     Int
-  tono      String
-  umbral    Int?
-
-  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-
-  @@unique([usuarioId, widget])
-  @@index([usuarioId])
-}
 
 /// Pago a un proveedor dentro de una operación (pestaña «Pagos a terceros»).
 /// Si nació de asignar un proveedor a un paso en Proceso, queda ligado a ese paso.

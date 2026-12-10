@@ -128,19 +128,10 @@ export interface OperacionDetalle {
   medio: MedioTransporte;
   aduana: string;
   eta: string | null;
-  etd: string | null;
   clavePedimento: string | null;
   numeroPedimento: string | null;
   /** Inicio del pedimento que ya se conoce: año + aduana (4 dígitos) y, si está en Configuración, la patente (8). Null sin aduana. */
   inicioPedimento: string | null;
-  blGuia: string | null;
-  naviera: string | null;
-  puertoOrigen: string | null;
-  incoterm: string | null;
-  valorFactura: number | null;
-  monedaFactura: string;
-  vendedorExtranjero: string | null;
-  fracciones: string | null;
   semaforo: Semaforo | null;
   ejecutivo: string | null;
   cerradaEn: string | null;
